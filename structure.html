@@ -7244,6 +7244,11 @@ async function ouvrirRapportClientsME(){
   const fs=(data.facturesClients||[]).filter(f=>f.type!=='acompte').map(f=>{const c=JSON.parse(JSON.stringify(f));migrerReglementsME(c);return c;});
   if(!fs.length){alert('Aucune facture client pour l\'instant.');return;}
   const clients={};
+  // Pièces jointes : chaque document Drive (facture émise, justificatif de règlement) reçoit un
+  // numéro et sera reproduit en annexe à la fin du rapport (un même fichier n'apparaît qu'une fois).
+  const pjs=[];const pjIndex={};
+  const _pjNum=(lien,titre,client)=>{if(!(lien in pjIndex)){pjIndex[lien]=pjs.length+1;pjs.push({lien,titre,client});}return pjIndex[lien];};
+  const _pjId=lien=>'pj-'+(pjIndex[lien]||0);
   fs.forEach(f=>{const k=_cleClientME(f.clientNom);(clients[k]=clients[k]||{nom:f.clientNom||'—',factures:[]}).factures.push(f);});
   const e=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const cfg=getCTXConfig();
@@ -7252,11 +7257,12 @@ async function ouvrirRapportClientsME(){
     cl.factures.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
     let tF=0,tR=0;
     const lignesF=cl.factures.map(f=>{const n=_netME(f),r=totalRegleME(f),reste=n-r;tF+=n;tR+=r;
+      if(f.lien)_pjNum(f.lien,'Facture '+(f.num||'')+' du '+fmtDate(f.date),cl.nom);
       const st=reste<=0.005?(reste<-0.005?'Trop-perçu '+fmt(-reste):'Payée'):(r>0.005?'Partielle':'Impayée');
-      return `<tr><td>${e(f.num)}</td><td>${fmtDate(f.date)}</td><td class="r">${fmt(f.totalTTC??n)}</td><td class="r">${f.acompte>0?fmt(f.acompte):'—'}</td><td class="r">${fmt(n)}</td><td class="r">${fmt(r)}</td><td class="r b ${reste>0.005?'rouge':''}">${fmt(Math.max(reste,0))}</td><td>${st}</td></tr>`;}).join('');
+      return `<tr><td>${e(f.num)}</td><td>${fmtDate(f.date)}</td><td class="r">${fmt(f.totalTTC??n)}${f.lien?` <a href="#${_pjId(f.lien)}" title="Voir la facture en annexe">📎</a>`:''}</td><td class="r">${f.acompte>0?fmt(f.acompte):'—'}</td><td class="r">${fmt(n)}</td><td class="r">${fmt(r)}</td><td class="r b ${reste>0.005?'rouge':''}">${fmt(Math.max(reste,0))}</td><td>${st}</td></tr>`;}).join('');
     const regs=[];cl.factures.forEach(f=>(f.reglements||[]).forEach(r=>regs.push({...r,num:f.num})));
     regs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-    const lignesR=regs.length?regs.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${e(r.num)}</td><td>${e(r.mode||'—')}${r.note?'<div class="note">'+e(r.note)+'</div>':''}</td><td class="r">${fmt(r.montant)}</td><td>${r.docLien?`<a href="${r.docLien}" target="_blank">📎 voir</a>`:'—'}</td></tr>`).join(''):'<tr><td colspan="5" class="vide">Aucun règlement.</td></tr>';
+    const lignesR=regs.length?regs.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${e(r.num)}</td><td>${e(r.mode||'—')}${r.note?'<div class="note">'+e(r.note)+'</div>':''}</td><td class="r">${fmt(r.montant)}</td><td>${r.docLien?`${(n=>`<a href="#pj-${n}">📎 PJ ${n}</a>`)(_pjNum(r.docLien,'Justificatif du règlement du '+fmtDate(r.date)+' — '+fmt(r.montant)+' ('+(r.num||'')+')',cl.nom))}`:'—'}</td></tr>`).join(''):'<tr><td colspan="5" class="vide">Aucun règlement.</td></tr>';
     gFact+=tF;gRegle+=tR;
     return `<section><h2>${e(cl.nom)}</h2>
       <div class="kpis"><div><span>Facturé</span><b>${fmt(tF)}</b></div><div><span>Réglé</span><b class="vert">${fmt(tR)}</b></div><div><span>Reste dû</span><b class="${tF-tR>0.005?'rouge':'vert'}">${fmt(Math.max(tF-tR,0))}</b></div></div>
@@ -7276,8 +7282,29 @@ async function ouvrirRapportClientsME(){
   </style></head><body>
     <h1>Rapport détaillé des factures clients</h1><div class="sub">${e(cfg.nom||'')} · édité le ${fmtDate(todayStr())}</div>
     <div class="global"><div>Total facturé<b>${fmt(gFact)}</b></div><div>Total réglé<b>${fmt(gRegle)}</b></div><div>Reste dû<b>${fmt(Math.max(gFact-gRegle,0))}</b></div></div>
-    ${blocs}</body></html>`;
-  openPrintOverlay(html,'Rapport clients — '+(cfg.nom||''));
+    ${blocs}__ANNEXES__</body></html>`;
+  const titre='Rapport clients — '+(cfg.nom||'');
+  if(!pjs.length){openPrintOverlay(html.replace('__ANNEXES__',''),titre);return;}
+  openPrintOverlay(html.replace('__ANNEXES__',`<h2 style="page-break-before:always">Pièces jointes</h2><p style="color:#718096">⏳ Chargement des ${pjs.length} pièce${pjs.length>1?'s':''} jointe${pjs.length>1?'s':''} depuis Google Drive…</p>`),titre);
+  try{await ensureDriveConnected();}catch(err){}
+  const annexes=[];
+  for(const pj of pjs){
+    let contenu='';
+    try{
+      const b64=await downloadDriveFileAsBase64(pj.lien);
+      if(b64&&b64.startsWith('data:image'))contenu=`<img src="${b64}" alt="">`;
+      else if(b64&&b64.startsWith('data:application/pdf')){
+        const pages=await pdfToImages(b64);
+        contenu=pages.length?pages.map(p=>`<img src="${p}" alt="">`).join(''):'';
+      }
+    }catch(err){console.warn('PJ rapport',pj.lien,err);}
+    if(!contenu)contenu=`<p class="vide">Document non récupérable ici (Drive non connecté ?) — <a href="${pj.lien}" target="_blank">ouvrir sur Drive</a></p>`;
+    annexes.push(`<div class="pj" id="pj-${pjIndex[pj.lien]}"><h3>PJ ${pjIndex[pj.lien]} — ${e(pj.titre)} <span style="font-weight:400;color:#718096;text-transform:none">· ${e(pj.client)}</span></h3>${contenu}<div class="r"><a href="${pj.lien}" target="_blank">Ouvrir l'original</a></div></div>`);
+  }
+  const css='<style>.pj{page-break-before:always;margin-top:18px}.pj img{display:block;width:100%;height:auto;border:1px solid #e2e8f0;margin:6px 0}</style>';
+  // Le rapport a pu être fermé pendant le chargement : on ne le rouvre pas dans ce cas.
+  if(!document.getElementById('print-overlay')?.classList.contains('open'))return;
+  openPrintOverlay(html.replace('__ANNEXES__',css+'<h2 style="page-break-before:always">Pièces jointes</h2>'+annexes.join('')),titre);
 }
 window.ouvrirRapportClientsME=ouvrirRapportClientsME;
 
@@ -21094,7 +21121,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.14';
+const APP_VERSION='2026-12-05.15';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
