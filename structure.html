@@ -8,6 +8,17 @@
   });
   window.addEventListener('unhandledrejection', function(e){
     let detail = e.reason;
+    // Un Event peut venir d'une iframe (génération PDF, impression) : « instanceof Event » échoue
+    // alors (autre fenêtre), d'où l'ancien message « [object Event] ». On le reconnaît à sa forme.
+    // Ce sont des échecs de chargement d'image/ressource sans conséquence sur les données :
+    // on les journalise au lieu d'interrompre l'utilisateur avec une alerte.
+    if(detail && typeof detail === 'object' && 'type' in detail && 'target' in detail && !detail.message){
+      const c = detail.target;
+      console.warn('Promesse rejetée par un événement (non bloquant) :', detail.type, c && c.tagName, c && c.src ? String(c.src).slice(0,120) : '');
+      try{ if(window.Sentry) Sentry.captureMessage('Rejet Event '+detail.type+' sur '+(c&&c.tagName)); }catch(_){}
+      e.preventDefault && e.preventDefault();
+      return;
+    }
     if(detail instanceof Event){
       // Un Event brut (souvent un échec de chargement <img>/<iframe>/<script>) donne peu
       // d'info par défaut — on essaie d'extraire la cible et le type pour pouvoir diagnostiquer.
@@ -6937,21 +6948,6 @@ async function validerFactureClientME(){
   document.getElementById('modal-facture-me')?.remove();
   openPrintOverlay(html,`${facture.num} — ${clientNom}`);
 
-  // Un seul PDF généré, réutilisé pour Drive et l'email (pas deux fois, ça double juste
-  // l'attente sans raison) — sauvegarde Drive best-effort, ne bloque jamais la facture.
-  try{
-    const pdfB64=await _htmlDocumentToPdfBase64(html);
-    if(pdfB64){
-      const lien=await uploadToDriveFacturationME(pdfB64,facture.num.replace(/[^a-zA-Z0-9]/g,'_')+'.pdf');
-      facture.lien=lien||'';
-      if(clientEmail){
-        const cfg=getCTXConfig();
-        await envoyerEmailImmediat(clientEmail,'Facture '+facture.num+' — '+cfg.nom,
-          `Bonjour,\n\nVeuillez trouver ci-joint la facture ${facture.num} d'un montant de ${fmt(totaux.totalTTC)} TTC.${acompte>0?`\n\nAcompte déjà versé : ${fmt(acompte)}\nReste à payer : ${fmt(netAPayer)}`:''}\n\nMerci de bien vouloir procéder au règlement dans les meilleurs délais.\n\nCordialement,\n${cfg.nom}`,
-          {filename:facture.num+'.pdf',base64Data:pdfB64.split(',')[1]||pdfB64});
-      }
-    }
-  }catch(e){console.error('Drive/email facture client ME échoué (non bloquant):',e);}
 
   if(acompteFactureId){
     // Acompte rattaché à une VRAIE facture d'acompte déjà émise — son montant a déjà été
@@ -6975,6 +6971,29 @@ async function validerFactureClientME(){
   _fmeEditId=null;
   await saveDataME(data);
   renderMicroEntreprise();
+  // Copie PDF sur Drive + email APRÈS l'enregistrement : un souci de génération PDF ou de
+  // Drive ne peut plus empêcher la facture d'être enregistrée.
+  const _factureSauvee=facture;
+  // Un seul PDF généré, réutilisé pour Drive et l'email (pas deux fois, ça double juste
+  // l'attente sans raison) — sauvegarde Drive best-effort, ne bloque jamais la facture.
+  try{
+    const pdfB64=await _htmlDocumentToPdfBase64(html);
+    if(pdfB64){
+      const lien=await uploadToDriveFacturationME(pdfB64,facture.num.replace(/[^a-zA-Z0-9]/g,'_')+'.pdf');
+      facture.lien=lien||'';
+      if(clientEmail){
+        const cfg=getCTXConfig();
+        await envoyerEmailImmediat(clientEmail,'Facture '+facture.num+' — '+cfg.nom,
+          `Bonjour,\n\nVeuillez trouver ci-joint la facture ${facture.num} d'un montant de ${fmt(totaux.totalTTC)} TTC.${acompte>0?`\n\nAcompte déjà versé : ${fmt(acompte)}\nReste à payer : ${fmt(netAPayer)}`:''}\n\nMerci de bien vouloir procéder au règlement dans les meilleurs délais.\n\nCordialement,\n${cfg.nom}`,
+          {filename:facture.num+'.pdf',base64Data:pdfB64.split(',')[1]||pdfB64});
+      }
+    }
+  }catch(e){console.error('Drive/email facture client ME échoué (non bloquant):',e);}
+  if(_factureSauvee.lien){
+    const d2=await loadDataME();
+    const fx=(d2.facturesClients||[]).find(x=>x.id===_factureSauvee.id);
+    if(fx){fx.lien=_factureSauvee.lien;await saveDataME(d2);}
+  }
   renderFacturation();
 }
 function construireFactureClientMEHTML(f){
@@ -16738,11 +16757,16 @@ async function validerRelance(locId){
 // copie de secours sur Drive de chaque document signé, en plus du stockage local/Firestore.
 async function _htmlDocumentToPdfBase64(html){
   try{
-    const blob=await html2pdf().from(html,'string').set({
-      margin:0,
-      html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},
-      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
-    }).toPdf().output('blob');
+    // Délai maximum : si html2pdf reste bloqué (image qui ne charge pas…), on abandonne la copie
+    // PDF plutôt que de bloquer l'enregistrement de la facture qui attend derrière.
+    const blob=await Promise.race([
+      html2pdf().from(html,'string').set({
+        margin:0,
+        html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',imageTimeout:8000},
+        jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
+      }).toPdf().output('blob'),
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error('Délai de génération PDF dépassé')),30000))
+    ]);
     if(!blob||blob.size<3000)return null;
     return await new Promise(resolve=>{
       const reader=new FileReader();
@@ -20998,7 +21022,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.11';
+const APP_VERSION='2026-12-05.12';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
