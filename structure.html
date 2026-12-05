@@ -16774,6 +16774,11 @@ async function _htmlDocumentToPdfBase64(html){
       reader.readAsDataURL(blob);
     });
   }catch(e){console.error('Conversion HTML → PDF échouée :',e);return null;}
+  finally{
+    // Nettoyage : si html2pdf/html2canvas a été interrompu, ses calques de travail (larges de
+    // 210 mm) peuvent rester dans la page et la faire dézoomer sur téléphone.
+    setTimeout(()=>{document.querySelectorAll('.html2pdf__overlay,.html2pdf__container,iframe.html2canvas-container,body>iframe[class*="html2canvas"]').forEach(el=>el.remove());},50);
+  }
 }
 // Une fois qu'un document de gestion locative a une copie Drive confirmée (lien), la copie
 // HTML complète en local devient superflue (déjà sauvegardée sur Drive ET dans Firestore
@@ -21022,7 +21027,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.12';
+const APP_VERSION='2026-12-05.13';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
