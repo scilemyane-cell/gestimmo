@@ -3,32 +3,45 @@
 <head>
 <script src="https://js-de.sentry-cdn.com/e4ff7124e2adfa0a46a6ecd190cbc9ed.min.js" crossorigin="anonymous"></script>
 <script>
-  window.addEventListener('error', function(e){
-    alert('ERREUR JS: ' + e.message + '\n(fichier: ' + e.filename + ' ligne ' + e.lineno + ')');
-  });
-  window.addEventListener('unhandledrejection', function(e){
-    let detail = e.reason;
-    // Un Event peut venir d'une iframe (génération PDF, impression) : « instanceof Event » échoue
-    // alors (autre fenêtre), d'où l'ancien message « [object Event] ». On le reconnaît à sa forme.
-    // Ce sont des échecs de chargement d'image/ressource sans conséquence sur les données :
-    // on les journalise au lieu d'interrompre l'utilisateur avec une alerte.
-    if(detail && typeof detail === 'object' && 'type' in detail && 'target' in detail && !detail.message){
-      const c = detail.target;
-      console.warn('Promesse rejetée par un événement (non bloquant) :', detail.type, c && c.tagName, c && c.src ? String(c.src).slice(0,120) : '');
-      try{ if(window.Sentry) Sentry.captureMessage('Rejet Event '+detail.type+' sur '+(c&&c.tagName)); }catch(_){}
-      e.preventDefault && e.preventDefault();
-      return;
+  // Remontée des erreurs inattendues. Avant : une alerte bloquante à chaque erreur, y compris
+  // pour les rejets internes et sans gravité des bibliothèques PDF (« undefined », « [object
+  // Event] »), qui s'enchaînaient pendant la génération d'un rapport. Maintenant :
+  //  - ces rejets techniques sans message sont seulement journalisés (console + Sentry) ;
+  //  - une vraie erreur s'affiche dans un petit bandeau en bas, non bloquant, une seule fois.
+  (function(){
+    const dejaVus=new Set();
+    function bandeau(msg){
+      if(dejaVus.has(msg))return;dejaVus.add(msg);
+      const poser=()=>{
+        let b=document.getElementById('bandeau-erreur');
+        if(!b){b=document.createElement('div');b.id='bandeau-erreur';document.body.appendChild(b);}
+        b.style.cssText='position:fixed;left:10px;right:10px;bottom:10px;z-index:100000;max-width:560px;margin:auto;background:#3b1d1d;border:1px solid #E0716B;color:#fde2e1;border-radius:10px;padding:10px 12px;font:12px system-ui,sans-serif;display:flex;gap:10px;align-items:flex-start;box-shadow:0 6px 20px rgba(0,0,0,.5)';
+        b.innerHTML='<div style="flex:1;min-width:0;overflow-wrap:anywhere">⚠ Un problème technique est survenu (tes données ne sont pas touchées) :<br><b></b></div><button style="background:none;border:none;color:#fde2e1;font-size:16px;cursor:pointer">✕</button>';
+        b.querySelector('b').textContent=String(msg).slice(0,300);
+        b.querySelector('button').onclick=()=>b.remove();
+        clearTimeout(b._t);b._t=setTimeout(()=>b&&b.remove(),12000);
+      };
+      if(document.body)poser();else document.addEventListener('DOMContentLoaded',poser);
     }
-    if(detail instanceof Event){
-      // Un Event brut (souvent un échec de chargement <img>/<iframe>/<script>) donne peu
-      // d'info par défaut — on essaie d'extraire la cible et le type pour pouvoir diagnostiquer.
-      const cible = detail.target;
-      detail = 'Event de type "' + detail.type + '"' + (cible ? ' sur <' + cible.tagName + (cible.src ? ' src="' + String(cible.src).slice(0,80) + '..."' : '') + '>' : '');
-    } else if(detail && detail.message){
-      detail = detail.message;
+    function journal(type,detail){
+      console.warn('['+type+' non bloquant]',detail);
+      try{ if(window.Sentry) Sentry.captureMessage(type+' : '+String(detail).slice(0,200)); }catch(_){}
     }
-    alert('ERREUR PROMESSE: ' + detail);
-  });
+    window.addEventListener('error', function(e){
+      // Échec de chargement d'une image/ressource, ou erreur sans message exploitable
+      if(!e.message||e.message==='Script error.'){journal('Erreur ressource',e.message||(e.target&&e.target.tagName));return;}
+      bandeau(e.message+(e.filename?' ('+String(e.filename).split('/').pop()+':'+e.lineno+')':''));
+    });
+    window.addEventListener('unhandledrejection', function(e){
+      const r=e.reason;
+      if(r===undefined||r===null||r===''||(typeof r==='object'&&'type' in r&&'target' in r&&!r.message)){
+        journal('Promesse rejetée',r&&r.type?r.type:String(r));
+        e.preventDefault&&e.preventDefault();
+        return;
+      }
+      bandeau(r&&r.message?r.message:String(r));
+    });
+  })();
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -21255,7 +21268,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.17';
+const APP_VERSION='2026-12-05.18';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
