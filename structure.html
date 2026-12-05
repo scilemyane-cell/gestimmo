@@ -7255,6 +7255,51 @@ async function validerReglementME(factureId){
 function _cleClientME(n){return String(n||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');}
 
 // ── RAPPORT DÉTAILLÉ PAR CLIENT ─────────────────────────────────────────────
+// ── Téléchargement Drive « multi-comptes » ──────────────────────────────────
+// Chaque structure a SON compte Google Drive (ex : la SCI sur sci.lemyane@, la micro-entreprise
+// sur valentin.giliane@) et le droit « drive.file » ne donne accès qu'aux fichiers créés par CE
+// compte. Pour lire un PDF rangé sur le Drive d'une autre structure, on essaie aussi le jeton
+// encore valide de cette structure (s'il a été ouvert récemment sur cet appareil).
+function _jetonDriveStructure(sid){
+  try{
+    const t=localStorage.getItem(sid+'_drive_token'),exp=+localStorage.getItem(sid+'_drive_token_expiry')||0;
+    return t&&exp>Date.now()+30000?t:null;
+  }catch(e){return null;}
+}
+function _typerDataUrl(dataUrl){
+  // Drive renvoie parfois « application/octet-stream » : on reconnaît le format au contenu.
+  if(!dataUrl||!/^data:(application\/octet-stream|binary\/octet-stream|);/.test(dataUrl))return dataUrl;
+  const b=dataUrl.split(',')[1]||'';
+  const mime=b.startsWith('JVBER')?'application/pdf':b.startsWith('/9j/')?'image/jpeg':b.startsWith('iVBOR')?'image/png':null;
+  return mime?'data:'+mime+';base64,'+b:dataUrl;
+}
+async function _telechargerDrive(lien,jeton){
+  if(!lien)return{b64:null,raison:'aucun lien Drive'};
+  if(!jeton)return{b64:null,raison:'Google Drive non connecté'};
+  const m=lien.match(/\/d\/([a-zA-Z0-9_-]+)/)||lien.match(/id=([a-zA-Z0-9_-]+)/);
+  if(!m)return{b64:null,raison:'lien Drive non reconnu'};
+  try{
+    const resp=await fetch('https://www.googleapis.com/drive/v3/files/'+m[1]+'?alt=media',{headers:{'Authorization':'Bearer '+jeton}});
+    if(resp.status===401)return{b64:null,raison:'connexion Drive expirée'};
+    if(resp.status===403||resp.status===404)return{b64:null,raison:'fichier sur un autre compte Google',autreCompte:true};
+    if(!resp.ok)return{b64:null,raison:'erreur Drive '+resp.status};
+    const blob=await resp.blob();
+    const b64=await new Promise(r=>{const fr=new FileReader();fr.onloadend=()=>r(fr.result);fr.onerror=()=>r(null);fr.readAsDataURL(blob);});
+    return{b64:_typerDataUrl(b64),raison:b64?'':'lecture impossible'};
+  }catch(e){return{b64:null,raison:'réseau : '+(e.message||e)};}
+}
+// Essaie le jeton de la structure courante, puis ceux des structures indiquées.
+async function _telechargerDriveMulti(lien,autresSid){
+  let res=await _telechargerDrive(lien,driveAccessToken);
+  if(res.b64)return res;
+  for(const sid of (autresSid||[])){
+    const j=_jetonDriveStructure(sid);if(!j||j===driveAccessToken)continue;
+    const r2=await _telechargerDrive(lien,j);
+    if(r2.b64)return r2;
+  }
+  return res;
+}
+
 // Mise en page du rapport (fonction pure : données en entrée, HTML en sortie).
 // Lecture pensée pour un humain et un comptable : 1) ce que le client doit, en gros ;
 // 2) chaque facture en fiche (ce qui a été facturé, ce qui a été payé, ce qui reste) ;
@@ -7377,16 +7422,21 @@ async function ouvrirRapportClientsME(){
     return _facturesParStruct[st.id];
   };
   const pdfAchat=async src=>{
+    if(src.copieLien){const r=await _telechargerDriveMulti(src.copieLien,[]);if(r.b64)return r;}
     const structs=src.sid?[{id:src.sid,owner:src.owner}]:await chargerStructs();
+    let derniere={b64:null,raison:'facture d\'achat introuvable dans tes structures'};
     for(const st of structs){
       const fl=await facturesDe(st);
       const idx=fl.findIndex(x=>x.num===src.num&&(!src.four||_cleClientME(x.four)===_cleClientME(src.four)));
       if(idx<0)continue;
       let b64=null;try{b64=localStorage.getItem(st.id+'_pdf_'+idx);}catch(err){}
-      if(!b64&&fl[idx].driveLink)b64=await downloadDriveFileAsBase64(fl[idx].driveLink);
-      if(b64)return b64;
+      if(b64)return{b64};
+      if(!fl[idx].driveLink){derniere={b64:null,raison:'aucun PDF enregistré pour cette facture d\'achat'};continue;}
+      const r=await _telechargerDriveMulti(fl[idx].driveLink,[st.id]);
+      if(r.b64)return r;
+      derniere={...r,lien:fl[idx].driveLink,structure:st.id};
     }
-    return null;
+    return derniere;
   };
   const clients={};
   fs.forEach(f=>{const k=_cleClientME(f.clientNom);(clients[k]=clients[k]||{nom:f.clientNom||'—',adresse:f.clientAdresse||'',factures:[]}).factures.push(f);});
@@ -7397,9 +7447,9 @@ async function ouvrirRapportClientsME(){
     cl.factures.forEach(f=>{
       const fCopie=f;
       f._pjFact=ajouterPJ('fact:'+f.id,'Facture '+(f.num||'')+' du '+fmtDate(f.date),cl.nom,
-        async()=>(f.lien?await downloadDriveFileAsBase64(f.lien):null)||await _htmlDocumentToPdfBase64(construireFactureClientMEHTML(fCopie)),f.lien);
+        async()=>{if(f.lien){const r=await _telechargerDriveMulti(f.lien,[]);if(r.b64)return r;}return{b64:await _htmlDocumentToPdfBase64(construireFactureClientMEHTML(fCopie)),raison:'régénération impossible'};},f.lien);
       f._pjAchats=achatsDe(f).map(src=>({src,n:ajouterPJ('achat:'+src.num+'|'+(src.four||''),'Facture d\'achat '+(src.four||'')+' n° '+src.num+(src.date?' du '+fmtDate(src.date):''),cl.nom,()=>pdfAchat(src),src.driveLink)}));
-      (f.reglements||[]).forEach(r=>{if(r.docLien)r._pj=ajouterPJ('doc:'+r.docLien,'Justificatif — règlement du '+fmtDate(r.date)+' ('+fmt(r.montant)+')',cl.nom,()=>downloadDriveFileAsBase64(r.docLien),r.docLien);});
+      (f.reglements||[]).forEach(r=>{if(r.docLien)r._pj=ajouterPJ('doc:'+r.docLien,'Justificatif — règlement du '+fmtDate(r.date)+' ('+fmt(r.montant)+')',cl.nom,()=>_telechargerDriveMulti(r.docLien,[]),r.docLien);});
     });
   });
   const html=construireRapportClientsHTML({emetteur:cfg.nom||'',adresse:(CTX_CONFIG[CTX]&&CTX_CONFIG[CTX].sousTitre)||'',dateEdition:todayStr(),clients:listeClients,pjs});
@@ -7409,16 +7459,22 @@ async function ouvrirRapportClientsME(){
   try{await ensureDriveConnected();}catch(err){}
   const annexes=[];
   for(const pj of pjs){
-    let contenu='';
+    let contenu='',raison='',autreCompte=false;
     try{
-      const b64=await pj.obtenir();
+      const res=await pj.obtenir();
+      const b64=res&&typeof res==='object'?res.b64:res;
+      if(res&&typeof res==='object'){raison=res.raison||'';autreCompte=!!res.autreCompte;}
       if(b64&&b64.startsWith('data:image'))contenu=`<img src="${b64}" alt="">`;
       else if(b64&&b64.startsWith('data:application/pdf')){
         const pages=await pdfToImages(b64);
         contenu=pages.map(p=>`<img src="${p}" alt="">`).join('');
       }
     }catch(err){console.warn('PJ rapport',pj.cle,err);}
-    if(!contenu)contenu=`<p class="vide">Document introuvable (PDF absent ou Google Drive non connecté)${pj.lien?` — <a href="${pj.lien}" target="_blank">ouvrir sur Drive</a>`:''}</p>`;
+    if(!contenu){
+      const nomCompte=localStorage.getItem(CTX+'_drive_email')||'ce compte';
+      const aide=autreCompte?`Ce PDF est rangé sur le Google Drive d'une autre structure (pas sur ${e(nomCompte)}). Ouvre cette structure (ex : la SCI) sur cet appareil pour que son Drive soit connecté, puis relance le rapport dans l'heure — il sera alors joint automatiquement.`:'';
+      contenu=`<div class="vide" style="text-align:left;border:1px dashed #d1d5db;border-radius:10px;padding:12px">Document non joint : <b>${e(raison||'introuvable')}</b>.${aide?'<br>'+aide:''}${pj.lien?`<br><a href="${pj.lien}" target="_blank">Ouvrir le document sur Drive</a>`:''}</div>`;
+    }
     annexes.push(`<div class="pj" id="pj-${pjIndex[pj.cle]}"><h3>PJ ${pjIndex[pj.cle]} — ${e(pj.titre)}</h3>${contenu}${pj.lien?`<div class="r"><a href="${pj.lien}" target="_blank">Ouvrir l'original</a></div>`:''}</div>`);
   }
   // Le rapport a pu être fermé pendant la préparation : on ne le rouvre pas dans ce cas.
@@ -7533,7 +7589,8 @@ async function reprOuvrirFacture(idx){
   _reprModal(`<div style="color:var(--text3);font-size:12px">Lecture des articles de la facture ${_reprEsc(f.four)}…</div>`);
   let b64=null,lignes=null,source='';
   try{b64=localStorage.getItem(_repr.src.id+'_pdf_'+idx);}catch(e){}
-  if(!b64&&f.driveLink){try{b64=await downloadDriveFileAsBase64(f.driveLink);}catch(e){console.warn(e);}}
+  if(!b64&&f.driveLink){try{const r=await _telechargerDriveMulti(f.driveLink,[_repr.src.id]);b64=r.b64;}catch(e){console.warn(e);}}
+  _repr.b64=b64||null;
   if(b64&&b64.startsWith('data:application/pdf')){
     const fx=await extraireFacturX(b64);
     if(fx&&fx.lignes&&fx.lignes.length){lignes=fx.lignes.map(l=>({desc:l.desc,quantite:+l.quantite||1,pu_ht:+l.pu_ht||0,tva:l.tva_pct||fx.tva_pct||20}));source='Factur-X (exact)';}
@@ -7571,7 +7628,7 @@ function reprAfficherLignes(source){
     <div style="font-size:11px;color:var(--text3);margin:4px 0 12px">Ajuste la quantité à droite si tu ne refactures qu'une partie (ex : 50 sacs sur 229).</div>
     <button onclick="reprAjouterAuxLignes()" style="width:100%;background:var(--accent);color:#0a0e1a;border:none;border-radius:8px;padding:11px;font-weight:700;font-size:13px;cursor:pointer">✓ Ajouter à la facture client</button>`);
 }
-function reprAjouterAuxLignes(){
+async function reprAjouterAuxLignes(){
   const franchise=document.getElementById('repr-franchise')?.checked!==false;
   const f=_repr.facture;
   const choisies=_repr.lignes.filter(l=>l.choisie&&l.qteReprise);
@@ -7584,6 +7641,16 @@ function reprAjouterAuxLignes(){
     tauxTVA:franchise?'franchise':([0,5.5,10,20].includes(+l.tva)?+l.tva:20),
     source:{sid:_repr.src.id,owner:_repr.src.owner,num:f.num||'',four:f.four||'',date:f.date||'',driveLink:f.driveLink||''}
   }));
+  // Copie du PDF d'achat sur le Drive de CETTE structure : le rapport client pourra toujours le
+  // joindre, même quand le Drive de la SCI n'est pas connecté sur l'appareil.
+  if(_repr.b64){
+    const btn=document.querySelector('#modal-reprise-achats button[onclick^="reprAjouterAuxLignes"]');
+    if(btn){btn.disabled=true;btn.textContent='⏳ Copie de la facture d\'achat…';}
+    try{
+      const lien=await uploadToDriveFacturationME(_repr.b64,('Achat_'+(f.four||'')+'_'+(f.num||'')).replace(/[^\w\-]+/g,'_')+(_repr.b64.startsWith('data:image')?'.jpg':'.pdf'));
+      if(lien)nouvelles.forEach(l=>{l.source.copieLien=lien;});
+    }catch(e){console.warn('Copie de la facture d\'achat sur Drive échouée (non bloquant)',e);}
+  }
   if(_fmeLignes.length===1&&!_fmeLignes[0].description&&!(+_fmeLignes[0].prixUnitaireHT))_fmeLignes=[];
   _fmeLignes.push(...nouvelles);
   fmeRenderLignes();
@@ -21268,7 +21335,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.18';
+const APP_VERSION='2026-12-05.19';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
