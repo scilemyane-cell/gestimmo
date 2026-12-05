@@ -7192,6 +7192,16 @@ function openEdit(idx){
   toggleVerrouInclusAcompte(f.type==='acompte');
   populateAcompteFactureSelects();
   const eAcompteSel=document.getElementById('e-acompte');
+  // Un acompte entièrement consommé (solde 0) n'apparaît pas dans la liste : si CETTE facture
+  // y est rattachée, on rajoute l'option, sinon le select retombait sur « Aucune » et
+  // l'enregistrement supprimait le lien (facture recomptée en double avec l'acompte).
+  if(eAcompteSel&&f.acompteFactureNum&&!Array.from(eAcompteSel.options).some(o=>o.value===f.acompteFactureNum)){
+    const acLie=factures.find(af=>af.num===f.acompteFactureNum);
+    const o=document.createElement('option');
+    o.value=f.acompteFactureNum;
+    o.textContent=f.acompteFactureNum+(acLie?' — '+acLie.four+' — solde '+fmt(soldeRestantAcompte(acLie)):'');
+    eAcompteSel.appendChild(o);
+  }
   if(eAcompteSel)eAcompteSel.value=f.acompteFactureNum||'';
   const eMontantBox=document.getElementById('e-acompte-montant');
   if(f.acompteFactureNum&&eMontantBox){
@@ -20556,7 +20566,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.3';
+const APP_VERSION='2026-12-05.4';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
