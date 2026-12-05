@@ -7456,9 +7456,11 @@ async function ouvrirRapportClientsME(){
   const titre='Relevé de compte client — '+(cfg.nom||'');
   const nomPdf='Releve_compte_client_'+todayStr();
   openPrintOverlay(html.replace('__ANNEXES__',`<p style="color:#718096">⏳ Préparation des ${pjs.length} pièce${pjs.length>1?'s':''} jointe${pjs.length>1?'s':''} (factures, achats rattachés, justificatifs)…</p>`),titre,{pdfNom:nomPdf,pdfPret:!pjs.length});
+  window._rapportAnnule=false;
   try{await ensureDriveConnected();}catch(err){}
   const annexes=[];
   for(const pj of pjs){
+    if(window._rapportAnnule||!document.getElementById('print-overlay')?.classList.contains('open')){remettreAffichageAEchelle();return;}
     let contenu='',raison='',autreCompte=false;
     try{
       const res=await pj.obtenir();
@@ -17058,7 +17060,7 @@ async function _htmlDocumentToPdfBase64(html){
   finally{
     // Nettoyage : si html2pdf/html2canvas a été interrompu, ses calques de travail (larges de
     // 210 mm) peuvent rester dans la page et la faire dézoomer sur téléphone.
-    setTimeout(()=>{document.querySelectorAll('.html2pdf__overlay,.html2pdf__container,iframe.html2canvas-container,body>iframe[class*="html2canvas"]').forEach(el=>el.remove());},50);
+    setTimeout(()=>{document.querySelectorAll('.html2pdf__overlay,.html2pdf__container,iframe.html2canvas-container,body>iframe[class*="html2canvas"]').forEach(el=>el.remove());if(!document.getElementById('print-overlay')?.classList.contains('open'))remettreAffichageAEchelle();},50);
   }
 }
 // Une fois qu'un document de gestion locative a une copie Drive confirmée (lien), la copie
@@ -18057,7 +18059,27 @@ window.telechargerPdfApercu=telechargerPdfApercu;
 function closePrintOverlay(){
   document.getElementById('print-overlay').classList.remove('open');
   document.getElementById('print-frame').srcdoc = '';
+  window._rapportAnnule=true; // stoppe la préparation des pièces jointes en cours
+  remettreAffichageAEchelle();
 }
+// Sur certains téléphones, un calque de travail large (génération PDF, 21 cm) fait dézoomer la
+// page, qui reste ensuite rétrécie. On retire ces calques, on signale ce qui déborde (diagnostic)
+// et on force le navigateur à recalculer l'échelle.
+function remettreAffichageAEchelle(){
+  try{
+    document.querySelectorAll('.html2pdf__overlay,.html2pdf__container,iframe.html2canvas-container').forEach(el=>el.remove());
+    const larges=[...document.body.children].filter(el=>{const r=el.getBoundingClientRect();return r.width>window.innerWidth+4||r.right>window.innerWidth+4;});
+    if(larges.length){
+      const desc=larges.map(el=>el.tagName+(el.id?'#'+el.id:'')+(el.className&&typeof el.className==='string'?'.'+el.className.split(' ')[0]:'')+':'+Math.round(el.getBoundingClientRect().width)).join(', ');
+      console.warn('Éléments plus larges que l\'écran :',desc);
+      try{if(window.Sentry)Sentry.captureMessage('Débordement largeur après aperçu : '+desc);}catch(_){}
+    }
+    const m=document.querySelector('meta[name="viewport"]');
+    if(m){const c=m.getAttribute('content');m.setAttribute('content','width=device-width, initial-scale=1.0');requestAnimationFrame(()=>m.setAttribute('content',c));}
+    window.scrollTo(0,window.scrollY);
+  }catch(e){console.warn(e);}
+}
+window.remettreAffichageAEchelle=remettreAffichageAEchelle;
 
 // Déclenche l'impression du contenu de l'iframe d'aperçu.
 // Chrome/Edge exigent que la fenêtre de l'iframe ait le focus avant print(),
@@ -21335,7 +21357,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.19';
+const APP_VERSION='2026-12-05.20';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
