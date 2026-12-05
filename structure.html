@@ -570,6 +570,52 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
   }
 }
 
+/* ══ MOBILE : factures et devis en cartes (au lieu d'un tableau tronqué) ══ */
+@media (max-width:768px){
+  /* Les autres tableaux défilent horizontalement au lieu d'être coupés */
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #tab-factures .table-wrap,#tab-devis .table-wrap{overflow:visible;background:none;border:none}
+  #tab-factures .factures-table thead,#tab-devis .factures-table thead{display:none}
+  #tab-factures .factures-table,#tab-devis .factures-table,
+  #factures-tbody,#devis-tbody{display:block;width:100%}
+  #factures-tbody tr,#devis-tbody tr{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:4px;
+    background:var(--bg2);border:1px solid var(--border);border-radius:12px;
+    padding:10px 12px;margin-bottom:8px}
+  #factures-tbody tr.row-alert-danger,#factures-tbody tr.row-alert-duplicate{border-left:3px solid var(--red)}
+  #factures-tbody tr.row-alert-warn{border-left:3px solid var(--orange)}
+  #factures-tbody td,#devis-tbody td{
+    display:block!important;padding:0!important;border:none!important;
+    background:none!important;text-align:left!important;min-width:0;overflow-wrap:anywhere;font-size:12px}
+  /* Placement commun : 1 N° · 2 Date · 3 Fournisseur · 4 Catégorie · 5 Logement · 6 TTC · 7 Statut */
+  #factures-tbody td:nth-child(3),#devis-tbody td:nth-child(3){grid-area:1/1;font-size:14px!important}
+  #factures-tbody td:nth-child(6),#devis-tbody td:nth-child(6){grid-area:1/2;text-align:right!important;font-size:15px!important;font-weight:700!important;white-space:nowrap}
+  #factures-tbody td:nth-child(1),#devis-tbody td:nth-child(1){grid-area:2/1;font-size:11px!important}
+  #factures-tbody td:nth-child(2),#devis-tbody td:nth-child(2){grid-area:2/2;text-align:right!important;font-size:11px!important}
+  #factures-tbody td:nth-child(5),#devis-tbody td:nth-child(5){grid-area:3/1}
+  #factures-tbody td:nth-child(7),#devis-tbody td:nth-child(7){grid-area:3/2;text-align:right!important}
+  #factures-tbody td:nth-child(4),#devis-tbody td:nth-child(4){grid-area:4/1;font-size:11px!important}
+  /* Factures : 8 N° cmd (masqué) · 9 Réglé par · 10 Projet · 11 PDF · 12 Actions */
+  #factures-tbody td:nth-child(8){display:none!important}
+  #factures-tbody td:nth-child(9){grid-area:4/2;text-align:right!important;font-size:11px!important}
+  #factures-tbody td:nth-child(11){grid-area:5/1;display:flex!important;gap:4px;flex-wrap:wrap;align-items:center}
+  #factures-tbody td:nth-child(10){grid-area:5/2;display:flex!important;align-items:center;justify-content:flex-end;gap:6px;font-size:11px!important;color:var(--text3)}
+  #factures-tbody td:nth-child(10)::before{content:"Projet"}
+  #factures-tbody td:nth-child(12){grid-area:6/1/7/3;display:flex!important;gap:6px;justify-content:flex-end!important;
+    padding-top:8px!important;margin-top:4px;border-top:1px solid var(--border)!important}
+  /* Devis : 8 Facture liée · 9 PDF · 10 Actions */
+  #devis-tbody td:nth-child(8){grid-area:4/2;text-align:right!important;font-size:11px!important}
+  #devis-tbody td:nth-child(9){grid-area:5/1/6/3;display:flex!important;gap:4px;flex-wrap:wrap;align-items:center}
+  #devis-tbody td:nth-child(10){grid-area:6/1/7/3;display:flex!important;gap:6px;justify-content:flex-end!important;
+    padding-top:8px!important;margin-top:4px;border-top:1px solid var(--border)!important}
+  #devis-tbody td:empty,#factures-tbody td:nth-child(11):empty{display:none!important}
+  /* Filtres et boutons d'export : sur une ligne défilante plutôt qu'un gros bloc */
+  #sub-content-liste>.filters{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;scrollbar-width:thin}
+  #sub-content-liste>.filters>*{flex:none}
+  #sub-content-liste>.filters #filter-search{min-width:200px!important;flex:none}
+  #sub-content-liste>.filters>div[style*="flex:1"]{display:none}
+}
+
 /* Touch-friendly */
 @media (hover:none) and (pointer:coarse){
   .btn,.btn-sm,.btn-export,.loc-tab-btn{min-height:40px}
