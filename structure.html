@@ -7352,7 +7352,7 @@ function construireRapportClientsHTML({emetteur,adresse,dateEdition,clients,pjs}
   const pct=(x,t)=>t>0?Math.max(0,Math.min(100,x/t*100)):0;
   const initiales=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(m=>m.charAt(0).toUpperCase()).join('');
   // Anneau en SVG (rendu identique à l'écran, à l'impression et dans le PDF téléchargé)
-  const anneau=p=>{const r=40,c=2*Math.PI*r;return `<svg class="anneau" viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#fde2e2" stroke-width="14"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="#16a34a" stroke-width="14" stroke-dasharray="${(c*p/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="56" text-anchor="middle" font-size="19" font-weight="800" fill="#15803d" font-family="Segoe UI,Arial">${p}%</text></svg>`;};
+  const anneau=p=>{const r=40,c=2*Math.PI*r;const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#fde2e2" stroke-width="14"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="#16a34a" stroke-width="14" stroke-dasharray="${(c*p/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="56" text-anchor="middle" font-size="19" font-weight="800" fill="#15803d" font-family="Arial">${p}%</text></svg>`;return `<img class="anneau" alt="${p} % réglé" src="data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}">`;};
   const pages=clients.map(cl=>{
     const nom=String(cl.nom||'Le client').trim();
     let du=0,regle=0;const parNature={};
@@ -7410,7 +7410,7 @@ function construireRapportClientsHTML({emetteur,adresse,dateEdition,clients,pjs}
   .anneau{width:96px;height:96px;flex:none}
   .barre{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#f3f4f6;margin:8px 0}.barre.grande{height:26px;border-radius:13px}
   .seg{height:100%;border-right:2px solid #fff}.seg:last-child{border-right:none}
-  .seg.reste,.hach{background:repeating-linear-gradient(45deg,#fca5a5,#fca5a5 5px,#fee2e2 5px,#fee2e2 10px)}
+  .seg.reste,.hach{background-color:#fee2e2;background-image:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiI+PHJlY3Qgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZmVlMmUyIi8+PHBhdGggZD0iTS0zIDNsNi02TTAgMTJMMTIgME05IDE1bDYtNiIgc3Ryb2tlPSIjZjg3MTcxIiBzdHJva2Utd2lkdGg9IjMuNCIvPjwvc3ZnPg==");background-repeat:repeat;background-size:12px 12px}
   .legende{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;margin-bottom:6px}.legende span{display:flex;align-items:center;gap:6px}.legende i,.mvt i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
   h2{font-size:16px;color:#1e3a5f;margin:26px 0 10px}
   .carte{border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin-bottom:12px;page-break-inside:avoid;box-shadow:0 1px 3px rgba(0,0,0,.04)}
@@ -21433,7 +21433,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-06.1';
+const APP_VERSION='2026-12-06.2';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
