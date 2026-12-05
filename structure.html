@@ -7300,6 +7300,31 @@ async function _telechargerDriveMulti(lien,autresSid){
   return res;
 }
 
+// Insère un document HTML complet (ex : la facture émise) dans une autre page sans que leurs
+// styles se mélangent : chaque règle CSS du document est préfixée par une classe unique.
+function _htmlIsole(docHtml,scope){
+  const corps=(/<body[^>]*>([\s\S]*)<\/body>/i.exec(docHtml)||[,docHtml])[1].replace(/<script[\s\S]*?<\/script>/gi,'');
+  const css=[...docHtml.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map(m=>m[1]).join('\n');
+  const prefixer=txt=>{
+    let out='',i=0;
+    while(i<txt.length){
+      const ouv=txt.indexOf('{',i);if(ouv<0)break;
+      const sel=txt.slice(i,ouv).trim();
+      // trouve l'accolade fermante correspondante
+      let p=1,j=ouv+1;while(j<txt.length&&p){if(txt[j]==='{')p++;else if(txt[j]==='}')p--;j++;}
+      const bloc=txt.slice(ouv+1,j-1);
+      if(/^@media/i.test(sel)){if(!/print/i.test(sel))out+=sel+'{'+prefixer(bloc)+'}';}
+      else if(/^@(page|font-face|keyframes|import|charset)/i.test(sel)){}
+      else if(sel){
+        out+=sel.split(',').map(x=>{x=x.trim();if(/^(html|body|:root|\*)$/i.test(x))return '.'+scope;return '.'+scope+' '+x.replace(/^(html|body)\s+/i,'');}).join(',')+'{'+bloc+'}';
+      }
+      i=j;
+    }
+    return out;
+  };
+  return `<style>${prefixer(css.replace(/\/\*[\s\S]*?\*\//g,''))}</style><div class="${scope}">${corps}</div>`;
+}
+
 // Mise en page du rapport (fonction pure : données en entrée, HTML en sortie).
 // Lecture pensée pour un humain et un comptable : 1) ce que le client doit, en gros ;
 // 2) chaque facture en fiche (ce qui a été facturé, ce qui a été payé, ce qui reste) ;
@@ -7338,7 +7363,7 @@ function construireRapportClientsHTML({emetteur,adresse,dateEdition,clients,pjs}
     });
     mvts.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.ordre-b.ordre);
     let solde=0;
-    const releve=mvts.map(m=>{solde=+(solde+m.debit-m.credit).toFixed(2);return `<tr><td>${fmtDate(m.date)}</td><td>${e(m.lib)} ${pj(m.pj)}</td><td class="r">${m.debit?fmt(m.debit):''}</td><td class="r txt-vert">${m.credit?fmt(m.credit):''}</td><td class="r b">${fmt(solde)}</td></tr>`;}).join('');
+    const releve=mvts.map(m=>{solde=+(solde+m.debit-m.credit).toFixed(2);return `<tr><td>${fmtDate(m.date)}</td><td>${e(m.lib)} ${pj(m.pj)}</td><td class="r">${m.debit?fmt(m.debit):''}</td><td class="r txt-vert">${m.credit?fmt(m.credit):''}</td><td class="r b">${solde<-0.005?`<span class="txt-vert">avance ${fmt(-solde)}</span>`:fmt(solde)}</td></tr>`;}).join('');
     gF+=tF;gR+=tR;
     const reste=+(tF-tR).toFixed(2);
     return `<section class="client">
@@ -7351,6 +7376,7 @@ function construireRapportClientsHTML({emetteur,adresse,dateEdition,clients,pjs}
       <h2>1. Détail des factures</h2>${fiches}
       <h2>2. Historique du compte</h2>
       <table class="releve"><thead><tr><th>Date</th><th>Opération</th><th class="r">Facturé</th><th class="r">Réglé</th><th class="r">Solde dû</th></tr></thead><tbody>${releve}</tbody></table>
+      <div class="mut" style="margin-top:6px">« Avance » : le client a payé avant que la facture correspondante soit émise.</div>
     </section>`;
   }).join('');
   const sommaire=pjs.length?`<section class="sommaire"><h2>3. Pièces jointes</h2><table class="regs"><tbody>${pjs.map((p,i)=>`<tr><td class="b"><a href="#pj-${i+1}">PJ ${i+1}</a></td><td>${e(p.titre)}</td><td class="mut">${e(p.client)}</td></tr>`).join('')}</tbody></table></section>`:'';
@@ -7358,7 +7384,7 @@ function construireRapportClientsHTML({emetteur,adresse,dateEdition,clients,pjs}
   *{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;color:#1f2937;font-size:13px;line-height:1.45;margin:0;padding:28px;max-width:860px;margin:auto;background:#fff}
   .entete{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:3px solid #1e3a5f;padding-bottom:14px;margin-bottom:22px}
   .entete h1{margin:0;font-size:22px;color:#1e3a5f;letter-spacing:.3px}.entete .em{font-weight:700;font-size:14px}.mut{color:#6b7280;font-size:12px}
-  .client{page-break-after:always}.client:last-of-type{page-break-after:auto}
+  .client+.client{page-break-before:always}
   .client-tete{margin-bottom:14px}.etiquette{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#6b7280}.client-nom{font-size:20px;font-weight:700}
   .resume{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:10px;margin-bottom:26px}
   .bloc{border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px}.bloc span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#6b7280}.bloc b{font-size:20px;display:block;margin-top:2px}.bloc small{color:#6b7280}
@@ -7374,8 +7400,11 @@ function construireRapportClientsHTML({emetteur,adresse,dateEdition,clients,pjs}
   .regs td{border-bottom:1px solid #f1f5f9}.releve tbody tr:nth-child(even){background:#f9fafb}
   .txt-vert{color:#15803d}.txt-rouge{color:#b91c1c}
   a{color:#1d4ed8}.pjl{white-space:nowrap;display:inline-block;font-size:11px;font-weight:600;text-decoration:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:0 6px;margin:0 1px}
-  .sommaire{page-break-before:always}.pj{page-break-before:always;padding-top:6px}.pj h3{font-size:14px;margin:0 0 8px;color:#1e3a5f}.pj img{display:block;width:100%;height:auto;border:1px solid #e5e7eb;margin:6px 0}
-  @media print{@page{size:A4 portrait;margin:12mm}body{padding:0}.pjl{border:none;background:none;padding:0}}
+  .sommaire{page-break-before:always}.pj{page-break-before:always;padding-top:6px}.pj h3{font-size:14px;margin:0 0 8px;color:#1e3a5f}
+  .pjpage{page-break-inside:avoid;text-align:center}.pjpage.suite{page-break-before:always}
+  .pjpage img{display:inline-block;max-width:100%;max-height:960px;width:auto;height:auto;border:1px solid #e5e7eb}
+  .pjhtml{border:1px solid #e5e7eb;border-radius:6px;padding:8px;page-break-inside:avoid;overflow:hidden}
+  @media print{@page{size:A4 portrait;margin:12mm}body{padding:0}.pjl{border:none;background:none;padding:0}.ecran{display:none}.pjpage img{max-height:255mm}}
   @media(max-width:620px){body{padding:14px;font-size:12px}.resume{grid-template-columns:1fr 1fr}.bloc.grand{grid-column:1/-1}.entete{flex-direction:column}.entete>div:last-child{text-align:left!important}.sommaire td:last-child{display:none}.sommaire td:first-child a{white-space:nowrap}.lignes th:nth-child(2),.lignes td:nth-child(2),.lignes th:nth-child(3),.lignes td:nth-child(3){display:none}td,th{padding:6px 4px}}
   </style></head><body>
   <div class="entete"><div><h1>Relevé de compte client</h1><div class="mut">Édité le ${fmtDate(dateEdition)}</div></div><div style="text-align:right"><div class="em">${e(emetteur)}</div>${adresse?`<div class="mut">${e(adresse)}</div>`:''}</div></div>
@@ -7447,7 +7476,7 @@ async function ouvrirRapportClientsME(){
     cl.factures.forEach(f=>{
       const fCopie=f;
       f._pjFact=ajouterPJ('fact:'+f.id,'Facture '+(f.num||'')+' du '+fmtDate(f.date),cl.nom,
-        async()=>{if(f.lien){const r=await _telechargerDriveMulti(f.lien,[]);if(r.b64)return r;}return{b64:await _htmlDocumentToPdfBase64(construireFactureClientMEHTML(fCopie)),raison:'régénération impossible'};},f.lien);
+        async()=>{if(f.lien){const r=await _telechargerDriveMulti(f.lien,[]);if(r.b64)return r;}return{html:_htmlIsole(construireFactureClientMEHTML(fCopie),'pjdoc-'+f.id.replace(/\W/g,''))};},f.lien);
       f._pjAchats=achatsDe(f).map(src=>({src,n:ajouterPJ('achat:'+src.num+'|'+(src.four||''),'Facture d\'achat '+(src.four||'')+' n° '+src.num+(src.date?' du '+fmtDate(src.date):''),cl.nom,()=>pdfAchat(src),src.driveLink)}));
       (f.reglements||[]).forEach(r=>{if(r.docLien)r._pj=ajouterPJ('doc:'+r.docLien,'Justificatif — règlement du '+fmtDate(r.date)+' ('+fmt(r.montant)+')',cl.nom,()=>_telechargerDriveMulti(r.docLien,[]),r.docLien);});
     });
@@ -7464,12 +7493,14 @@ async function ouvrirRapportClientsME(){
     let contenu='',raison='',autreCompte=false;
     try{
       const res=await pj.obtenir();
+      if(res&&res.html){contenu='<div class="pjhtml">'+res.html+'</div>';}
       const b64=res&&typeof res==='object'?res.b64:res;
       if(res&&typeof res==='object'){raison=res.raison||'';autreCompte=!!res.autreCompte;}
-      if(b64&&b64.startsWith('data:image'))contenu=`<img src="${b64}" alt="">`;
-      else if(b64&&b64.startsWith('data:application/pdf')){
+      if(!contenu&&b64&&b64.startsWith('data:image'))contenu=`<div class="pjpage"><img src="${b64}" alt=""></div>`;
+      else if(!contenu&&b64&&b64.startsWith('data:application/pdf')){
         const pages=await pdfToImages(b64);
-        contenu=pages.map(p=>`<img src="${p}" alt="">`).join('');
+        // Une page du document = une page du relevé (le titre de la PJ reste au-dessus de la 1re)
+        contenu=pages.map((p,i)=>`<div class="pjpage${i?' suite':''}"><img src="${p}" alt=""></div>`).join('');
       }
     }catch(err){console.warn('PJ rapport',pj.cle,err);}
     if(!contenu){
@@ -7477,7 +7508,7 @@ async function ouvrirRapportClientsME(){
       const aide=autreCompte?`Ce PDF est rangé sur le Google Drive d'une autre structure (pas sur ${e(nomCompte)}). Ouvre cette structure (ex : la SCI) sur cet appareil pour que son Drive soit connecté, puis relance le rapport dans l'heure — il sera alors joint automatiquement.`:'';
       contenu=`<div class="vide" style="text-align:left;border:1px dashed #d1d5db;border-radius:10px;padding:12px">Document non joint : <b>${e(raison||'introuvable')}</b>.${aide?'<br>'+aide:''}${pj.lien?`<br><a href="${pj.lien}" target="_blank">Ouvrir le document sur Drive</a>`:''}</div>`;
     }
-    annexes.push(`<div class="pj" id="pj-${pjIndex[pj.cle]}"><h3>PJ ${pjIndex[pj.cle]} — ${e(pj.titre)}</h3>${contenu}${pj.lien?`<div class="r"><a href="${pj.lien}" target="_blank">Ouvrir l'original</a></div>`:''}</div>`);
+    annexes.push(`<div class="pj" id="pj-${pjIndex[pj.cle]}"><h3>PJ ${pjIndex[pj.cle]} — ${e(pj.titre)}</h3>${contenu}${pj.lien?`<div class="r ecran"><a href="${pj.lien}" target="_blank">Ouvrir l'original</a></div>`:''}</div>`);
   }
   // Le rapport a pu être fermé pendant la préparation : on ne le rouvre pas dans ce cas.
   if(!document.getElementById('print-overlay')?.classList.contains('open'))return;
@@ -21357,7 +21388,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.20';
+const APP_VERSION='2026-12-05.21';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
