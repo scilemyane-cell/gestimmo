@@ -7243,26 +7243,68 @@ async function ouvrirRapportClientsME(){
   const data=await loadDataME();
   const fs=(data.facturesClients||[]).filter(f=>f.type!=='acompte').map(f=>{const c=JSON.parse(JSON.stringify(f));migrerReglementsME(c);return c;});
   if(!fs.length){alert('Aucune facture client pour l\'instant.');return;}
-  const clients={};
-  // Pièces jointes : chaque document Drive (facture émise, justificatif de règlement) reçoit un
-  // numéro et sera reproduit en annexe à la fin du rapport (un même fichier n'apparaît qu'une fois).
-  const pjs=[];const pjIndex={};
-  const _pjNum=(lien,titre,client)=>{if(!(lien in pjIndex)){pjIndex[lien]=pjs.length+1;pjs.push({lien,titre,client});}return pjIndex[lien];};
-  const _pjId=lien=>'pj-'+(pjIndex[lien]||0);
-  fs.forEach(f=>{const k=_cleClientME(f.clientNom);(clients[k]=clients[k]||{nom:f.clientNom||'—',factures:[]}).factures.push(f);});
   const e=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const cfg=getCTXConfig();
+  // Pièces jointes : facture émise, factures d'achat rattachées (reprises d'une autre structure)
+  // et justificatifs de règlement. Chacune reçoit un numéro et est reproduite en annexe ; un même
+  // document n'apparaît qu'une fois. obtenir() renvoie le fichier en base64 au moment du rendu.
+  const pjs=[];const pjIndex={};
+  const ajouterPJ=(cle,titre,client,obtenir,lien)=>{if(!(cle in pjIndex)){pjIndex[cle]=pjs.length+1;pjs.push({cle,titre,client,obtenir,lien:lien||''});}return pjIndex[cle];};
+  const lienPJ=n=>`<a href="#pj-${n}">📎 PJ ${n}</a>`;
+  // Achats rattachés : lignes reprises d'une autre structure (référence enregistrée), ou anciennes
+  // lignes reconnues à leur libellé « (achat FOURNISSEUR N° du JJ/MM/AAAA) ».
+  const achatsDe=f=>{
+    const res=[];const vus=new Set();
+    (f.lignes||[]).forEach(l=>{
+      let src=l.source||null;
+      if(!src){const mm=/\(achat (.+?) (\S+) du (\d{2}\/\d{2}\/\d{4})\)\s*$/.exec(l.description||'');if(mm)src={four:mm[1],num:mm[2]};}
+      if(src&&src.num&&!vus.has(src.num+'|'+(src.four||''))){vus.add(src.num+'|'+(src.four||''));res.push(src);}
+    });
+    return res;
+  };
+  let _structsAchats=null;const _facturesParStruct={};
+  const chargerStructs=async()=>{
+    if(_structsAchats)return _structsAchats;
+    const uid=window._authUid,db=window._db,liste=[];
+    try{const own=await window._getDocs(window._collection(db,'users',uid,'structures'));own.forEach(d=>liste.push({id:d.id,owner:uid,...d.data()}));}catch(err){}
+    try{const part=await window._getDocs(window._collection(db,'partagesUtilisateur',uid,'acces'));part.docs.forEach(d=>{const a=d.data();liste.push({id:a.structureId,owner:a.ownerUid});});}catch(err){}
+    _structsAchats=liste.filter(x=>x.id!==window._structureId);
+    return _structsAchats;
+  };
+  const facturesDe=async st=>{
+    if(_facturesParStruct[st.id])return _facturesParStruct[st.id];
+    try{const sn=await window._getDoc(window._doc(window._db,'users',st.owner,'structures',st.id,'appdata','data'));_facturesParStruct[st.id]=sn.exists()&&Array.isArray(sn.data().factures)?sn.data().factures:[];}
+    catch(err){_facturesParStruct[st.id]=[];}
+    return _facturesParStruct[st.id];
+  };
+  const pdfAchat=async src=>{
+    const structs=src.sid?[{id:src.sid,owner:src.owner}]:await chargerStructs();
+    for(const st of structs){
+      const fl=await facturesDe(st);
+      const idx=fl.findIndex(x=>x.num===src.num&&(!src.four||_cleClientME(x.four)===_cleClientME(src.four)));
+      if(idx<0)continue;
+      let b64=null;try{b64=localStorage.getItem(st.id+'_pdf_'+idx);}catch(err){}
+      if(!b64&&fl[idx].driveLink)b64=await downloadDriveFileAsBase64(fl[idx].driveLink);
+      if(b64)return b64;
+    }
+    return null;
+  };
+  const clients={};
+  fs.forEach(f=>{const k=_cleClientME(f.clientNom);(clients[k]=clients[k]||{nom:f.clientNom||'—',factures:[]}).factures.push(f);});
   let gFact=0,gRegle=0;
   const blocs=Object.values(clients).sort((a,b)=>a.nom.localeCompare(b.nom)).map(cl=>{
     cl.factures.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
     let tF=0,tR=0;
     const lignesF=cl.factures.map(f=>{const n=_netME(f),r=totalRegleME(f),reste=n-r;tF+=n;tR+=r;
-      if(f.lien)_pjNum(f.lien,'Facture '+(f.num||'')+' du '+fmtDate(f.date),cl.nom);
+      const fCopie=f;
+      const pjFact=ajouterPJ('fact:'+f.id,'Facture '+(f.num||'')+' du '+fmtDate(f.date),cl.nom,
+        async()=>(f.lien?await downloadDriveFileAsBase64(f.lien):null)||await _htmlDocumentToPdfBase64(construireFactureClientMEHTML(fCopie)),f.lien);
+      const achats=achatsDe(f).map(src=>ajouterPJ('achat:'+src.num+'|'+(src.four||''),'Facture d\'achat '+(src.four||'')+' '+src.num+' (rattachée à '+(f.num||'')+')',cl.nom,()=>pdfAchat(src),src.driveLink));
       const st=reste<=0.005?(reste<-0.005?'Trop-perçu '+fmt(-reste):'Payée'):(r>0.005?'Partielle':'Impayée');
-      return `<tr><td>${e(f.num)}</td><td>${fmtDate(f.date)}</td><td class="r">${fmt(f.totalTTC??n)}${f.lien?` <a href="#${_pjId(f.lien)}" title="Voir la facture en annexe">📎</a>`:''}</td><td class="r">${f.acompte>0?fmt(f.acompte):'—'}</td><td class="r">${fmt(n)}</td><td class="r">${fmt(r)}</td><td class="r b ${reste>0.005?'rouge':''}">${fmt(Math.max(reste,0))}</td><td>${st}</td></tr>`;}).join('');
+      return `<tr><td>${e(f.num)}<div class="note">${lienPJ(pjFact)}${achats.length?' · achats : '+achats.map(lienPJ).join(' '):''}</div></td><td>${fmtDate(f.date)}</td><td class="r">${fmt(f.totalTTC??n)}</td><td class="r">${f.acompte>0?fmt(f.acompte):'—'}</td><td class="r">${fmt(n)}</td><td class="r">${fmt(r)}</td><td class="r b ${reste>0.005?'rouge':''}">${fmt(Math.max(reste,0))}</td><td>${st}</td></tr>`;}).join('');
     const regs=[];cl.factures.forEach(f=>(f.reglements||[]).forEach(r=>regs.push({...r,num:f.num})));
     regs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-    const lignesR=regs.length?regs.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${e(r.num)}</td><td>${e(r.mode||'—')}${r.note?'<div class="note">'+e(r.note)+'</div>':''}</td><td class="r">${fmt(r.montant)}</td><td>${r.docLien?`${(n=>`<a href="#pj-${n}">📎 PJ ${n}</a>`)(_pjNum(r.docLien,'Justificatif du règlement du '+fmtDate(r.date)+' — '+fmt(r.montant)+' ('+(r.num||'')+')',cl.nom))}`:'—'}</td></tr>`).join(''):'<tr><td colspan="5" class="vide">Aucun règlement.</td></tr>';
+    const lignesR=regs.length?regs.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${e(r.num)}</td><td>${e(r.mode||'—')}${r.note?'<div class="note">'+e(r.note)+'</div>':''}</td><td class="r">${fmt(r.montant)}</td><td>${r.docLien?lienPJ(ajouterPJ('doc:'+r.docLien,'Justificatif du règlement du '+fmtDate(r.date)+' — '+fmt(r.montant)+' ('+(r.num||'')+')',cl.nom,()=>downloadDriveFileAsBase64(r.docLien),r.docLien)):'—'}</td></tr>`).join(''):'<tr><td colspan="5" class="vide">Aucun règlement.</td></tr>';
     gFact+=tF;gRegle+=tR;
     return `<section><h2>${e(cl.nom)}</h2>
       <div class="kpis"><div><span>Facturé</span><b>${fmt(tF)}</b></div><div><span>Réglé</span><b class="vert">${fmt(tR)}</b></div><div><span>Reste dû</span><b class="${tF-tR>0.005?'rouge':'vert'}">${fmt(Math.max(tF-tR,0))}</b></div></div>
@@ -7277,34 +7319,33 @@ async function ouvrirRapportClientsME(){
     .r{text-align:right}.b{font-weight:700}.rouge{color:#c53030}.vert{color:#2f855a}.note{font-size:10px;color:#805ad5}.vide{color:#a0aec0;text-align:center}
     .kpis{display:flex;gap:10px;flex-wrap:wrap}.kpis div{flex:1;min-width:120px;background:#f0f9ff;border:1px solid #bee3f8;border-radius:8px;padding:8px 10px}.kpis span{display:block;font-size:10px;color:#718096;text-transform:uppercase}.kpis b{font-size:15px}
     .global{background:#1a365d;color:#fff;border-radius:10px;padding:12px 14px;display:flex;gap:18px;flex-wrap:wrap}.global b{font-size:16px;display:block}
-    a{color:#2b6cb0}section{page-break-inside:avoid}@media print{@page{size:A4 portrait;margin:12mm}body{padding:0}}
+    a{color:#2b6cb0}section{page-break-inside:avoid}.pj{page-break-before:always;margin-top:18px}.pj img{display:block;width:100%;height:auto;border:1px solid #e2e8f0;margin:6px 0}
+    @media print{@page{size:A4 portrait;margin:12mm}body{padding:0}}
     @media(max-width:600px){body{padding:12px}td,th{padding:4px;font-size:10px}}
   </style></head><body>
     <h1>Rapport détaillé des factures clients</h1><div class="sub">${e(cfg.nom||'')} · édité le ${fmtDate(todayStr())}</div>
     <div class="global"><div>Total facturé<b>${fmt(gFact)}</b></div><div>Total réglé<b>${fmt(gRegle)}</b></div><div>Reste dû<b>${fmt(Math.max(gFact-gRegle,0))}</b></div></div>
     ${blocs}__ANNEXES__</body></html>`;
   const titre='Rapport clients — '+(cfg.nom||'');
-  if(!pjs.length){openPrintOverlay(html.replace('__ANNEXES__',''),titre);return;}
-  openPrintOverlay(html.replace('__ANNEXES__',`<h2 style="page-break-before:always">Pièces jointes</h2><p style="color:#718096">⏳ Chargement des ${pjs.length} pièce${pjs.length>1?'s':''} jointe${pjs.length>1?'s':''} depuis Google Drive…</p>`),titre);
+  openPrintOverlay(html.replace('__ANNEXES__',`<h2 style="page-break-before:always">Pièces jointes</h2><p style="color:#718096">⏳ Préparation des ${pjs.length} pièce${pjs.length>1?'s':''} jointe${pjs.length>1?'s':''} (factures, achats rattachés, justificatifs)…</p>`),titre);
   try{await ensureDriveConnected();}catch(err){}
   const annexes=[];
   for(const pj of pjs){
     let contenu='';
     try{
-      const b64=await downloadDriveFileAsBase64(pj.lien);
+      const b64=await pj.obtenir();
       if(b64&&b64.startsWith('data:image'))contenu=`<img src="${b64}" alt="">`;
       else if(b64&&b64.startsWith('data:application/pdf')){
         const pages=await pdfToImages(b64);
-        contenu=pages.length?pages.map(p=>`<img src="${p}" alt="">`).join(''):'';
+        contenu=pages.map(p=>`<img src="${p}" alt="">`).join('');
       }
-    }catch(err){console.warn('PJ rapport',pj.lien,err);}
-    if(!contenu)contenu=`<p class="vide">Document non récupérable ici (Drive non connecté ?) — <a href="${pj.lien}" target="_blank">ouvrir sur Drive</a></p>`;
-    annexes.push(`<div class="pj" id="pj-${pjIndex[pj.lien]}"><h3>PJ ${pjIndex[pj.lien]} — ${e(pj.titre)} <span style="font-weight:400;color:#718096;text-transform:none">· ${e(pj.client)}</span></h3>${contenu}<div class="r"><a href="${pj.lien}" target="_blank">Ouvrir l'original</a></div></div>`);
+    }catch(err){console.warn('PJ rapport',pj.cle,err);}
+    if(!contenu)contenu=`<p class="vide">Document introuvable (PDF absent ou Google Drive non connecté)${pj.lien?` — <a href="${pj.lien}" target="_blank">ouvrir sur Drive</a>`:''}</p>`;
+    annexes.push(`<div class="pj" id="pj-${pjIndex[pj.cle]}"><h3>PJ ${pjIndex[pj.cle]} — ${e(pj.titre)} <span style="font-weight:400;color:#718096;text-transform:none">· ${e(pj.client)}</span></h3>${contenu}${pj.lien?`<div class="r"><a href="${pj.lien}" target="_blank">Ouvrir l'original</a></div>`:''}</div>`);
   }
-  const css='<style>.pj{page-break-before:always;margin-top:18px}.pj img{display:block;width:100%;height:auto;border:1px solid #e2e8f0;margin:6px 0}</style>';
-  // Le rapport a pu être fermé pendant le chargement : on ne le rouvre pas dans ce cas.
+  // Le rapport a pu être fermé pendant la préparation : on ne le rouvre pas dans ce cas.
   if(!document.getElementById('print-overlay')?.classList.contains('open'))return;
-  openPrintOverlay(html.replace('__ANNEXES__',css+'<h2 style="page-break-before:always">Pièces jointes</h2>'+annexes.join('')),titre);
+  openPrintOverlay(html.replace('__ANNEXES__','<h2 style="page-break-before:always">Pièces jointes</h2>'+annexes.join('')),titre);
 }
 window.ouvrirRapportClientsME=ouvrirRapportClientsME;
 
@@ -7462,7 +7503,8 @@ function reprAjouterAuxLignes(){
     description:(l.desc||'Article')+ref,
     quantite:+l.qteReprise,
     prixUnitaireHT:+(franchise?l.pu_ht*(1+(+l.tva||0)/100):l.pu_ht).toFixed(2),
-    tauxTVA:franchise?'franchise':([0,5.5,10,20].includes(+l.tva)?+l.tva:20)
+    tauxTVA:franchise?'franchise':([0,5.5,10,20].includes(+l.tva)?+l.tva:20),
+    source:{sid:_repr.src.id,owner:_repr.src.owner,num:f.num||'',four:f.four||'',date:f.date||'',driveLink:f.driveLink||''}
   }));
   if(_fmeLignes.length===1&&!_fmeLignes[0].description&&!(+_fmeLignes[0].prixUnitaireHT))_fmeLignes=[];
   _fmeLignes.push(...nouvelles);
@@ -21121,7 +21163,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.15';
+const APP_VERSION='2026-12-05.16';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
