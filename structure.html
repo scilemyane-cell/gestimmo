@@ -4735,8 +4735,8 @@ function renderAlertesPrelevements(elId){
     .flatMap(f=>{
       // Échéancier : une alerte par échéance non réglée (montant de l'échéance, pas le TTC total)
       const items=Array.isArray(f.echeances)&&f.echeances.length
-        ?f.echeances.map((e,i)=>({e,i})).filter(x=>!x.e.payee&&x.e.date).map(x=>({date:x.e.date,montant:x.e.montant,suffixe:' · éch. '+(x.i+1)+'/'+f.echeances.length}))
-        :(f.dateprelevement?[{date:f.dateprelevement,montant:f.ttc,suffixe:''}]:[]);
+        ?f.echeances.map((e,i)=>({e,i})).filter(x=>!x.e.payee&&x.e.date).map(x=>({date:x.e.date,montant:x.e.montant,ei:x.i,suffixe:' · éch. '+(x.i+1)+'/'+f.echeances.length}))
+        :(f.dateprelevement?[{date:f.dateprelevement,montant:f.ttc,ei:-1,suffixe:''}]:[]);
       return items.map(it=>({f,...it,diff:Math.round((new Date(it.date)-new Date(today))/86400000)}));
     })
     .filter(x=>x.diff<=15)
@@ -4757,17 +4757,38 @@ function renderAlertesPrelevements(elId){
         const enRetard=x.diff<0;
         const label=enRetard?'En retard de '+Math.abs(x.diff)+' j':(x.diff===0?"Aujourd'hui":'Dans '+x.diff+' j');
         const couleur=enRetard||x.diff<=3?'var(--red)':'var(--orange)';
-        return`<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:6px 10px;background:rgba(255,255,255,.03);border-radius:7px">
-          <span style="color:var(--text2)">${f.four||'—'} ${f.num?'('+f.num+')':''}${x.suffixe}</span>
-          <span style="display:flex;gap:10px;align-items:center">
+        const btnPointer=window._canEdit===false?'':`<button type="button" onclick="pointerPrelevement(${factures.indexOf(f)},${x.ei})" title="Marquer ce prélèvement comme passé / payé" style="background:rgba(127,191,158,.12);border:1px solid rgba(127,191,158,.45);color:var(--green);border-radius:7px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;min-height:32px">✓ Payé</button>`;
+        return`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:12px;padding:6px 10px;background:rgba(255,255,255,.03);border-radius:7px">
+          <span style="color:var(--text2);flex:1 1 160px;min-width:0">${f.four||'—'} ${f.num?'('+f.num+')':''}${x.suffixe}</span>
+          <span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
             <span style="font-weight:600;color:var(--text)">${fmt(x.montant)}</span>
             <span style="color:${couleur};font-weight:700;font-size:11px">${label} · ${fmtDate(x.date)}</span>
+            ${btnPointer}
           </span>
         </div>`;
       }).join('')}
     </div>
   </div>`;
 }
+
+// Pointage rapide depuis le bloc d'alertes : ei = index de l'échéance, ou -1 pour une
+// facture sans échéancier (toute la facture passe alors en « Payée »).
+function pointerPrelevement(idx,ei){
+  if(window._canEdit===false){alert("Tu es en lecture seule sur cette structure.");return;}
+  const d=loadData();const f=d.factures[idx];
+  if(!f)return;
+  if(ei>=0&&Array.isArray(f.echeances)&&f.echeances[ei]){
+    f.echeances[ei].payee=true;
+    appliquerEcheancier(f,{mode:'on',list:f.echeances});
+  } else {
+    f.statut='Payée';
+    if(!f.datepay)f.datepay=f.dateprelevement||todayStr();
+  }
+  saveFactures(d.factures);
+  renderFactures();
+  renderSynthese();
+}
+window.pointerPrelevement=pointerPrelevement;
 
 // ── SYNTHESE ──────────────────────────────────────────────────────────────
 function renderSynthese(){
