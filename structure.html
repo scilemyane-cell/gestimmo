@@ -20691,7 +20691,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.8';
+const APP_VERSION='2026-12-05.9';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
@@ -20744,6 +20744,70 @@ const APP_VERSION='2026-12-05.8';
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
   setInterval(()=>verifierMaj(false),5*60*1000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verifierMaj(false);});
+})();
+</script>
+<!-- ══ BOUTON RETOUR DU TÉLÉPHONE ══
+     Sans historique interne, le retour Android quittait la page (et rechargeait toute l'appli).
+     Chaque changement d'onglet crée maintenant une entrée d'historique, et le retour :
+       1. ferme d'abord la fenêtre ouverte (modification, détail, aperçu PDF…),
+       2. sinon revient à l'onglet précédent,
+       3. et seulement depuis la Synthèse, quitte la structure normalement. -->
+<script>
+(function(){
+  if(typeof window.showTab!=='function'||!window.history||!history.pushState)return;
+  const showTabOrig=window.showTab;
+  let depuisHistorique=false,ongletCourant=null;
+  window.showTab=function(id){
+    const r=showTabOrig.apply(this,arguments);
+    if(!depuisHistorique&&id!==ongletCourant){
+      try{
+        if(ongletCourant===null)history.replaceState({novTab:id},'');
+        else history.pushState({novTab:id},'');
+      }catch(e){}
+    }
+    ongletCourant=id;
+    return r;
+  };
+  function estVisible(el){return el&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden';}
+  function fermerFenetreOuverte(){
+    const det=document.getElementById('detail-cat-overlay');
+    if(det){det.remove();return true;}
+    const ouverts=Array.from(document.querySelectorAll('.modal-overlay,.print-overlay')).filter(estVisible);
+    if(!ouverts.length)return false;
+    const el=ouverts[ouverts.length-1];
+    if(el.id==='modal-overlay'&&typeof window.closeModal==='function'){window.closeModal();return true;}
+    const btn=el.querySelector('[onclick*="close"],[onclick*="fermer"],[onclick*="Close"],[onclick*="Fermer"]');
+    if(btn){btn.click();if(!estVisible(el))return true;}
+    el.classList.remove('open');
+    if(estVisible(el))el.style.display='none';
+    return true;
+  }
+  window.addEventListener('popstate',function(e){
+    // 1. Une fenêtre est ouverte : on la ferme et on reste sur l'onglet courant.
+    if(fermerFenetreOuverte()){
+      try{history.pushState({novTab:ongletCourant},'');}catch(err){}
+      return;
+    }
+    const cible=e.state&&e.state.novTab;
+    if(cible){
+      depuisHistorique=true;
+      try{showTabOrig(cible);}finally{depuisHistorique=false;}
+      ongletCourant=cible;
+      return;
+    }
+    // 2. Plus d'historique interne : on revient à la Synthèse avant de quitter.
+    if(ongletCourant&&ongletCourant!=='synthese'){
+      depuisHistorique=true;
+      try{showTabOrig('synthese');}finally{depuisHistorique=false;}
+      ongletCourant='synthese';
+      try{history.pushState({novTab:'synthese'},'');}catch(err){}
+    } else {
+      history.back();
+    }
+  });
+  // Onglet affiché au chargement (la navigation initiale a pu se faire avant ce script)
+  const actif=document.querySelector('#tabs-sub .tab.active');
+  if(actif){const m=/showTab\('([^']+)'\)/.exec(actif.getAttribute('onclick')||'');if(m){ongletCourant=m[1];try{history.replaceState({novTab:m[1]},'');}catch(e){}}}
 })();
 </script>
 </body>
