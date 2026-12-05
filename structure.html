@@ -4803,6 +4803,35 @@ function pointerPrelevement(idx,ei){
 }
 window.pointerPrelevement=pointerPrelevement;
 
+// ── CLÔTURE D'UNE CATÉGORIE ─────────────────────────────────────────────────
+// Une dépense terminée (ex: menuiseries posées et payées) ne doit plus déclencher d'alerte.
+// Stocké sur les lignes de budget elles-mêmes (r.cloture = date) pour voyager avec le budget
+// dans la synchro existante ; ajouter une nouvelle ligne à la catégorie la rouvre d'elle-même.
+function estCategorieCloturee(budget,catName){
+  const rows=(budget&&budget[catName])||[];
+  return rows.length>0&&rows.every(r=>r&&r.cloture);
+}
+function cloturerCategorie(catIdx){
+  if(window._canEdit===false){alert("Tu es en lecture seule sur cette structure.");return;}
+  const cat=CATEGORIES[catIdx];if(!cat)return;
+  const d=loadData();const rows=d.budget[cat.name]||[];
+  if(!rows.length)return;
+  if(!confirm('Clôturer « '+cat.name+' » ?\n\nLa dépense est considérée comme terminée : plus d\'alerte pour cette catégorie. Tu pourras la rouvrir à tout moment.'))return;
+  const today=todayStr();
+  rows.forEach(r=>{r.cloture=today;});
+  saveBudget(d.budget);
+  renderSynthese();
+}
+function rouvrirCategorie(catIdx){
+  if(window._canEdit===false){alert("Tu es en lecture seule sur cette structure.");return;}
+  const cat=CATEGORIES[catIdx];if(!cat)return;
+  const d=loadData();
+  (d.budget[cat.name]||[]).forEach(r=>{delete r.cloture;});
+  saveBudget(d.budget);
+  renderSynthese();
+}
+window.cloturerCategorie=cloturerCategorie;window.rouvrirCategorie=rouvrirCategorie;
+
 // ── DÉTAIL D'UNE CATÉGORIE (depuis les alertes budget) ─────────────────────
 // Liste exactement les montants que getReelTotals() compte dans cette catégorie (y compris les
 // lignes de factures réparties), du plus gros au plus petit, avec changement de catégorie en
@@ -4919,7 +4948,7 @@ function renderSynthese(){
     const catAlertes=CATEGORIES.filter(cat=>{
       const pr=(budget[cat.name]||[]).reduce((s,row)=>s+(+row[l.toLowerCase()]||+row[l]||0),0);
       const re=factures.filter(f=>f.log===lg.label&&f.cat===cat.name&&f.inclus!==false).reduce((s,f)=>s+(+f.ttc||0),0);
-      return pr>0&&re>pr*0.8;
+      return pr>0&&re>pr*0.8&&!estCategorieCloturee(budget,cat.name);
     }).length;
     return`<div class="log-card" style="--lc:${logColors[l]};padding:20px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
@@ -4948,6 +4977,7 @@ function renderSynthese(){
   const alertes=CATEGORIES.map(cat=>{
     const p=prev[cat.name]||0,r=reel[cat.name]||0,e=engage[cat.name]||0;
     if(!p)return null;
+    if(estCategorieCloturee(budget,cat.name))return null;
     if(r>p)return{cat,p,r,e,niveau:'depasse'};
     if(r>p*0.8)return{cat,p,r,e,niveau:'attention'};
     if((r+e)>p)return{cat,p,r,e,niveau:'previsible'};
@@ -4969,13 +4999,25 @@ function renderSynthese(){
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:600;color:var(--text)">${a.cat.name}</div>
           <div style="font-size:11px;color:var(--text2);margin-top:2px">${detail}</div>
-          <div style="font-size:11px;color:var(--accent);margin-top:4px;font-weight:600">🔍 Voir les factures ›</div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:4px;align-items:center">
+            <span style="font-size:11px;color:var(--accent);font-weight:600">🔍 Voir les factures ›</span>
+            ${window._canEdit===false?'':`<button type="button" onclick="event.stopPropagation();cloturerCategorie(${CATEGORIES.indexOf(a.cat)})" title="Cette dépense est terminée : ne plus surveiller cette catégorie" style="background:rgba(127,191,158,.1);border:1px solid rgba(127,191,158,.4);color:var(--green);border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer">🔒 Clôturer</button>`}
+          </div>
         </div>
         <span style="font-size:12px;font-weight:700;color:${st.tagColor}">${st.tag}</span>
       </div>`;
     }).join('')}
   </div>`:'<div style="background:rgba(127,191,158,.08);border:1px solid rgba(127,191,158,.2);border-radius:8px;padding:12px 16px;font-size:12px;color:var(--green)">✅ Toutes les catégories sont dans les limites budgétaires</div>';
-  document.getElementById('synth-alertes').innerHTML=`<div class="section-title">Alertes budget</div>${alertesHtml}`;
+  const clotureesCats=CATEGORIES.filter(c=>estCategorieCloturee(budget,c.name));
+  const clotureesHtml=clotureesCats.length?`<div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
+    <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px">🔒 Dépenses clôturées</div>
+    ${clotureesCats.map(c=>{const p=prev[c.name]||0,r=reel[c.name]||0,d=(budget[c.name]||[])[0]?.cloture||'';
+      return`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.02)">
+        <span onclick="ouvrirDetailCategorie(${CATEGORIES.indexOf(c)})" style="flex:1;min-width:0;cursor:pointer;color:var(--text2)"><b style="color:var(--text)">${c.name}</b> · ${fmt(r)} sur ${fmt(p)} prévu${r>p+0.01?' <span style="color:var(--red)">(+'+fmt(r-p)+')</span>':(p-r>0.01?' <span style="color:var(--green)">(économie '+fmt(p-r)+')</span>':'')}${d?' · clôturée le '+fmtDate(d):''}</span>
+        ${window._canEdit===false?'':`<button type="button" onclick="rouvrirCategorie(${CATEGORIES.indexOf(c)})" style="background:none;border:1px solid var(--border);color:var(--text3);border-radius:7px;padding:4px 9px;font-size:11px;cursor:pointer">Rouvrir</button>`}
+      </div>`;}).join('')}
+  </div>`:'';
+  document.getElementById('synth-alertes').innerHTML=`<div class="section-title">Alertes budget</div>${alertesHtml}${clotureesHtml}`;
 
   // Courbe mensuelle
   const moisMap={};
@@ -20649,7 +20691,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.7';
+const APP_VERSION='2026-12-05.8';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
