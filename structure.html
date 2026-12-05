@@ -4214,7 +4214,11 @@ async function extraireFacturX(b64){
     lignesEl.forEach(ligne=>{
       const desc=facturXTexte(ligne,'Name');
       const montantLigne=facturXNombre(ligne,'LineTotalAmount');
-      if(desc||montantLigne) lignes.push({desc,montant_ht:montantLigne,reference:''});
+      const quantite=facturXNombre(ligne,'BilledQuantity');
+      const netEl=facturXTrouverElements(ligne,'NetPriceProductTradePrice')[0];
+      const puHT=netEl?facturXNombre(netEl,'ChargeAmount'):0;
+      const tvaLigne=facturXNombre(ligne,'RateApplicablePercent');
+      if(desc||montantLigne) lignes.push({desc,montant_ht:montantLigne,reference:'',quantite:quantite||1,pu_ht:puHT||(quantite?montantLigne/quantite:montantLigne),tva_pct:tvaLigne});
     });
 
     if(!montantTTC && !fournisseur) return null; // rien d'exploitable → repli sur l'IA
@@ -6708,9 +6712,9 @@ async function renderFacturation(){
       <td>${estAcompte?`<span style="font-size:10px;font-weight:700;color:var(--orange);background:rgba(224,161,94,.12);padding:2px 8px;border-radius:100px">Acompte${f.consommee?' · rattachée':''}</span>`:`<span style="font-size:10px;color:var(--text3)">Facture${f.acompteFactureId?' · avec acompte lié':''}</span>`}</td>
       <td>${f.clientNom||'—'}</td>
       <td style="text-align:right;font-weight:600">${f.acompte>0?`<div>${fmt(typeof f.netAPayer==='number'?f.netAPayer:f.totalTTC)}</div><div style="font-size:9px;color:var(--text3);font-weight:400">(${fmt(f.totalTTC)} − ${fmt(f.acompte)} acompte)</div>`:fmt(typeof f.totalTTC==='number'?f.totalTTC:f.montant)}</td>
-      <td>${f.statut==='payee'?`<span style="color:var(--green);font-weight:700;font-size:11px">✓ Payée le ${fmtDate(f.datePaiement)}</span>`:`<span style="color:var(--orange);font-weight:700;font-size:11px">⏳ Impayée</span>`}</td>
+      <td>${statutReglementMEHTML(f)}</td>
       <td style="text-align:right;white-space:nowrap">
-        ${(!estAcompte&&f.statut!=='payee')?`<button class="btn-icon" onclick="marquerFactureMEPayee('${f.id}')" title="Marquer payée (ajoute au CA)">✓</button>`:''}
+        ${!estAcompte?`<button class="btn-icon" onclick="ouvrirReglementsME('${f.id}')" title="Règlements reçus (en une ou plusieurs fois)">💶</button>`:''}
         <button class="btn-icon" onclick="ouvrirFactureClientME('${f.id}')" title="Modifier en cas d'erreur">✏️</button>
         <button class="btn-icon" onclick="revoirFactureME('${f.id}')" title="Revoir le PDF">👁️</button>
       </td>
@@ -6744,7 +6748,7 @@ async function ouvrirFactureClientME(factureId){
         <h2 style="margin:0;font-size:16px">🧾 ${factureExistante?'Modifier la facture '+factureExistante.num:'Nouvelle facture client'}</h2>
         <button onclick="document.getElementById('modal-facture-me').remove()" style="background:none;border:none;color:var(--text3);font-size:22px;cursor:pointer">×</button>
       </div>
-      ${factureExistante&&factureExistante.statut==='payee'?`<div style="background:rgba(224,161,94,.1);border:1px solid rgba(224,161,94,.3);border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:11px;color:var(--orange)">⚠ Cette facture est déjà marquée payée. La modifier remettra son solde en attente de paiement et corrigera ton chiffre d'affaires en conséquence.</div>`:''}
+      ${factureExistante&&factureExistante.statut==='payee'?`<div style="background:rgba(224,161,94,.1);border:1px solid rgba(224,161,94,.3);border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:11px;color:var(--orange)">⚠ Cette facture est déjà marquée payée. Les règlements déjà enregistrés sont conservés : si tu changes le montant, le reste à payer sera recalculé.</div>`:''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
         <div class="form-group" style="margin:0"><label style="font-size:10px">Nom du client (ou société)</label><input type="text" id="fme-client-nom" style="font-size:12px"></div>
         <div class="form-group" style="margin:0"><label style="font-size:10px">Email (optionnel — envoi automatique)</label><input type="email" id="fme-client-email" style="font-size:12px"></div>
@@ -6753,7 +6757,10 @@ async function ouvrirFactureClientME(factureId){
 
       <label style="font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:8px">Lignes de la facture</label>
       <div id="fme-lignes-container" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
-      <button type="button" onclick="fmeAjouterLigne()" style="background:rgba(90,200,216,.1);border:1px solid rgba(90,200,216,.3);border-radius:7px;padding:7px 14px;color:var(--accent);font-size:11px;font-weight:600;cursor:pointer;margin-bottom:16px">+ Ajouter une ligne</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <button type="button" onclick="fmeAjouterLigne()" style="background:rgba(90,200,216,.1);border:1px solid rgba(90,200,216,.3);border-radius:7px;padding:7px 14px;color:var(--accent);font-size:11px;font-weight:600;cursor:pointer">+ Ajouter une ligne</button>
+        <button type="button" onclick="ouvrirRepriseAchats()" style="background:rgba(224,161,94,.1);border:1px solid rgba(224,161,94,.35);border-radius:7px;padding:7px 14px;color:var(--orange);font-size:11px;font-weight:600;cursor:pointer">📥 Reprendre des achats d'une autre structure</button>
+      </div>
 
       <div class="form-group" style="margin-bottom:12px">
         <label style="font-size:10px">Facture d'acompte à déduire (optionnel)</label>
@@ -6903,6 +6910,7 @@ async function validerFactureClientME(){
     // déjà payé) — elles vont être recréées à jour ci-dessous avec les nouveaux montants, pour
     // ne jamais laisser une trace obsolète dans le chiffre d'affaires.
     if(ancienne){
+      migrerReglementsME(ancienne); // l'ancien « payée » devient un règlement, conservé
       data.ca=data.ca.filter(c=>c.id!==ancienne.acompteCaId&&c.id!==ancienne.soldeCaId);
       // Si on change ou retire la facture d'acompte rattachée, on libère l'ancienne pour
       // qu'elle redevienne disponible à rattacher ailleurs.
@@ -6919,6 +6927,10 @@ async function validerFactureClientME(){
   if(acompteFactureId){
     const acompteFactureRef=data.facturesClients.find(f=>f.id===acompteFactureId);
     if(acompteFactureRef){facture.acompteFactureNum=acompteFactureRef.num;facture.acompteFactureDate=acompteFactureRef.date;}
+  }
+  if(ancienne&&Array.isArray(ancienne.reglements)&&ancienne.reglements.length){
+    facture.reglements=ancienne.reglements;
+    majStatutReglementsME(facture);
   }
 
   const html=construireFactureClientMEHTML(facture);
@@ -7055,6 +7067,16 @@ async function marquerFactureMEPayee(factureId){
   const idx=(data.facturesClients||[]).findIndex(f=>f.id===factureId);
   if(idx<0)return;
   const f=data.facturesClients[idx];
+  migrerReglementsME(f);
+  const reste=resteAPayerME(f);
+  if(reste>0.005){
+    ajouterReglementDansData(data,f,{date:todayStr(),montant:reste,mode:'Virement'});
+  }
+  await saveDataME(data);
+  renderMicroEntreprise();
+  renderFacturation();
+  return;
+  // (ancien fonctionnement conservé ci-dessous pour mémoire, plus atteint)
   f.statut='payee';
   f.datePaiement=todayStr();
   // Ajoute automatiquement l'encaissement au CA — évite de le ressaisir à la main. Seul le
@@ -7070,6 +7092,272 @@ async function marquerFactureMEPayee(factureId){
   renderMicroEntreprise();
   renderFacturation();
 }
+// ── RÈGLEMENTS (paiement d'une facture client en une ou plusieurs fois) ────────────────────
+// f.reglements=[{id,date,montant,mode,caId}] : chaque règlement crée sa propre ligne de CA
+// (micro-entreprise = CA à l'encaissement, à la date réelle du paiement). Le statut est déduit.
+function _netME(f){return typeof f.netAPayer==='number'?f.netAPayer:(typeof f.totalTTC==='number'?f.totalTTC:(+f.montant||0));}
+function migrerReglementsME(f){
+  if(Array.isArray(f.reglements))return;
+  f.reglements=[];
+  if(f.statut==='payee'&&f.soldeCaId){
+    f.reglements.push({id:meUid(),date:f.datePaiement||f.date||todayStr(),montant:_netME(f),mode:'',caId:f.soldeCaId});
+    delete f.soldeCaId;
+  }
+}
+function totalRegleME(f){
+  if(!Array.isArray(f.reglements))return f.statut==='payee'?_netME(f):0;
+  return f.reglements.reduce((a,r)=>a+(+r.montant||0),0);
+}
+function resteAPayerME(f){return +(_netME(f)-totalRegleME(f)).toFixed(2);}
+function majStatutReglementsME(f){
+  const regle=totalRegleME(f),reste=resteAPayerME(f);
+  if(_netME(f)<=0||reste<=0.005){
+    f.statut='payee';
+    const dates=(f.reglements||[]).map(r=>r.date).filter(Boolean).sort();
+    f.datePaiement=dates.length?dates[dates.length-1]:(f.datePaiement||todayStr());
+  } else {
+    f.statut=regle>0.005?'partielle':'impayee';
+    f.datePaiement='';
+  }
+}
+function statutReglementMEHTML(f){
+  if(f.type==='acompte')return f.statut==='payee'?`<span style="color:var(--green);font-weight:700;font-size:11px">✓ Encaissé</span>`:'';
+  const regle=totalRegleME(f),reste=resteAPayerME(f);
+  if(f.statut==='payee'||reste<=0.005)return `<span style="color:var(--green);font-weight:700;font-size:11px">✓ Payée${f.datePaiement?' le '+fmtDate(f.datePaiement):''}</span>${Array.isArray(f.reglements)&&f.reglements.length>1?`<div style="font-size:9px;color:var(--text3)">en ${f.reglements.length} fois</div>`:''}`;
+  if(regle>0.005)return `<span style="color:var(--orange);font-weight:700;font-size:11px">◐ ${fmt(regle)} reçu</span><div style="font-size:10px;color:var(--red);font-weight:600">reste ${fmt(reste)}</div>`;
+  return `<span style="color:var(--orange);font-weight:700;font-size:11px">⏳ Impayée</span>`;
+}
+function ajouterReglementDansData(data,f,{date,montant,mode}){
+  if(!Array.isArray(data.ca))data.ca=[];
+  migrerReglementsME(f);
+  const caId=meUid();
+  data.ca.push({id:caId,date,montant:+montant,origine:'Règlement facture '+f.num+' — '+(f.clientNom||'')+(mode?' ('+mode+')':'')});
+  f.reglements.push({id:meUid(),date,montant:+(+montant).toFixed(2),mode:mode||'',caId});
+  f.reglements.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  majStatutReglementsME(f);
+}
+async function ouvrirReglementsME(factureId){
+  const data=await loadDataME();
+  const f=(data.facturesClients||[]).find(x=>x.id===factureId);
+  if(!f)return;
+  migrerReglementsME(f);
+  const net=_netME(f),regle=totalRegleME(f),reste=resteAPayerME(f);
+  let m=document.getElementById('modal-reglements-me');if(m)m.remove();
+  m=document.createElement('div');m.id='modal-reglements-me';
+  m.style.cssText='display:flex;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:2600;align-items:center;justify-content:center;padding:16px';
+  m.onclick=e=>{if(e.target===m)m.remove();};
+  m.innerHTML=`<div style="background:var(--bg2);border:1px solid var(--border2);border-radius:18px;padding:20px;width:460px;max-width:96vw;max-height:92vh;overflow-y:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h2 style="margin:0;font-size:15px">💶 Règlements — ${f.num}</h2>
+      <button onclick="document.getElementById('modal-reglements-me').remove()" style="background:none;border:none;color:var(--text3);font-size:22px;cursor:pointer">×</button>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px">${f.clientNom||''}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;text-align:center">
+      <div style="background:var(--bg3);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--text3)">À payer</div><div style="font-weight:700">${fmt(net)}</div></div>
+      <div style="background:var(--bg3);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--text3)">Reçu</div><div style="font-weight:700;color:var(--green)">${fmt(regle)}</div></div>
+      <div style="background:var(--bg3);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--text3)">Reste</div><div style="font-weight:700;color:${reste>0.005?'var(--red)':'var(--green)'}">${fmt(Math.max(reste,0))}</div></div>
+    </div>
+    ${f.reglements.length?`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">${f.reglements.map(r=>`<div style="display:flex;align-items:center;gap:8px;font-size:12px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;padding:8px 10px">
+      <span style="flex:1">${fmtDate(r.date)}${r.mode?' · '+r.mode:''}</span><b>${fmt(r.montant)}</b>
+      ${r.docLien?`<a href="${r.docLien}" target="_blank" title="Voir le justificatif${r.docNom?' : '+_reprEsc(r.docNom):''}" style="text-decoration:none;font-size:15px">📎</a>`:''}
+      <button onclick="joindreDocReglementME('${f.id}','${r.id}')" title="${r.docLien?'Remplacer le justificatif':'Joindre un justificatif (relevé, chèque, avis de virement…)'}" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--accent);font-size:11px;cursor:pointer;padding:3px 7px">${r.docLien?'↻':'+ 📎'}</button>
+      <button onclick="supprimerReglementME('${f.id}','${r.id}')" title="Supprimer ce règlement" style="background:none;border:none;color:var(--red);font-size:15px;cursor:pointer">🗑</button></div>`).join('')}</div>`:'<div style="font-size:12px;color:var(--text3);margin-bottom:14px">Aucun règlement enregistré.</div>'}
+    ${reste>0.005?`<div style="border-top:1px solid var(--border);padding-top:12px">
+      <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Nouveau règlement</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div class="form-group" style="margin:0"><label style="font-size:10px">Date</label><input type="date" id="rgl-date" value="${todayStr()}"></div>
+        <div class="form-group" style="margin:0"><label style="font-size:10px">Montant (€)</label><input type="number" id="rgl-montant" step="0.01" min="0" value="${reste.toFixed(2)}"></div>
+        <div class="form-group" style="margin:0;grid-column:1/-1"><label style="font-size:10px">Mode</label><select id="rgl-mode"><option>Virement</option><option>Chèque</option><option>Espèces</option><option>Carte bancaire</option><option>Autre</option></select></div>
+        <div class="form-group" style="margin:0;grid-column:1/-1"><label style="font-size:10px">Justificatif (optionnel) — photo du chèque, avis de virement, relevé…</label><input type="file" id="rgl-doc" accept="application/pdf,image/*" style="font-size:12px"></div>
+      </div>
+      <button onclick="validerReglementME('${f.id}')" style="margin-top:12px;width:100%;background:var(--accent);color:#0a0e1a;border:none;border-radius:8px;padding:11px;font-weight:700;font-size:13px;cursor:pointer">✓ Enregistrer le règlement</button>
+    </div>`:'<div style="font-size:12px;color:var(--green);font-weight:600">✓ Facture entièrement réglée.</div>'}
+  </div>`;
+  document.body.appendChild(m);
+}
+async function validerReglementME(factureId){
+  const date=document.getElementById('rgl-date')?.value||todayStr();
+  const montant=+(+document.getElementById('rgl-montant')?.value||0).toFixed(2);
+  const mode=document.getElementById('rgl-mode')?.value||'';
+  if(!(montant>0)){alert('Indique le montant reçu.');return;}
+  const data=await loadDataME();
+  const f=(data.facturesClients||[]).find(x=>x.id===factureId);if(!f)return;
+  migrerReglementsME(f);
+  const reste=resteAPayerME(f);
+  if(montant>reste+0.005&&!confirm('Ce montant ('+fmt(montant)+') dépasse le reste à payer ('+fmt(reste)+'). Enregistrer quand même ?'))return;
+  const fichier=document.getElementById('rgl-doc')?.files?.[0]||null;
+  ajouterReglementDansData(data,f,{date,montant,mode});
+  if(fichier){
+    const r=f.reglements.find(x=>x.date===date&&Math.abs(x.montant-montant)<0.005&&!x.docLien);
+    if(r)await _envoyerDocReglementME(f,r,fichier);
+  }
+  await saveDataME(data);
+  renderMicroEntreprise();renderFacturation();
+  ouvrirReglementsME(factureId);
+}
+// Le justificatif part sur Google Drive (dossier facturation de la micro-entreprise) : seul le
+// lien est gardé dans les données, pour ne pas alourdir la synchro.
+async function _envoyerDocReglementME(f,r,fichier){
+  if(fichier.size>8*1024*1024){alert('Fichier trop volumineux (8 Mo max).');return false;}
+  try{
+    const b64=await readFileAsB64(fichier);
+    const ext=(fichier.name.split('.').pop()||'pdf').toLowerCase().replace(/[^a-z0-9]/g,'');
+    const nom=('Reglement_'+f.num+'_'+r.date+'_'+String(r.montant).replace('.',',')+'EUR.'+ext).replace(/[^\w.,-]/g,'_');
+    const lien=await uploadToDriveFacturationME(b64,nom);
+    if(!lien){alert("Le justificatif n'a pas pu être envoyé sur Google Drive (Drive non connecté ?). Le règlement est enregistré sans document ; tu pourras le joindre plus tard avec le bouton + 📎.");return false;}
+    r.docLien=lien;r.docNom=fichier.name;
+    return true;
+  }catch(e){console.error(e);alert("Envoi du justificatif échoué : "+(e.message||e));return false;}
+}
+async function joindreDocReglementME(factureId,reglementId){
+  const inp=document.createElement('input');inp.type='file';inp.accept='application/pdf,image/*';
+  inp.onchange=async()=>{
+    const fichier=inp.files[0];if(!fichier)return;
+    const data=await loadDataME();
+    const f=(data.facturesClients||[]).find(x=>x.id===factureId);if(!f)return;
+    migrerReglementsME(f);
+    const r=f.reglements.find(x=>x.id===reglementId);if(!r)return;
+    if(await _envoyerDocReglementME(f,r,fichier)){
+      await saveDataME(data);
+      renderFacturation();
+      ouvrirReglementsME(factureId);
+    }
+  };
+  inp.click();
+}
+window.joindreDocReglementME=joindreDocReglementME;
+async function supprimerReglementME(factureId,reglementId){
+  if(!confirm('Supprimer ce règlement ? Il sera aussi retiré de ton chiffre d\'affaires.'))return;
+  const data=await loadDataME();
+  const f=(data.facturesClients||[]).find(x=>x.id===factureId);if(!f)return;
+  migrerReglementsME(f);
+  const r=f.reglements.find(x=>x.id===reglementId);if(!r)return;
+  data.ca=(data.ca||[]).filter(c=>c.id!==r.caId);
+  f.reglements=f.reglements.filter(x=>x.id!==reglementId);
+  majStatutReglementsME(f);
+  await saveDataME(data);
+  renderMicroEntreprise();renderFacturation();
+  ouvrirReglementsME(factureId);
+}
+window.ouvrirReglementsME=ouvrirReglementsME;window.validerReglementME=validerReglementME;window.supprimerReglementME=supprimerReglementME;
+
+// ── REPRISE D'ACHATS D'UNE AUTRE STRUCTURE (ex: matériaux achetés par la SCI) ────────────────
+// Lecture seule de l'autre structure : rien n'y est modifié. Les lignes choisies sont ajoutées à
+// la facture client au prix coûtant (TTC payé si franchise de TVA, ou HT + TVA d'origine).
+let _repr={structures:[],src:null,factures:[],facture:null,lignes:[]};
+function _reprEsc(t){return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function _reprModal(html){
+  let m=document.getElementById('modal-reprise-achats');
+  if(!m){m=document.createElement('div');m.id='modal-reprise-achats';document.body.appendChild(m);}
+  m.style.cssText='display:flex;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:2700;align-items:flex-end;justify-content:center';
+  m.onclick=e=>{if(e.target===m)m.remove();};
+  m.innerHTML=`<div style="background:var(--bg2);border:1px solid var(--border2);border-radius:16px 16px 0 0;width:100%;max-width:640px;max-height:90vh;overflow-y:auto;padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0;font-size:15px">📥 Reprendre des achats</h2>
+    <button onclick="document.getElementById('modal-reprise-achats').remove()" style="background:none;border:none;color:var(--text3);font-size:22px;cursor:pointer">×</button></div>${html}</div>`;
+}
+async function ouvrirRepriseAchats(){
+  _reprModal('<div style="color:var(--text3);font-size:12px">Chargement de tes structures…</div>');
+  try{
+    const uid=window._authUid,db=window._db;
+    const liste=[];
+    const own=await window._getDocs(window._collection(db,'users',uid,'structures'));
+    own.forEach(d=>liste.push({id:d.id,owner:uid,...d.data()}));
+    try{
+      const part=await window._getDocs(window._collection(db,'partagesUtilisateur',uid,'acces'));
+      await Promise.all(part.docs.map(async d=>{const a=d.data();try{const sn=await window._getDoc(window._doc(db,'users',a.ownerUid,'structures',a.structureId));if(sn.exists())liste.push({id:sn.id,owner:a.ownerUid,...sn.data()});}catch(e){}}));
+    }catch(e){}
+    _repr.structures=liste.filter(x=>x.id!==window._structureId&&x.type!=='HOLDING'&&x.type!=='MICRO');
+    if(!_repr.structures.length){_reprModal('<div style="font-size:12px;color:var(--text2)">Aucune autre structure accessible.</div>');return;}
+    const sci=_repr.structures.findIndex(x=>/SCI/i.test(x.type||'')||/SCI/i.test(x.nom||''));
+    await reprChoisirStructure(sci>-1?sci:0);
+  }catch(e){console.error(e);_reprModal('<div style="font-size:12px;color:var(--red)">Impossible de charger les structures : '+_reprEsc(e.message||e)+'</div>');}
+}
+async function reprChoisirStructure(i){
+  const st=_repr.structures[i];if(!st)return;
+  _repr.src=st;
+  _reprModal('<div style="color:var(--text3);font-size:12px">Chargement des factures de '+_reprEsc(st.nom)+'…</div>');
+  try{
+    const sn=await window._getDoc(window._doc(window._db,'users',st.owner,'structures',st.id,'appdata','data'));
+    _repr.factures=(sn.exists()&&Array.isArray(sn.data().factures)?sn.data().factures:[]).map((f,idx)=>({...f,_idx:idx})).filter(f=>f.type!=='acompte').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  }catch(e){_repr.factures=[];console.error(e);}
+  reprAfficherFactures('');
+}
+function reprAfficherFactures(q){
+  const qn=(q||'').toLowerCase();
+  const fl=_repr.factures.filter(f=>!qn||[f.four,f.num,f.desc,f.date].join(' ').toLowerCase().includes(qn)).slice(0,60);
+  _reprModal(`<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <select onchange="reprChoisirStructure(+this.value)" style="flex:1;min-width:140px">${_repr.structures.map((x,i)=>`<option value="${i}"${x===_repr.src?' selected':''}>${_reprEsc(x.nom||x.id)}</option>`).join('')}</select>
+      <input id="repr-q" type="text" placeholder="🔍 Fournisseur, N°…" value="${_reprEsc(q)}" oninput="reprAfficherFactures(this.value)" style="flex:2;min-width:160px">
+    </div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Choisis la facture d'achat, puis coche les articles à refacturer. Rien n'est modifié dans ${_reprEsc(_repr.src?.nom||'la structure')}.</div>
+    ${fl.length?fl.map(f=>`<div onclick="reprOuvrirFacture(${f._idx})" style="cursor:pointer;display:flex;justify-content:space-between;gap:10px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:6px;background:var(--bg3)">
+      <div style="min-width:0"><div style="font-weight:600;font-size:13px">${_reprEsc(f.four||'—')}</div><div style="font-size:11px;color:var(--text3)">${_reprEsc(f.num||'')} · ${_reprEsc(f.date||'')}${f.desc?' · '+_reprEsc(String(f.desc).slice(0,60)):''}</div></div>
+      <div style="font-weight:700;white-space:nowrap">${fmt(f.ttc)}</div></div>`).join(''):'<div style="font-size:12px;color:var(--text3)">Aucune facture.</div>'}`);
+  const inp=document.getElementById('repr-q');if(inp&&q){inp.focus();inp.setSelectionRange(q.length,q.length);}
+}
+async function reprOuvrirFacture(idx){
+  const f=_repr.factures.find(x=>x._idx===idx);if(!f)return;
+  _repr.facture=f;
+  _reprModal(`<div style="color:var(--text3);font-size:12px">Lecture des articles de la facture ${_reprEsc(f.four)}…</div>`);
+  let b64=null,lignes=null,source='';
+  try{b64=localStorage.getItem(_repr.src.id+'_pdf_'+idx);}catch(e){}
+  if(!b64&&f.driveLink){try{b64=await downloadDriveFileAsBase64(f.driveLink);}catch(e){console.warn(e);}}
+  if(b64&&b64.startsWith('data:application/pdf')){
+    const fx=await extraireFacturX(b64);
+    if(fx&&fx.lignes&&fx.lignes.length){lignes=fx.lignes.map(l=>({desc:l.desc,quantite:+l.quantite||1,pu_ht:+l.pu_ht||0,tva:l.tva_pct||fx.tva_pct||20}));source='Factur-X (exact)';}
+  }
+  if(!lignes&&b64&&getGeminiKeys().length){
+    try{
+      const data=await callGeminiAPI('gemini-3.1-flash-lite',{contents:[{parts:[
+        {inline_data:{mime_type:b64.startsWith('data:image')?'image/jpeg':'application/pdf',data:b64.split(',')[1]}},
+        {text:'Liste chaque article de cette facture. Réponds UNIQUEMENT en JSON valide sans markdown : {"lignes":[{"desc":"libellé","quantite":0,"pu_ht":0,"tva":20}]}. Montants au format français (virgule = décimales, point = milliers) à convertir en nombres. pu_ht = prix unitaire HT imprimé. Recopie sans calculer. Inclus les lignes négatives (reprise, remise) avec leur signe.'}
+      ]}],generationConfig:{temperature:0,maxOutputTokens:1600}});
+      const t=(data.candidates?.[0]?.content?.parts?.[0]?.text||'').replace(/```json|```/g,'').trim();
+      const j=JSON.parse(t);
+      if(Array.isArray(j.lignes)&&j.lignes.length){lignes=j.lignes.map(l=>({desc:l.desc||'',quantite:+l.quantite||1,pu_ht:+l.pu_ht||0,tva:+l.tva||20}));source='lecture IA (à vérifier)';}
+    }catch(e){console.warn('Lecture IA des articles échouée',e);}
+  }
+  if(!lignes){
+    const ht=(+f.ttc||0)/1.2;
+    lignes=[{desc:(f.desc||f.four||'Achat').replace(/^\[Réf\. fournisseur: [^\]]*\]\s*/,''),quantite:1,pu_ht:+ht.toFixed(2),tva:20}];
+    source=b64?'articles illisibles : facture entière':'PDF introuvable : facture entière';
+  }
+  _repr.lignes=lignes.map(l=>({...l,choisie:false,qteReprise:l.quantite}));
+  reprAfficherLignes(source);
+}
+function reprAfficherLignes(source){
+  const f=_repr.facture;
+  _reprModal(`<button onclick="reprAfficherFactures(document.getElementById('repr-q')?.value||'')" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:12px;padding:0;margin-bottom:8px">← Autre facture</button>
+    <div style="font-weight:700">${_reprEsc(f.four)} · ${fmt(f.ttc)}</div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px">${_reprEsc(f.num)} · ${_reprEsc(f.date)} · articles : ${_reprEsc(source)}</div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin-bottom:10px;color:var(--text2)"><input type="checkbox" id="repr-franchise" checked style="width:16px;height:16px"> Prix coûtant TTC (franchise de TVA) — décoche pour reprendre le HT avec la TVA d'origine</label>
+    ${_repr.lignes.map((l,i)=>`<div style="display:grid;grid-template-columns:24px 1fr 70px;gap:8px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:6px;background:var(--bg3)">
+      <input type="checkbox" ${l.choisie?'checked':''} onchange="_repr.lignes[${i}].choisie=this.checked" style="width:18px;height:18px">
+      <div style="min-width:0;font-size:12px"><div style="overflow-wrap:anywhere">${_reprEsc(l.desc)}</div><div style="color:var(--text3);font-size:11px">${l.quantite} × ${fmt(l.pu_ht)} HT · TVA ${l.tva}% → ${fmt(l.pu_ht*(1+l.tva/100))} TTC l'unité</div></div>
+      <input type="number" step="any" value="${l.qteReprise}" title="Quantité à refacturer" oninput="_repr.lignes[${i}].qteReprise=+this.value||0;_repr.lignes[${i}].choisie=true;this.parentElement.querySelector('input[type=checkbox]').checked=true" style="width:100%;font-size:12px">
+    </div>`).join('')}
+    <div style="font-size:11px;color:var(--text3);margin:4px 0 12px">Ajuste la quantité à droite si tu ne refactures qu'une partie (ex : 50 sacs sur 229).</div>
+    <button onclick="reprAjouterAuxLignes()" style="width:100%;background:var(--accent);color:#0a0e1a;border:none;border-radius:8px;padding:11px;font-weight:700;font-size:13px;cursor:pointer">✓ Ajouter à la facture client</button>`);
+}
+function reprAjouterAuxLignes(){
+  const franchise=document.getElementById('repr-franchise')?.checked!==false;
+  const f=_repr.facture;
+  const choisies=_repr.lignes.filter(l=>l.choisie&&l.qteReprise);
+  if(!choisies.length){alert('Coche au moins un article.');return;}
+  const ref=` (achat ${f.four||''}${f.num?' '+f.num:''} du ${fmtDate(f.date)})`;
+  const nouvelles=choisies.map(l=>({
+    description:(l.desc||'Article')+ref,
+    quantite:+l.qteReprise,
+    prixUnitaireHT:+(franchise?l.pu_ht*(1+(+l.tva||0)/100):l.pu_ht).toFixed(2),
+    tauxTVA:franchise?'franchise':([0,5.5,10,20].includes(+l.tva)?+l.tva:20)
+  }));
+  if(_fmeLignes.length===1&&!_fmeLignes[0].description&&!(+_fmeLignes[0].prixUnitaireHT))_fmeLignes=[];
+  _fmeLignes.push(...nouvelles);
+  fmeRenderLignes();
+  document.getElementById('modal-reprise-achats')?.remove();
+}
+window.ouvrirRepriseAchats=ouvrirRepriseAchats;window.reprChoisirStructure=reprChoisirStructure;window.reprAfficherFactures=reprAfficherFactures;window.reprOuvrirFacture=reprOuvrirFacture;window.reprAjouterAuxLignes=reprAjouterAuxLignes;
+
 async function revoirFactureME(factureId){
   const data=await loadDataME();
   const f=(data.facturesClients||[]).find(x=>x.id===factureId);
@@ -20710,7 +20998,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.10';
+const APP_VERSION='2026-12-05.11';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
