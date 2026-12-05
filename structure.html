@@ -512,11 +512,8 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
   .form-grid{grid-template-columns:1fr}
   .filters{gap:6px;flex-wrap:wrap}
   .filter-select{font-size:11px;padding:6px 10px}
-  /* Factures */
-  .factures-table th:nth-child(4),.factures-table td:nth-child(4),
-  .factures-table th:nth-child(7),.factures-table td:nth-child(7),
-  .factures-table th:nth-child(8),.factures-table td:nth-child(8),
-  .factures-table th:nth-child(10),.factures-table td:nth-child(10){display:none}
+  /* (Plus de masquage de colonnes par numéro : il cachait parfois le montant selon le tableau.
+     Les tableaux défilent horizontalement ; factures, devis et compte courant passent en cartes.) */
   /* Split view */
   .split-body{flex-direction:column}
   .split-pdf{height:40vh;border-right:none;border-bottom:1px solid var(--border2)}
@@ -555,7 +552,6 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
   .kpi-grid{grid-template-columns:1fr 1fr}
   .kpi-val{font-size:13px}
   .tabs{font-size:9px}
-  .factures-table th:nth-child(3),.factures-table td:nth-child(3){display:none}
   .loc-tab-btn{padding:5px 7px;font-size:9px}
   /* Header ultra-compact */
   #header-logo-img{height:28px!important}
@@ -614,6 +610,29 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
   #sub-content-liste>.filters>*{flex:none}
   #sub-content-liste>.filters #filter-search{min-width:200px!important;flex:none}
   #sub-content-liste>.filters>div[style*="flex:1"]{display:none}
+  /* Compte courant associé : virements et factures réglées perso en cartes */
+  #tab-compte-courant .table-wrap{overflow:visible;background:none;border:none}
+  #tab-compte-courant .factures-table thead{display:none}
+  #tab-compte-courant .factures-table,#cca-virements-tbody,#cca-factures-tbody{display:block;width:100%}
+  #cca-virements-tbody tr,#cca-factures-tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:4px;
+    background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  #cca-virements-tbody td,#cca-factures-tbody td{display:block!important;padding:0!important;border:none!important;background:none!important;text-align:left!important;min-width:0;overflow-wrap:anywhere}
+  /* Virements : 1 Date · 2 Qui · 3 Motif · 4 Montant · 5 Remboursé · 6 Actions */
+  #cca-virements-tbody td:nth-child(3){grid-area:1/1;font-weight:600;font-size:13px!important}
+  #cca-virements-tbody td:nth-child(4){grid-area:1/2;text-align:right!important;font-size:16px!important;font-weight:700!important;white-space:nowrap}
+  #cca-virements-tbody td:nth-child(2){grid-area:2/1;font-size:12px!important}
+  #cca-virements-tbody td:nth-child(1){grid-area:2/2;text-align:right!important;font-size:12px!important}
+  #cca-virements-tbody td:nth-child(5){grid-area:3/1;display:flex!important;align-items:center;gap:8px;font-size:12px;color:var(--text2)}
+  #cca-virements-tbody td:nth-child(5)::after{content:"Remboursé"}
+  #cca-virements-tbody td:nth-child(6){grid-area:3/2;display:flex!important;gap:6px;justify-content:flex-end}
+  /* Factures réglées perso : 1 N° · 2 Date · 3 Fournisseur · 4 Logement · 5 TTC · 6 Remboursé */
+  #cca-factures-tbody td:nth-child(3){grid-area:1/1;font-weight:600;font-size:13px!important}
+  #cca-factures-tbody td:nth-child(5){grid-area:1/2;text-align:right!important;font-size:16px!important;font-weight:700!important;white-space:nowrap}
+  #cca-factures-tbody td:nth-child(1){grid-area:2/1;font-size:11px!important}
+  #cca-factures-tbody td:nth-child(2){grid-area:2/2;text-align:right!important;font-size:12px!important}
+  #cca-factures-tbody td:nth-child(4){grid-area:3/1}
+  #cca-factures-tbody td:nth-child(6){grid-area:3/2;display:flex!important;align-items:center;justify-content:flex-end;gap:8px;font-size:12px;color:var(--text2)}
+  #cca-factures-tbody td:nth-child(6)::before{content:"Remboursé"}
   /* Synthèse : cartes logement l'une sous l'autre au lieu de 3 colonnes écrasées */
   #synth-log-cards{grid-template-columns:1fr!important}
 }
@@ -20691,7 +20710,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.9';
+const APP_VERSION='2026-12-05.10';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
