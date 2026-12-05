@@ -2690,6 +2690,11 @@ function populateDevisSelects(){
 // restant (montant total moins la somme de tous les tirages déjà effectués), pas juste un
 // statut "utilisé/pas utilisé" en bloc. Identifiées par leur numéro (comme les devis), donc
 // seules les factures d'acompte AVEC un numéro renseigné apparaissent ici.
+// Facture finale entièrement réglée par un acompte : elle ne doit jamais compter dans les
+// totaux (sinon la même dépense apparaît deux fois, acompte + facture).
+function estCouverteParAcompte(f){
+  return !!(f&&f.acompteFactureNum&&f.type!=='acompte'&&(+f.acompteMontantDeduit||0)>=(+f.ttc||0)-0.01&&(+f.ttc||0)>0);
+}
 function soldeRestantAcompte(f){
   const utilise=Array.isArray(f.tirages)?f.tirages.reduce((s,t)=>s+(+t.montant||0),0):0;
   return +(f.ttc-utilise).toFixed(2);
@@ -2747,6 +2752,12 @@ function reparerFacturesAcompteRetroactif(){
       // mécanisme — c'est toujours du vrai argent sorti de la banque.
       if(f.type==='acompte'&&f.inclus===false){
         f.inclus=true;
+        corrige=true;
+      }
+      // Cas 1 bis : une facture entièrement couverte par un acompte doit rester exclue des
+      // totaux (la case « Projet » a pu être recochée par erreur → dépense comptée deux fois).
+      if(estCouverteParAcompte(f)&&f.inclus!==false){
+        f.inclus=false;
         corrige=true;
       }
       // Cas 2 : ancien format (consommee/consommeeParFactureNum, avant le passage aux
@@ -5446,17 +5457,17 @@ function renderFactures(){
     const isDup=dupIndices.has(ri);
     if(isDup){alertClass='row-alert-duplicate';}
     return`<tr class="${alertClass}" style="${excluStyle}">
-      <td class="hover-pdf-trigger" style="color:var(--accent);font-weight:500" onmouseenter="showHoverPreview(event,'facture',${ri})" onmouseleave="hideHoverPreview()" title="Survoler pour voir la facture">${f.num||'—'}${f.inclus===false?' <span style="font-size:9px;color:var(--red);border:1px solid #E0716B;border-radius:3px;padding:1px 4px">EXCLU</span>':''}${f.type==='acompte'?` <span style="font-size:9px;color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 4px" title="Facture d'acompte">🧾 solde ${fmt(soldeRestantAcompte(f))}</span>`:''}${f.acompteFactureNum?` <span style="font-size:9px;color:var(--text3);border:1px solid var(--border);border-radius:3px;padding:1px 4px" title="Couverte par l'acompte ${f.acompteFactureNum}">↩ acompte ${f.acompteFactureNum}</span>`:''}${isDup?` <span onclick="confirmerPasDoublon(${ri})" title="Cliquer pour confirmer que ce n'est PAS un doublon" style="cursor:pointer;font-size:9px;background:rgba(224,113,107,.25);color:var(--red);border:1px solid #E0716B;border-radius:3px;padding:1px 4px;font-weight:700">⚠ DOUBLON — ✓ Confirmer que non</span>`:''}${f.gmailId&&(!f.ttc||f.ttc==0)?' <span style="font-size:9px;color:var(--orange);border:1px solid #E0A15E;border-radius:3px;padding:1px 4px">📧 À compléter</span>':''}</td>
+      <td class="hover-pdf-trigger" style="color:var(--accent);font-weight:500" onmouseenter="showHoverPreview(event,'facture',${ri})" onmouseleave="hideHoverPreview()" title="Survoler pour voir la facture">${f.num||'—'}${f.inclus===false&&!estCouverteParAcompte(f)?' <span style="font-size:9px;color:var(--red);border:1px solid #E0716B;border-radius:3px;padding:1px 4px">EXCLU</span>':''}${f.type==='acompte'?` <span style="font-size:9px;color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 4px" title="Facture d'acompte — c'est elle qui compte dans les totaux">🧾 ACOMPTE${Array.isArray(f.tirages)&&f.tirages.length?' → '+f.tirages.map(t=>t.factureNum).join(', '):''} · reste ${fmt(soldeRestantAcompte(f))}</span>`:''}${f.acompteFactureNum?` <span style="font-size:9px;color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 4px" title="Couverte par l'acompte ${f.acompteFactureNum}">↩ payée par acompte ${f.acompteFactureNum}</span>`:''}${isDup?` <span onclick="confirmerPasDoublon(${ri})" title="Cliquer pour confirmer que ce n'est PAS un doublon" style="cursor:pointer;font-size:9px;background:rgba(224,113,107,.25);color:var(--red);border:1px solid #E0716B;border-radius:3px;padding:1px 4px;font-weight:700">⚠ DOUBLON — ✓ Confirmer que non</span>`:''}${f.gmailId&&(!f.ttc||f.ttc==0)?' <span style="font-size:9px;color:var(--orange);border:1px solid #E0A15E;border-radius:3px;padding:1px 4px">📧 À compléter</span>':''}</td>
       <td style="color:var(--text2)">${f.date||'—'}</td>
       <td style="font-weight:500">${f.four||'—'}${f.sourceCertifiee?' <span title="Facture électronique certifiée (Factur-X) — données garanties exactes, aucune lecture IA" style="font-size:9px;background:rgba(90,200,216,.15);color:#5AC8D8;border:1px solid rgba(90,200,216,.4);border-radius:3px;padding:1px 5px;font-weight:700">🔷 CERTIFIÉE</span>':''}${f.prelevementAuto?` <span title="Prélèvement automatique${f.dateprelevement?' le '+fmtDate(f.dateprelevement):''}" style="font-size:9px;background:rgba(224,161,94,.15);color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 5px;font-weight:700">🏦 PRÉLÈVEMENT</span>`:''}${badgeEcheancierHTML(f)}</td>
       <td style="color:var(--text2);font-size:11px">${getCatDisplayText(f)}</td>
       <td>${renderLogBadgeHTML(f)}</td>
-      <td style="text-align:right;font-variant-numeric:tabular-nums">${fmt(f.ttc)}</td>
+      <td style="text-align:right;font-variant-numeric:tabular-nums">${f.acompteFactureNum?`<div>${fmt((+f.ttc||0)-(+f.acompteMontantDeduit||0))}</div><div style="font-size:10px;color:var(--text3);font-weight:400;white-space:normal">${fmt(f.ttc)} − ${fmt(f.acompteMontantDeduit||0)} d'acompte</div>`:fmt(f.ttc)}</td>
       <td style="color:${sc};font-size:11px;font-weight:500">${f.statut}${alertBadge}</td>
       <td style="font-size:11px;color:var(--accent)">${f.cmd||'—'}</td>
       <td style="font-size:11px;color:var(--text2)">${f.regleby||'—'}</td>
       <td style="text-align:center">
-        <input type="checkbox" ${f.inclus!==false?'checked':''} onchange="toggleInclus(${ri},this.checked)" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent)" title="${f.inclus!==false?'Inclus au projet — cliquer pour exclure':'Exclu du projet — cliquer pour inclure'}">
+        ${estCouverteParAcompte(f)?`<span class="acompte-couvert" title="Déjà payée via l'acompte ${f.acompteFactureNum} : c'est l'acompte qui compte dans les totaux" style="font-size:10px;color:var(--orange);font-weight:700;white-space:nowrap">🧾 Payée par acompte</span>`:`<input type="checkbox" ${f.inclus!==false?'checked':''} onchange="toggleInclus(${ri},this.checked)" style="width:15px;height:15px;cursor:pointer;accent-color:var(--accent)" title="${f.inclus!==false?'Inclus au projet — cliquer pour exclure':'Exclu du projet — cliquer pour inclure'}">`}
       </td>
       <td style="text-align:center">
         ${hasPdf?`<button class="btn-pdf-view" onclick="viewPdf(${ri},'${(f.four||'Facture').replace(/'/g,"\\'")}')">📄 Local</button>`:''}
@@ -5609,6 +5620,10 @@ async function ajouterFacture(){
 function toggleInclus(idx,val){
   const d=loadData();
   if(!d.factures[idx])return;
+  if(val&&estCouverteParAcompte(d.factures[idx])){
+    alert("Cette facture est déjà payée par l'acompte "+d.factures[idx].acompteFactureNum+" : c'est l'acompte qui compte dans les totaux. La compter aussi doublerait la dépense.");
+    renderFactures();return;
+  }
   d.factures[idx].inclus=val;
   saveFactures(d.factures);
   renderFactures();
@@ -7358,7 +7373,7 @@ function saveEdit(){
       // C'est l'ACOMPTE qui représente le vrai argent déjà sorti de la banque — il reste
       // "inclus" dans les totaux, inchangé. Cette facture-ci n'est exclue QUE si l'acompte
       // couvre son montant TTC en entier.
-      if(montantDeduit>=ttcEdit-0.01)d.factures[editIdx].inclus=false;
+      if(montantDeduit>=ttcEdit-0.01&&ttcEdit>0)d.factures[editIdx].inclus=false;
     }
   } else {
     delete d.factures[editIdx].acompteFactureNum;
@@ -20444,7 +20459,7 @@ window._authReady.then(async () => {
   reparerFacturesAcompteRetroactif();
   // Charger depuis le cloud puis afficher
   if(window._dbReady){
-    loadFromCloud().then(()=>{renderSynthese();});
+    loadFromCloud().then(()=>{reparerFacturesAcompteRetroactif();renderSynthese();if(typeof renderFactures==='function')renderFactures();});
   } else {
     setTimeout(()=>{
       if(window._dbReady) loadFromCloud().then(()=>renderSynthese());
@@ -20566,7 +20581,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.4';
+const APP_VERSION='2026-12-05.5';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){

@@ -1,1 +1,1 @@
-{"v":"2026-12-05.4","note":"Correction : le lien acompte ↔ facture ne se perd plus en modifiant une facture"}
+{"v":"2026-12-05.5","note":"Acomptes plus lisibles : la facture payée par acompte affiche 0 € net et ne peut plus être comptée deux fois"}
