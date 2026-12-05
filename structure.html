@@ -879,6 +879,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
   <div class="table-wrap" style="padding:16px 20px;margin-bottom:24px;display:flex;gap:10px;flex-wrap:wrap">
     <button class="btn" onclick="ouvrirFactureClientME()">🧾 Nouvelle facture</button>
     <button class="btn btn-sm" onclick="ouvrirFactureAcompteME()" style="background:rgba(224,161,94,.1);border-color:rgba(224,161,94,.3);color:var(--orange)" title="Émettre un document séparé pour un acompte, rattachable ensuite à la facture finale">🧾 Nouvelle facture d'acompte</button>
+    <button class="btn btn-sm" onclick="ouvrirRapportClientsME()" style="background:rgba(90,200,216,.1);border-color:rgba(90,200,216,.35);color:var(--accent)" title="Factures, règlements et reste dû, par client">📊 Rapport détaillé</button>
   </div>
   <div class="table-wrap" style="margin-bottom:24px">
     <table class="factures-table">
@@ -7177,7 +7178,7 @@ async function ouvrirReglementsME(factureId){
       <div style="background:var(--bg3);border-radius:10px;padding:8px"><div style="font-size:10px;color:var(--text3)">Reste</div><div style="font-weight:700;color:${reste>0.005?'var(--red)':'var(--green)'}">${fmt(Math.max(reste,0))}</div></div>
     </div>
     ${f.reglements.length?`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px">${f.reglements.map(r=>`<div style="display:flex;align-items:center;gap:8px;font-size:12px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;padding:8px 10px">
-      <span style="flex:1">${fmtDate(r.date)}${r.mode?' · '+r.mode:''}</span><b>${fmt(r.montant)}</b>
+      <span style="flex:1">${fmtDate(r.date)}${r.mode?' · '+r.mode:''}${r.note?`<div style="font-size:10px;color:var(--purple)">${_reprEsc(r.note)}</div>`:''}</span><b>${fmt(r.montant)}</b>
       ${r.docLien?`<a href="${r.docLien}" target="_blank" title="Voir le justificatif${r.docNom?' : '+_reprEsc(r.docNom):''}" style="text-decoration:none;font-size:15px">📎</a>`:''}
       <button onclick="joindreDocReglementME('${f.id}','${r.id}')" title="${r.docLien?'Remplacer le justificatif':'Joindre un justificatif (relevé, chèque, avis de virement…)'}" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--accent);font-size:11px;cursor:pointer;padding:3px 7px">${r.docLien?'↻':'+ 📎'}</button>
       <button onclick="supprimerReglementME('${f.id}','${r.id}')" title="Supprimer ce règlement" style="background:none;border:none;color:var(--red);font-size:15px;cursor:pointer">🗑</button></div>`).join('')}</div>`:'<div style="font-size:12px;color:var(--text3);margin-bottom:14px">Aucun règlement enregistré.</div>'}
@@ -7203,17 +7204,83 @@ async function validerReglementME(factureId){
   const f=(data.facturesClients||[]).find(x=>x.id===factureId);if(!f)return;
   migrerReglementsME(f);
   const reste=resteAPayerME(f);
-  if(montant>reste+0.005&&!confirm('Ce montant ('+fmt(montant)+') dépasse le reste à payer ('+fmt(reste)+'). Enregistrer quand même ?'))return;
   const fichier=document.getElementById('rgl-doc')?.files?.[0]||null;
-  ajouterReglementDansData(data,f,{date,montant,mode});
-  if(fichier){
-    const r=f.reglements.find(x=>x.date===date&&Math.abs(x.montant-montant)<0.005&&!x.docLien);
-    if(r)await _envoyerDocReglementME(f,r,fichier);
+  // Paiement plus élevé que le reste : le surplus bascule sur les autres factures impayées du
+  // même client, de la plus ancienne à la plus récente. Ce qui dépasse encore reste en trop-perçu.
+  const repartition=[{f,montant:Math.min(montant,Math.max(reste,0))}];
+  let surplus=+(montant-Math.max(reste,0)).toFixed(2);
+  if(surplus>0.005){
+    const cle=_cleClientME(f.clientNom);
+    const autres=(data.facturesClients||[]).filter(x=>x.id!==f.id&&x.type!=='acompte'&&_cleClientME(x.clientNom)===cle)
+      .map(x=>{migrerReglementsME(x);return x;}).filter(x=>resteAPayerME(x)>0.005)
+      .sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.num||'').localeCompare(b.num||''));
+    autres.forEach(x=>{if(surplus<=0.005)return;const part=Math.min(surplus,resteAPayerME(x));repartition.push({f:x,montant:+part.toFixed(2)});surplus=+(surplus-part).toFixed(2);});
+    if(surplus>0.005)repartition[0].montant=+(repartition[0].montant+surplus).toFixed(2);
+    const detail=repartition.filter(p=>p.montant>0.005).map(p=>'• '+p.f.num+' : '+fmt(p.montant)).join('\n');
+    if(!confirm('Le paiement de '+fmt(montant)+' dépasse le reste de cette facture ('+fmt(Math.max(reste,0))+').\n\nRépartition proposée :\n'+detail+(surplus>0.005?'\n\n⚠ '+fmt(surplus)+' restent en trop-perçu sur '+f.num+' (aucune autre facture impayée pour ce client).':'')+'\n\nValider ?'))return;
+  }
+  const groupe=repartition.length>1?meUid():'';
+  for(const p of repartition){
+    if(p.montant<=0.005)continue;
+    ajouterReglementDansData(data,p.f,{date,montant:p.montant,mode});
+    const r=p.f.reglements[p.f.reglements.length-1]&&p.f.reglements.slice().reverse().find(x=>x.date===date&&Math.abs(x.montant-p.montant)<0.005&&!x.docLien);
+    if(r){
+      if(groupe){r.groupe=groupe;r.paiementTotal=montant;r.note=p.f===f?'paiement de '+fmt(montant)+' réparti':'surplus du paiement sur '+f.num;}
+      if(fichier){
+        if(!repartition._lien){await _envoyerDocReglementME(p.f,r,fichier);repartition._lien=r.docLien;repartition._nom=r.docNom;}
+        else{r.docLien=repartition._lien;r.docNom=repartition._nom;}
+      }
+    }
   }
   await saveDataME(data);
   renderMicroEntreprise();renderFacturation();
   ouvrirReglementsME(factureId);
 }
+function _cleClientME(n){return String(n||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');}
+
+// ── RAPPORT DÉTAILLÉ PAR CLIENT ─────────────────────────────────────────────
+async function ouvrirRapportClientsME(){
+  const data=await loadDataME();
+  const fs=(data.facturesClients||[]).filter(f=>f.type!=='acompte').map(f=>{const c=JSON.parse(JSON.stringify(f));migrerReglementsME(c);return c;});
+  if(!fs.length){alert('Aucune facture client pour l\'instant.');return;}
+  const clients={};
+  fs.forEach(f=>{const k=_cleClientME(f.clientNom);(clients[k]=clients[k]||{nom:f.clientNom||'—',factures:[]}).factures.push(f);});
+  const e=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const cfg=getCTXConfig();
+  let gFact=0,gRegle=0;
+  const blocs=Object.values(clients).sort((a,b)=>a.nom.localeCompare(b.nom)).map(cl=>{
+    cl.factures.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    let tF=0,tR=0;
+    const lignesF=cl.factures.map(f=>{const n=_netME(f),r=totalRegleME(f),reste=n-r;tF+=n;tR+=r;
+      const st=reste<=0.005?(reste<-0.005?'Trop-perçu '+fmt(-reste):'Payée'):(r>0.005?'Partielle':'Impayée');
+      return `<tr><td>${e(f.num)}</td><td>${fmtDate(f.date)}</td><td class="r">${fmt(f.totalTTC??n)}</td><td class="r">${f.acompte>0?fmt(f.acompte):'—'}</td><td class="r">${fmt(n)}</td><td class="r">${fmt(r)}</td><td class="r b ${reste>0.005?'rouge':''}">${fmt(Math.max(reste,0))}</td><td>${st}</td></tr>`;}).join('');
+    const regs=[];cl.factures.forEach(f=>(f.reglements||[]).forEach(r=>regs.push({...r,num:f.num})));
+    regs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    const lignesR=regs.length?regs.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${e(r.num)}</td><td>${e(r.mode||'—')}${r.note?'<div class="note">'+e(r.note)+'</div>':''}</td><td class="r">${fmt(r.montant)}</td><td>${r.docLien?`<a href="${r.docLien}" target="_blank">📎 voir</a>`:'—'}</td></tr>`).join(''):'<tr><td colspan="5" class="vide">Aucun règlement.</td></tr>';
+    gFact+=tF;gRegle+=tR;
+    return `<section><h2>${e(cl.nom)}</h2>
+      <div class="kpis"><div><span>Facturé</span><b>${fmt(tF)}</b></div><div><span>Réglé</span><b class="vert">${fmt(tR)}</b></div><div><span>Reste dû</span><b class="${tF-tR>0.005?'rouge':'vert'}">${fmt(Math.max(tF-tR,0))}</b></div></div>
+      <h3>Factures</h3><table><tr><th>N°</th><th>Date</th><th class="r">Total TTC</th><th class="r">Acompte</th><th class="r">Net à payer</th><th class="r">Réglé</th><th class="r">Reste</th><th>Statut</th></tr>${lignesF}</table>
+      <h3>Règlements reçus</h3><table><tr><th>Date</th><th>Facture</th><th>Mode</th><th class="r">Montant</th><th>Justificatif</th></tr>${lignesR}</table></section>`;
+  }).join('');
+  const html=`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapport clients</title><style>
+    body{font-family:Arial,sans-serif;color:#1a202c;font-size:12px;padding:24px;max-width:900px;margin:auto}
+    h1{font-size:18px;margin:0 0 4px;color:#2b6cb0}.sub{color:#718096;font-size:11px;margin-bottom:18px}
+    h2{font-size:15px;border-bottom:2px solid #bee3f8;padding-bottom:4px;margin:26px 0 10px;color:#2c5282}h3{font-size:12px;margin:14px 0 6px;color:#4a5568;text-transform:uppercase;letter-spacing:.5px}
+    table{width:100%;border-collapse:collapse}th{text-align:left;background:#ebf8ff;font-size:10px;text-transform:uppercase;color:#2c5282;padding:6px}td{padding:6px;border-bottom:1px solid #e2e8f0;vertical-align:top}
+    .r{text-align:right}.b{font-weight:700}.rouge{color:#c53030}.vert{color:#2f855a}.note{font-size:10px;color:#805ad5}.vide{color:#a0aec0;text-align:center}
+    .kpis{display:flex;gap:10px;flex-wrap:wrap}.kpis div{flex:1;min-width:120px;background:#f0f9ff;border:1px solid #bee3f8;border-radius:8px;padding:8px 10px}.kpis span{display:block;font-size:10px;color:#718096;text-transform:uppercase}.kpis b{font-size:15px}
+    .global{background:#1a365d;color:#fff;border-radius:10px;padding:12px 14px;display:flex;gap:18px;flex-wrap:wrap}.global b{font-size:16px;display:block}
+    a{color:#2b6cb0}section{page-break-inside:avoid}@media print{@page{size:A4 portrait;margin:12mm}body{padding:0}}
+    @media(max-width:600px){body{padding:12px}td,th{padding:4px;font-size:10px}}
+  </style></head><body>
+    <h1>Rapport détaillé des factures clients</h1><div class="sub">${e(cfg.nom||'')} · édité le ${fmtDate(todayStr())}</div>
+    <div class="global"><div>Total facturé<b>${fmt(gFact)}</b></div><div>Total réglé<b>${fmt(gRegle)}</b></div><div>Reste dû<b>${fmt(Math.max(gFact-gRegle,0))}</b></div></div>
+    ${blocs}</body></html>`;
+  openPrintOverlay(html,'Rapport clients — '+(cfg.nom||''));
+}
+window.ouvrirRapportClientsME=ouvrirRapportClientsME;
+
 // Le justificatif part sur Google Drive (dossier facturation de la micro-entreprise) : seul le
 // lien est gardé dans les données, pour ne pas alourdir la synchro.
 async function _envoyerDocReglementME(f,r,fichier){
@@ -21027,7 +21094,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.13';
+const APP_VERSION='2026-12-05.14';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
