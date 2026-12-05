@@ -7334,89 +7334,103 @@ function _htmlIsole(docHtml,scope){
 // 2) chaque facture en fiche (ce qui a été facturé, ce qui a été payé, ce qui reste) ;
 // 3) l'historique du compte façon relevé bancaire (débit / crédit / solde) ; 4) les pièces.
 function construireRapportClientsHTML({emetteur,adresse,dateEdition,clients,pjs}){
-  // Lecture « compte entre deux personnes » :
-  //  1) ce que le client doit  = les factures émises ;
-  //  2) ce qui vient en déduction = virements, chèques… et factures du client compensées ;
-  //  3) le solde = 1 − 2, en très gros ; puis l'état de chaque facture et les pièces jointes.
+  // Relevé visuel :
+  //  • une grande barre « tout ce qui est dû », colorée par ce qui a été payé / compensé / reste ;
+  //  • une carte par facture avec sa propre barre (chaque règlement = un segment) ;
+  //  • une frise chronologique (factures ↑, règlements ↓, solde à chaque étape) ;
+  //  • le détail chiffré en fin, puis les pièces jointes.
   const e=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const pj=n=>n?`<a class="pjl" href="#pj-${n}">PJ ${n}</a>`:'';
+  const pj=n=>n?`<a class="pjl" href="#pj-${n}">📎 PJ ${n}</a>`:'';
+  const COUL={Compensation:'#0e9f8e',Virement:'#16a34a',Chèque:'#65a30d','Espèces':'#84cc16','Carte bancaire':'#22c55e',Autre:'#6b7280'};
+  const coul=m=>COUL[m]||COUL.Autre;
+  const nomNature=m=>m==='Compensation'?'Compensation (facture)':(m||'Autre');
   const objet=f=>{
     const l=(Array.isArray(f.lignes)&&f.lignes.length?f.lignes:[{description:f.description||''}]);
-    const premiers=l.map(x=>String(x.description||'').replace(/\s*\(achat .+\)\s*$/,'').replace(/\s+—\s+[\d\s,.]+\s?€\s+déduit de l'acompte.*$/i,'').trim()).filter(Boolean);
-    return premiers.slice(0,2).join(' · ')+(premiers.length>2?' …':'');
+    const p=l.map(x=>String(x.description||'').replace(/\s*\(achat .+\)\s*$/,'').replace(/\s+—\s+[\d\s,.]+\s?€\s+déduit de l'acompte.*$/i,'').trim()).filter(Boolean);
+    return p.slice(0,2).join(' · ')+(p.length>2?' …':'');
   };
-  const nature=r=>r.mode==='Compensation'?`<b>Compensation</b> par la facture ${e(r.ref||'du client')}`:`${e(r.mode||'Règlement')}${r.ref?' n° '+e(r.ref):''}`;
+  const pct=(x,t)=>t>0?Math.max(0,Math.min(100,x/t*100)):0;
+  const initiales=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(m=>m.charAt(0).toUpperCase()).join('');
+  // Anneau en SVG (rendu identique à l'écran, à l'impression et dans le PDF téléchargé)
+  const anneau=p=>{const r=40,c=2*Math.PI*r;return `<svg class="anneau" viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="#fde2e2" stroke-width="14"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="#16a34a" stroke-width="14" stroke-dasharray="${(c*p/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="56" text-anchor="middle" font-size="19" font-weight="800" fill="#15803d" font-family="Segoe UI,Arial">${p}%</text></svg>`;};
   const pages=clients.map(cl=>{
-    const prenom=String(cl.nom||'Le client').trim();
-    // 1. Dû
-    let totalDu=0;
-    const lignesDu=cl.factures.map(f=>{const n=_netME(f);totalDu+=n;
-      return `<tr><td>${fmtDate(f.date)}</td><td class="b">${e(f.num)}</td><td>${e(objet(f))}${f._pjAchats&&f._pjAchats.length?`<div class="ref">achat d'origine : ${f._pjAchats.map(a=>pj(a.n)).join(' ')}</div>`:''}</td><td class="r b" data-l="Montant">${fmt(n)}</td><td class="r" data-l="Facture">${pj(f._pjFact)}</td></tr>`;}).join('');
-    // 2. Déductions (un paiement réparti sur plusieurs factures = une seule ligne)
-    const regs=[];const groupes={};
-    cl.factures.forEach(f=>(f.reglements||[]).forEach(r=>{
-      if(r.groupe){if(!groupes[r.groupe]){groupes[r.groupe]={...r,montant:0,affect:[]};regs.push(groupes[r.groupe]);}const g=groupes[r.groupe];g.montant+=+r.montant||0;g.affect.push({num:f.num,m:+r.montant||0});if(!g._pj&&r._pj)g._pj=r._pj;}
-      else regs.push({...r,affect:[{num:f.num,m:+r.montant||0}]});
-    }));
-    regs.sort((x,y)=>(x.date||'').localeCompare(y.date||''));
-    let totalRegle=0;
-    const lignesRg=regs.length?regs.map(r=>{totalRegle+=r.montant;
-      return `<tr><td>${fmtDate(r.date)}</td><td>${nature(r)}</td><td data-l="Affecté à">${r.affect.map(a=>e(a.num)+(r.affect.length>1?' <span class="mut">('+fmt(a.m)+')</span>':'')).join('<br>')}</td><td class="r b txt-vert" data-l="Montant">${fmt(r.montant)}</td><td class="r" data-l="Pièce">${pj(r._pj)||'—'}</td></tr>`;}).join(''):'<tr><td colspan="5" class="vide">Rien pour l\'instant.</td></tr>';
-    const reste=+(totalDu-totalRegle).toFixed(2);
-    // 4. État par facture
-    const etat=cl.factures.map(f=>{const n=_netME(f),r=totalRegleME(f),rs=+(n-r).toFixed(2);
-      const st=rs<=0.005?(rs<-0.005?`<span class="pill bleu">trop-perçu ${fmt(-rs)}</span>`:'<span class="pill vert">soldée</span>'):(r>0.005?'<span class="pill orange">en partie</span>':'<span class="pill rouge">à payer</span>');
-      return `<tr><td class="b">${e(f.num)}</td><td class="r" data-l="Montant">${fmt(n)}</td><td class="r txt-vert" data-l="Réglé">${fmt(r)}</td><td class="r b ${rs>0.005?'txt-rouge':''}" data-l="Reste">${fmt(Math.max(rs,0))}</td><td class="r">${st}</td></tr>`;}).join('');
+    const nom=String(cl.nom||'Le client').trim();
+    let du=0,regle=0;const parNature={};
+    cl.factures.forEach(f=>{du+=_netME(f);(f.reglements||[]).forEach(r=>{regle+=+r.montant||0;const k=r.mode||'Autre';parNature[k]=(parNature[k]||0)+(+r.montant||0);});});
+    const reste=+(du-regle).toFixed(2);
+    const natures=Object.entries(parNature).sort((x,y)=>y[1]-x[1]);
+    const barreGlobale=`<div class="barre grande">${natures.map(([m,v])=>`<div class="seg" style="width:${pct(v,du)}%;background:${coul(m)}" title="${e(nomNature(m))} ${fmt(v)}"></div>`).join('')}${reste>0.005?`<div class="seg reste" style="width:${pct(reste,du)}%"></div>`:''}</div>`;
+    const legende=natures.map(([m,v])=>`<span><i style="background:${coul(m)}"></i>${e(nomNature(m))} <b>${fmt(v)}</b></span>`).join('')+(reste>0.005?`<span><i class="hach"></i>Reste à payer <b class="rouge">${fmt(reste)}</b></span>`:'');
+    const pctRegle=Math.round(pct(regle,du));
+    // Cartes facture
+    const cartes=cl.factures.map(f=>{
+      const n=_netME(f),r=totalRegleME(f),rs=+(n-r).toFixed(2);
+      const regs=(f.reglements||[]).slice().sort((x,y)=>(x.date||'').localeCompare(y.date||''));
+      const etat=rs<=0.005?'<span class="pill vert">✓ Soldée</span>':(r>0.005?`<span class="pill orange">${Math.round(pct(r,n))} % réglé</span>`:'<span class="pill rouge">À payer</span>');
+      return `<div class="carte">
+        <div class="carte-h"><div><div class="fnum">${e(f.num)}</div><div class="mut">${fmtDate(f.date)} · ${e(objet(f))}</div></div><div class="r"><div class="fmt">${fmt(n)}</div>${etat}</div></div>
+        <div class="barre">${regs.map(x=>`<div class="seg" style="width:${pct(+x.montant||0,n)}%;background:${coul(x.mode)}"></div>`).join('')}${rs>0.005?`<div class="seg reste" style="width:${pct(rs,n)}%"></div>`:''}</div>
+        <div class="flux">
+          ${regs.map(x=>`<div class="mvt"><i style="background:${coul(x.mode)}"></i><span>${fmtDate(x.date)} · ${x.mode==='Compensation'?'Compensé par la facture '+e(x.ref||'du client'):e(x.mode||'Règlement')+(x.ref?' n° '+e(x.ref):'')}</span><b class="vert">− ${fmt(x.montant)}</b>${pj(x._pj)}</div>`).join('')}
+          ${rs>0.005?`<div class="mvt"><i class="hach"></i><span>Reste à payer</span><b class="rouge">${fmt(rs)}</b></div>`:''}
+        </div>
+        <div class="pieces">Facture ${pj(f._pjFact)}${f._pjAchats&&f._pjAchats.length?' · achat d\'origine '+f._pjAchats.map(x=>pj(x.n)).join(' '):''}</div>
+      </div>`;}).join('');
+    // Frise
+    const ev=[];
+    cl.factures.forEach(f=>{ev.push({d:f.date,o:0,t:'fac',lib:'Facture '+f.num,m:_netME(f),pj:f._pjFact});(f.reglements||[]).forEach(r=>ev.push({d:r.date,o:1,t:'reg',mode:r.mode,lib:(r.mode==='Compensation'?'Compensation '+(r.ref||''):(r.mode||'Règlement'))+' → '+f.num,m:+r.montant||0,pj:r._pj}));});
+    ev.sort((x,y)=>(x.d||'').localeCompare(y.d||'')||x.o-y.o);
+    let solde=0;
+    const frise=ev.map(x=>{solde=+(solde+(x.t==='fac'?x.m:-x.m)).toFixed(2);
+      return `<div class="ev ${x.t}"><div class="pt" style="${x.t==='reg'?'background:'+coul(x.mode):''}"></div><div class="ev-c"><div class="ev-d">${fmtDate(x.d)}</div><div class="ev-l">${e(x.lib)} ${pj(x.pj)}</div></div><div class="ev-m ${x.t==='fac'?'':'vert'}">${x.t==='fac'?'+ ':'− '}${fmt(x.m)}</div><div class="ev-s">${solde<-0.005?'avance '+fmt(-solde):'dû '+fmt(solde)}</div></div>`;}).join('');
     return `<section class="client">
-      <div class="titre-compte"><div class="etiquette">Compte entre</div><div class="parties"><span>${e(emetteur)}</span><span class="fleche">⇄</span><span>${e(prenom)}</span></div>${cl.adresse?`<div class="mut">${e(cl.adresse)}</div>`:''}</div>
+      <div class="duo"><div class="pers"><div class="av">${e(initiales(emetteur))}</div><div><small>Facture</small><b>${e(emetteur)}</b></div></div><div class="duo-f">⇄</div><div class="pers"><div class="av b">${e(initiales(nom))}</div><div><small>Doit payer</small><b>${e(nom)}</b></div></div></div>
 
-      <div class="equation">
-        <div class="terme"><span>${e(prenom)} doit</span><b>${fmt(totalDu)}</b><small>${cl.factures.length} facture${cl.factures.length>1?'s':''} émise${cl.factures.length>1?'s':''}</small></div>
-        <div class="op">−</div>
-        <div class="terme"><span>Déjà réglé ou compensé</span><b class="txt-vert">${fmt(totalRegle)}</b><small>${regs.length} opération${regs.length>1?'s':''}</small></div>
-        <div class="op">=</div>
-        <div class="terme resultat ${reste>0.005?'du':'ok'}"><span>${reste>0.005?'Reste à payer':reste<-0.005?'Trop-perçu à rendre':'Compte soldé'}</span><b>${fmt(Math.abs(reste))}</b></div>
+      <div class="hero">
+        <div class="hero-l"><small>${reste>0.005?'Reste à payer':reste<-0.005?'Trop-perçu':'Compte soldé'}</small><div class="big ${reste>0.005?'rouge':'vert'}">${fmt(Math.abs(reste))}</div><div class="mut">sur ${fmt(du)} facturés · <b>${pctRegle} % réglé</b></div></div>
+        ${anneau(pctRegle)}
       </div>
+      ${barreGlobale}<div class="legende">${legende}</div>
 
-      <h2><span class="num">1</span> Ce que ${e(prenom)} doit <small>— factures émises par ${e(emetteur)}</small></h2>
-      <table><thead><tr><th>Date</th><th>Facture</th><th>Objet</th><th class="r">Montant</th><th class="r">Pièce</th></tr></thead><tbody>${lignesDu}</tbody>
-      <tfoot><tr><td colspan="3" class="b">Total dû</td><td class="r b" data-l="Total">${fmt(totalDu)}</td><td></td></tr></tfoot></table>
-
-      <h2><span class="num">2</span> Ce qui vient en déduction <small>— paiements reçus et factures compensées</small></h2>
-      <table><thead><tr><th>Date</th><th>Nature</th><th>Affecté à</th><th class="r">Montant</th><th class="r">Pièce</th></tr></thead><tbody>${lignesRg}</tbody>
-      <tfoot><tr><td colspan="3" class="b">Total déduit</td><td class="r b txt-vert" data-l="Total">${fmt(totalRegle)}</td><td></td></tr></tfoot></table>
-
-      <h2><span class="num">3</span> Où en est chaque facture</h2>
-      <table><thead><tr><th>Facture</th><th class="r">Montant</th><th class="r">Réglé</th><th class="r">Reste</th><th class="r">État</th></tr></thead><tbody>${etat}</tbody>
-      <tfoot><tr><td class="b">Total</td><td class="r b" data-l="Montant">${fmt(totalDu)}</td><td class="r b txt-vert" data-l="Réglé">${fmt(totalRegle)}</td><td class="r b ${reste>0.005?'txt-rouge':''}" data-l="Reste">${fmt(Math.max(reste,0))}</td><td></td></tr></tfoot></table>
+      <h2>Les factures</h2>${cartes}
+      <h2>L'historique</h2><div class="frise">${frise}</div>
     </section>`;
   }).join('');
-  const sommaire=pjs.length?`<section class="sommaire"><h2><span class="num">4</span> Pièces jointes</h2><table><tbody>${pjs.map((p,i)=>`<tr><td class="b" style="width:60px"><a href="#pj-${i+1}">PJ ${i+1}</a></td><td>${e(p.titre)}</td></tr>`).join('')}</tbody></table></section>`:'';
+  const sommaire=pjs.length?`<section class="sommaire"><h2>Pièces jointes</h2><div class="pjgrid">${pjs.map((p,i)=>`<a class="pjcarte" href="#pj-${i+1}"><b>PJ ${i+1}</b><span>${e(p.titre)}</span></a>`).join('')}</div></section>`:'';
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relevé de compte</title><style>
-  *{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;color:#1f2937;font-size:13px;line-height:1.45;margin:0;padding:28px;max-width:860px;margin:auto;background:#fff}
-  .entete{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:3px solid #1e3a5f;padding-bottom:10px;margin-bottom:18px}.entete h1{margin:0;font-size:20px;color:#1e3a5f}
-  .mut{color:#6b7280;font-size:12px}.client+.client{page-break-before:always}
-  .titre-compte{margin-bottom:14px}.etiquette{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#6b7280}.parties{font-size:19px;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.fleche{color:#9ca3af;font-weight:400}
-  .equation{display:flex;align-items:stretch;gap:8px;margin:6px 0 26px}.terme{flex:1;border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px}.terme span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280}.terme b{display:block;font-size:20px;margin-top:2px}.terme small{color:#6b7280;font-size:11px}
-  .op{align-self:center;font-size:22px;color:#9ca3af;font-weight:300}.resultat.du{background:#fef2f2;border-color:#fca5a5}.resultat.du b{color:#b91c1c;font-size:24px}.resultat.ok{background:#f0fdf4;border-color:#86efac}.resultat.ok b{color:#15803d;font-size:24px}
-  h2{font-size:15px;color:#1e3a5f;margin:26px 0 8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}h2 small{font-weight:400;color:#6b7280;font-size:12px}
-  h2 .num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#1e3a5f;color:#fff;font-size:12px;flex:none}
-  table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#6b7280;font-weight:600;padding:6px 8px;border-bottom:2px solid #e5e7eb}td{padding:8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
-  tfoot td{border-top:2px solid #1f2937;border-bottom:none;padding-top:8px}
-  .r{text-align:right;white-space:nowrap}.b{font-weight:700}.ref{font-size:11px;color:#6b7280;margin-top:2px}.vide{color:#9ca3af;text-align:center}
-  .pill{white-space:nowrap;font-size:11px;font-weight:700;border-radius:100px;padding:3px 9px}.pill.vert{background:#dcfce7;color:#166534}.pill.orange{background:#ffedd5;color:#9a3412}.pill.rouge{background:#fee2e2;color:#991b1b}.pill.bleu{background:#dbeafe;color:#1e40af}
-  .txt-vert{color:#15803d}.txt-rouge{color:#b91c1c}
-  a{color:#1d4ed8}.pjl{white-space:nowrap;display:inline-block;font-size:11px;font-weight:600;text-decoration:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:0 6px;margin:0 1px}
-  .sommaire{page-break-before:always}.pj{page-break-before:always;padding-top:6px}.pj h3{font-size:14px;margin:0 0 8px;color:#1e3a5f}
-  .pjpage{page-break-inside:avoid;text-align:center}.pjpage.suite{page-break-before:always}
-  .pjpage img{display:inline-block;max-width:100%;max-height:960px;width:auto;height:auto;border:1px solid #e5e7eb}
+  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{font-family:'Segoe UI',Arial,sans-serif;color:#1f2937;font-size:13px;line-height:1.45;margin:0;padding:26px;max-width:860px;margin:auto;background:#fff}
+  .entete{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #e5e7eb;padding-bottom:8px;margin-bottom:16px}.entete h1{margin:0;font-size:15px;color:#6b7280;font-weight:600;letter-spacing:.5px;text-transform:uppercase}
+  .mut{color:#6b7280;font-size:12px}.vert{color:#15803d}.rouge{color:#b91c1c}.r{text-align:right}
+  .client+.client{page-break-before:always}
+  .duo{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}.pers{display:flex;align-items:center;gap:10px}.pers small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:#6b7280}.pers b{font-size:15px}
+  .av{width:38px;height:38px;border-radius:50%;background:#1e3a5f;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}.av.b{background:#c2410c}.duo-f{font-size:22px;color:#9ca3af}
+  .hero{display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border:1px solid #e5e7eb;border-radius:16px;padding:18px 20px;margin-bottom:14px}
+  .hero small{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:#6b7280}.big{font-size:38px;font-weight:800;line-height:1.1;margin:2px 0}
+  .anneau{width:96px;height:96px;flex:none}
+  .barre{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#f3f4f6;margin:8px 0}.barre.grande{height:26px;border-radius:13px}
+  .seg{height:100%;border-right:2px solid #fff}.seg:last-child{border-right:none}
+  .seg.reste,.hach{background:repeating-linear-gradient(45deg,#fca5a5,#fca5a5 5px,#fee2e2 5px,#fee2e2 10px)}
+  .legende{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;margin-bottom:6px}.legende span{display:flex;align-items:center;gap:6px}.legende i,.mvt i{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+  h2{font-size:16px;color:#1e3a5f;margin:26px 0 10px}
+  .carte{border:1px solid #e5e7eb;border-radius:14px;padding:14px 16px;margin-bottom:12px;page-break-inside:avoid;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .carte-h{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.fnum{font-weight:800;font-size:15px}.fmt{font-weight:800;font-size:18px}
+  .pill{display:inline-block;white-space:nowrap;font-size:11px;font-weight:700;border-radius:100px;padding:3px 10px;margin-top:3px}.pill.vert{background:#dcfce7;color:#166534}.pill.orange{background:#ffedd5;color:#9a3412}.pill.rouge{background:#fee2e2;color:#991b1b}
+  .flux{display:flex;flex-direction:column;gap:5px;margin-top:6px}.mvt{display:flex;align-items:center;gap:8px;font-size:12px}.mvt span{flex:1;min-width:0}.mvt b{white-space:nowrap}
+  .pieces{margin-top:10px;padding-top:8px;border-top:1px dashed #e5e7eb;font-size:12px;color:#6b7280}
+  .frise{position:relative;padding-left:22px}.frise:before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:#e5e7eb}
+  .ev{position:relative;display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:8px 0;border-bottom:1px solid #f3f4f6;page-break-inside:avoid}
+  .pt{position:absolute;left:-20px;top:12px;width:12px;height:12px;border-radius:50%;background:#1e3a5f;border:2px solid #fff;box-shadow:0 0 0 1px #d1d5db}
+  .ev-d{font-size:11px;color:#6b7280}.ev-l{font-weight:600}.ev-m{font-weight:800;text-align:right;white-space:nowrap}.ev-s{grid-column:2;text-align:right;font-size:11px;color:#6b7280;white-space:nowrap}
+  a{color:#1d4ed8}.pjl{white-space:nowrap;display:inline-block;font-size:11px;font-weight:600;text-decoration:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:0 6px;margin:0 2px}
+  .sommaire{page-break-before:always}.pjgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.pjcarte{display:block;border:1px solid #e5e7eb;border-radius:10px;padding:10px;text-decoration:none;color:#1f2937}.pjcarte b{display:block;color:#1d4ed8}.pjcarte span{font-size:12px}
+  .pj{page-break-before:always;padding-top:6px}.pj h3{font-size:14px;margin:0 0 8px;color:#1e3a5f}
+  .pjpage{page-break-inside:avoid;text-align:center}.pjpage.suite{page-break-before:always}.pjpage img{display:inline-block;max-width:100%;max-height:960px;width:auto;height:auto;border:1px solid #e5e7eb}
   .pjhtml{border:1px solid #e5e7eb;border-radius:6px;padding:8px;page-break-inside:avoid;overflow:hidden}
-  @media print{@page{size:A4 portrait;margin:12mm}body{padding:0}.pjl{border:none;background:none;padding:0}.ecran{display:none}.pjpage img{max-height:255mm}}
-  @media(max-width:620px){body{padding:14px;font-size:12px}.equation{flex-direction:column}.op{align-self:center;line-height:1}
-    table thead{display:none}table,tbody,tfoot,tr,td{display:block;width:100%}tr{border-bottom:1px solid #e5e7eb;padding:6px 0}td{border:none;padding:2px 0}td.r{text-align:left}tfoot td{border-top:none}tfoot tr{border-top:2px solid #1f2937}
-    td[data-l]{display:flex;justify-content:space-between;gap:10px}td[data-l]::before{content:attr(data-l);color:#6b7280;font-weight:400;font-size:11px;text-transform:uppercase;letter-spacing:.4px}td:empty{display:none}}
+  @media print{@page{size:A4 portrait;margin:12mm}body{padding:0}.ecran{display:none}.pjpage img{max-height:255mm}.carte{box-shadow:none}}
+  @media(max-width:620px){body{padding:14px}.big{font-size:30px}.anneau{width:76px;height:76px}.hero{padding:14px}}
   </style></head><body>
-  <div class="entete"><h1>Relevé de compte</h1><div class="mut">Édité le ${fmtDate(dateEdition)}${adresse?' · '+e(emetteur)+', '+e(adresse):''}</div></div>
+  <div class="entete"><h1>Relevé de compte</h1><div class="mut">${fmtDate(dateEdition)}${adresse?' · '+e(adresse):''}</div></div>
   ${pages}${sommaire}__ANNEXES__</body></html>`;
 }
 
@@ -21419,7 +21433,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.22';
+const APP_VERSION='2026-12-06.1';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
