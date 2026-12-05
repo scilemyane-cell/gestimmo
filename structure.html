@@ -488,6 +488,9 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
 .split-field input,.split-field select{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:9px 12px;color:var(--text);font-size:13px;font-family:var(--font);outline:none;width:100%}
 .split-field input:focus,.split-field select:focus{border-color:var(--accent2)}
 .print-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;flex-direction:column}
+/* html2pdf pose un calque transparent plein écran (z-index 1000) pendant la génération d'un PDF :
+   sans ceci, il avalait tous les appuis (impossible de fermer ou d'imprimer l'aperçu). */
+.html2pdf__overlay{pointer-events:none!important}
 .print-overlay.open{display:flex}
 .print-toolbar{background:#1a2235;border-bottom:1px solid rgba(90,200,216,.3);padding:12px 20px;display:flex;align-items:center;gap:12px;flex-shrink:0}
 .print-toolbar h3{font-size:14px;font-weight:600;color:var(--accent);flex:1}
@@ -7239,6 +7242,89 @@ async function validerReglementME(factureId){
 function _cleClientME(n){return String(n||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');}
 
 // ── RAPPORT DÉTAILLÉ PAR CLIENT ─────────────────────────────────────────────
+// Mise en page du rapport (fonction pure : données en entrée, HTML en sortie).
+// Lecture pensée pour un humain et un comptable : 1) ce que le client doit, en gros ;
+// 2) chaque facture en fiche (ce qui a été facturé, ce qui a été payé, ce qui reste) ;
+// 3) l'historique du compte façon relevé bancaire (débit / crédit / solde) ; 4) les pièces.
+function construireRapportClientsHTML({emetteur,adresse,dateEdition,clients,pjs}){
+  const e=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const pj=n=>n?`<a class="pjl" href="#pj-${n}">PJ ${n}</a>`:'';
+  const pill=(reste,regle)=>reste<=0.005?(reste<-0.005?`<span class="pill bleu">Trop-perçu ${fmt(-reste)}</span>`:'<span class="pill vert">Payée</span>'):(regle>0.005?'<span class="pill orange">Partiellement payée</span>':'<span class="pill rouge">Non payée</span>');
+  let gF=0,gR=0;
+  const pages=clients.map(cl=>{
+    let tF=0,tR=0;
+    const fiches=cl.factures.map(f=>{
+      const net=_netME(f),regle=totalRegleME(f),reste=+(net-regle).toFixed(2);tF+=net;tR+=regle;
+      const lignes=(Array.isArray(f.lignes)&&f.lignes.length?f.lignes:[{description:f.description||'',quantite:1,prixUnitaireHT:f.montant||0}]).map(l=>{
+        const desc=String(l.description||'');const mm=/^(.*?)\s*\((achat .+)\)\s*$/.exec(desc);
+        return `<tr><td>${e(mm?mm[1]:desc)}${mm?`<div class="ref">↳ ${e(mm[2])}</div>`:''}</td><td class="r">${+l.quantite||0}</td><td class="r">${fmt(+l.prixUnitaireHT||0)}</td><td class="r">${fmt((+l.quantite||0)*(+l.prixUnitaireHT||0))}</td></tr>`;}).join('');
+      const regs=(f.reglements||[]).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+      return `<div class="fiche">
+        <div class="fiche-tete"><div><div class="num">Facture ${e(f.num)}</div><div class="mut">émise le ${fmtDate(f.date)} · ${pj(f._pjFact)}${f._pjAchats&&f._pjAchats.length?' · achats rattachés : '+f._pjAchats.map(a=>pj(a.n)).join(' '):''}</div></div>${pill(reste,regle)}</div>
+        <table class="lignes"><thead><tr><th>Ce qui a été facturé</th><th class="r">Qté</th><th class="r">Prix unit.</th><th class="r">Montant</th></tr></thead><tbody>${lignes}</tbody></table>
+        <div class="bilan">
+          <div><span>Total de la facture</span><b>${fmt(f.totalTTC??net)}</b></div>
+          ${f.acompte>0?`<div><span>Acompte déduit</span><b>− ${fmt(f.acompte)}</b></div>`:''}
+          <div><span>Déjà réglé</span><b class="txt-vert">− ${fmt(regle)}</b></div>
+          <div class="total"><span>Reste à payer</span><b class="${reste>0.005?'txt-rouge':'txt-vert'}">${fmt(Math.max(reste,0))}</b></div>
+        </div>
+        <div class="sous">Règlements reçus</div>
+        ${regs.length?`<table class="regs"><tbody>${regs.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${e(r.mode||'—')}${r.note?`<div class="ref">${e(r.note)}</div>`:''}</td><td class="r b">${fmt(r.montant)}</td><td class="r">${pj(r._pj)||'<span class="mut">—</span>'}</td></tr>`).join('')}</tbody></table>`:'<div class="mut vide">Aucun règlement pour cette facture.</div>'}
+      </div>`;
+    }).join('');
+    // Relevé chronologique : facture = débit, règlement = crédit
+    const mvts=[];
+    cl.factures.forEach(f=>{
+      mvts.push({date:f.date,ordre:0,lib:'Facture '+f.num,debit:_netME(f),credit:0,pj:f._pjFact});
+      (f.reglements||[]).forEach(r=>mvts.push({date:r.date,ordre:1,lib:'Règlement '+(r.mode?r.mode.toLowerCase()+' ':'')+'— '+f.num,debit:0,credit:+r.montant||0,pj:r._pj}));
+    });
+    mvts.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.ordre-b.ordre);
+    let solde=0;
+    const releve=mvts.map(m=>{solde=+(solde+m.debit-m.credit).toFixed(2);return `<tr><td>${fmtDate(m.date)}</td><td>${e(m.lib)} ${pj(m.pj)}</td><td class="r">${m.debit?fmt(m.debit):''}</td><td class="r txt-vert">${m.credit?fmt(m.credit):''}</td><td class="r b">${fmt(solde)}</td></tr>`;}).join('');
+    gF+=tF;gR+=tR;
+    const reste=+(tF-tR).toFixed(2);
+    return `<section class="client">
+      <div class="client-tete"><div class="etiquette">Client</div><div class="client-nom">${e(cl.nom)}</div>${cl.adresse?`<div class="mut">${e(cl.adresse)}</div>`:''}</div>
+      <div class="resume">
+        <div class="bloc"><span>Total facturé</span><b>${fmt(tF)}</b><small>${cl.factures.length} facture${cl.factures.length>1?'s':''}</small></div>
+        <div class="bloc"><span>Total réglé</span><b class="txt-vert">${fmt(tR)}</b></div>
+        <div class="bloc grand ${reste>0.005?'du':'solde'}"><span>${reste>0.005?'Reste dû':reste<-0.005?'Trop-perçu':'Compte soldé'}</span><b>${fmt(Math.abs(reste))}</b></div>
+      </div>
+      <h2>1. Détail des factures</h2>${fiches}
+      <h2>2. Historique du compte</h2>
+      <table class="releve"><thead><tr><th>Date</th><th>Opération</th><th class="r">Facturé</th><th class="r">Réglé</th><th class="r">Solde dû</th></tr></thead><tbody>${releve}</tbody></table>
+    </section>`;
+  }).join('');
+  const sommaire=pjs.length?`<section class="sommaire"><h2>3. Pièces jointes</h2><table class="regs"><tbody>${pjs.map((p,i)=>`<tr><td class="b"><a href="#pj-${i+1}">PJ ${i+1}</a></td><td>${e(p.titre)}</td><td class="mut">${e(p.client)}</td></tr>`).join('')}</tbody></table></section>`:'';
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relevé de compte client</title><style>
+  *{box-sizing:border-box}body{font-family:'Segoe UI',Arial,sans-serif;color:#1f2937;font-size:13px;line-height:1.45;margin:0;padding:28px;max-width:860px;margin:auto;background:#fff}
+  .entete{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:3px solid #1e3a5f;padding-bottom:14px;margin-bottom:22px}
+  .entete h1{margin:0;font-size:22px;color:#1e3a5f;letter-spacing:.3px}.entete .em{font-weight:700;font-size:14px}.mut{color:#6b7280;font-size:12px}
+  .client{page-break-after:always}.client:last-of-type{page-break-after:auto}
+  .client-tete{margin-bottom:14px}.etiquette{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#6b7280}.client-nom{font-size:20px;font-weight:700}
+  .resume{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:10px;margin-bottom:26px}
+  .bloc{border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px}.bloc span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#6b7280}.bloc b{font-size:20px;display:block;margin-top:2px}.bloc small{color:#6b7280}
+  .bloc.grand.du{background:#fef2f2;border-color:#fca5a5}.bloc.grand.du b{color:#b91c1c;font-size:26px}.bloc.grand.solde{background:#f0fdf4;border-color:#86efac}.bloc.grand.solde b{color:#15803d;font-size:26px}
+  h2{font-size:15px;color:#1e3a5f;margin:28px 0 12px;padding-bottom:6px;border-bottom:1px solid #d1d5db}
+  .fiche{border:1px solid #d1d5db;border-radius:12px;padding:14px 16px;margin-bottom:16px;page-break-inside:avoid}
+  .fiche-tete{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}.num{font-size:16px;font-weight:700}
+  .pill{white-space:nowrap;font-size:11px;font-weight:700;border-radius:100px;padding:4px 10px}.pill.vert{background:#dcfce7;color:#166534}.pill.orange{background:#ffedd5;color:#9a3412}.pill.rouge{background:#fee2e2;color:#991b1b}.pill.bleu{background:#dbeafe;color:#1e40af}
+  table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#6b7280;font-weight:600;padding:6px 8px;border-bottom:2px solid #e5e7eb}td{padding:7px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+  .r{text-align:right;white-space:nowrap}.b{font-weight:700}.ref{font-size:11px;color:#6b7280;margin-top:2px}
+  .bilan{margin:10px 0 0 auto;max-width:320px}.bilan div{display:flex;justify-content:space-between;padding:3px 0}.bilan span{color:#4b5563}.bilan .total{border-top:2px solid #1f2937;margin-top:4px;padding-top:6px;font-size:15px}.bilan .total span{color:#1f2937;font-weight:700}
+  .sous{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#6b7280;margin:14px 0 4px;font-weight:600}.vide{padding:4px 0}
+  .regs td{border-bottom:1px solid #f1f5f9}.releve tbody tr:nth-child(even){background:#f9fafb}
+  .txt-vert{color:#15803d}.txt-rouge{color:#b91c1c}
+  a{color:#1d4ed8}.pjl{white-space:nowrap;display:inline-block;font-size:11px;font-weight:600;text-decoration:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:0 6px;margin:0 1px}
+  .sommaire{page-break-before:always}.pj{page-break-before:always;padding-top:6px}.pj h3{font-size:14px;margin:0 0 8px;color:#1e3a5f}.pj img{display:block;width:100%;height:auto;border:1px solid #e5e7eb;margin:6px 0}
+  @media print{@page{size:A4 portrait;margin:12mm}body{padding:0}.pjl{border:none;background:none;padding:0}}
+  @media(max-width:620px){body{padding:14px;font-size:12px}.resume{grid-template-columns:1fr 1fr}.bloc.grand{grid-column:1/-1}.entete{flex-direction:column}.entete>div:last-child{text-align:left!important}.sommaire td:last-child{display:none}.sommaire td:first-child a{white-space:nowrap}.lignes th:nth-child(2),.lignes td:nth-child(2),.lignes th:nth-child(3),.lignes td:nth-child(3){display:none}td,th{padding:6px 4px}}
+  </style></head><body>
+  <div class="entete"><div><h1>Relevé de compte client</h1><div class="mut">Édité le ${fmtDate(dateEdition)}</div></div><div style="text-align:right"><div class="em">${e(emetteur)}</div>${adresse?`<div class="mut">${e(adresse)}</div>`:''}</div></div>
+  ${clients.length>1?`<div class="resume" style="grid-template-columns:repeat(3,1fr)"><div class="bloc"><span>Clients</span><b>${clients.length}</b></div><div class="bloc"><span>Total facturé</span><b>${fmt(gF)}</b></div><div class="bloc"><span>Reste dû total</span><b class="txt-rouge">${fmt(Math.max(gF-gR,0))}</b></div></div>`:''}
+  ${pages}${sommaire}__ANNEXES__</body></html>`;
+}
+
 async function ouvrirRapportClientsME(){
   const data=await loadDataME();
   const fs=(data.facturesClients||[]).filter(f=>f.type!=='acompte').map(f=>{const c=JSON.parse(JSON.stringify(f));migrerReglementsME(c);return c;});
@@ -7290,44 +7376,23 @@ async function ouvrirRapportClientsME(){
     return null;
   };
   const clients={};
-  fs.forEach(f=>{const k=_cleClientME(f.clientNom);(clients[k]=clients[k]||{nom:f.clientNom||'—',factures:[]}).factures.push(f);});
-  let gFact=0,gRegle=0;
-  const blocs=Object.values(clients).sort((a,b)=>a.nom.localeCompare(b.nom)).map(cl=>{
-    cl.factures.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-    let tF=0,tR=0;
-    const lignesF=cl.factures.map(f=>{const n=_netME(f),r=totalRegleME(f),reste=n-r;tF+=n;tR+=r;
+  fs.forEach(f=>{const k=_cleClientME(f.clientNom);(clients[k]=clients[k]||{nom:f.clientNom||'—',adresse:f.clientAdresse||'',factures:[]}).factures.push(f);});
+  const listeClients=Object.values(clients).sort((a,b)=>a.nom.localeCompare(b.nom));
+  // Numérotation des pièces jointes dans l'ordre de lecture du rapport
+  listeClients.forEach(cl=>{
+    cl.factures.sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.num||'').localeCompare(b.num||''));
+    cl.factures.forEach(f=>{
       const fCopie=f;
-      const pjFact=ajouterPJ('fact:'+f.id,'Facture '+(f.num||'')+' du '+fmtDate(f.date),cl.nom,
+      f._pjFact=ajouterPJ('fact:'+f.id,'Facture '+(f.num||'')+' du '+fmtDate(f.date),cl.nom,
         async()=>(f.lien?await downloadDriveFileAsBase64(f.lien):null)||await _htmlDocumentToPdfBase64(construireFactureClientMEHTML(fCopie)),f.lien);
-      const achats=achatsDe(f).map(src=>ajouterPJ('achat:'+src.num+'|'+(src.four||''),'Facture d\'achat '+(src.four||'')+' '+src.num+' (rattachée à '+(f.num||'')+')',cl.nom,()=>pdfAchat(src),src.driveLink));
-      const st=reste<=0.005?(reste<-0.005?'Trop-perçu '+fmt(-reste):'Payée'):(r>0.005?'Partielle':'Impayée');
-      return `<tr><td>${e(f.num)}<div class="note">${lienPJ(pjFact)}${achats.length?' · achats : '+achats.map(lienPJ).join(' '):''}</div></td><td>${fmtDate(f.date)}</td><td class="r">${fmt(f.totalTTC??n)}</td><td class="r">${f.acompte>0?fmt(f.acompte):'—'}</td><td class="r">${fmt(n)}</td><td class="r">${fmt(r)}</td><td class="r b ${reste>0.005?'rouge':''}">${fmt(Math.max(reste,0))}</td><td>${st}</td></tr>`;}).join('');
-    const regs=[];cl.factures.forEach(f=>(f.reglements||[]).forEach(r=>regs.push({...r,num:f.num})));
-    regs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-    const lignesR=regs.length?regs.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${e(r.num)}</td><td>${e(r.mode||'—')}${r.note?'<div class="note">'+e(r.note)+'</div>':''}</td><td class="r">${fmt(r.montant)}</td><td>${r.docLien?lienPJ(ajouterPJ('doc:'+r.docLien,'Justificatif du règlement du '+fmtDate(r.date)+' — '+fmt(r.montant)+' ('+(r.num||'')+')',cl.nom,()=>downloadDriveFileAsBase64(r.docLien),r.docLien)):'—'}</td></tr>`).join(''):'<tr><td colspan="5" class="vide">Aucun règlement.</td></tr>';
-    gFact+=tF;gRegle+=tR;
-    return `<section><h2>${e(cl.nom)}</h2>
-      <div class="kpis"><div><span>Facturé</span><b>${fmt(tF)}</b></div><div><span>Réglé</span><b class="vert">${fmt(tR)}</b></div><div><span>Reste dû</span><b class="${tF-tR>0.005?'rouge':'vert'}">${fmt(Math.max(tF-tR,0))}</b></div></div>
-      <h3>Factures</h3><table><tr><th>N°</th><th>Date</th><th class="r">Total TTC</th><th class="r">Acompte</th><th class="r">Net à payer</th><th class="r">Réglé</th><th class="r">Reste</th><th>Statut</th></tr>${lignesF}</table>
-      <h3>Règlements reçus</h3><table><tr><th>Date</th><th>Facture</th><th>Mode</th><th class="r">Montant</th><th>Justificatif</th></tr>${lignesR}</table></section>`;
-  }).join('');
-  const html=`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rapport clients</title><style>
-    body{font-family:Arial,sans-serif;color:#1a202c;font-size:12px;padding:24px;max-width:900px;margin:auto}
-    h1{font-size:18px;margin:0 0 4px;color:#2b6cb0}.sub{color:#718096;font-size:11px;margin-bottom:18px}
-    h2{font-size:15px;border-bottom:2px solid #bee3f8;padding-bottom:4px;margin:26px 0 10px;color:#2c5282}h3{font-size:12px;margin:14px 0 6px;color:#4a5568;text-transform:uppercase;letter-spacing:.5px}
-    table{width:100%;border-collapse:collapse}th{text-align:left;background:#ebf8ff;font-size:10px;text-transform:uppercase;color:#2c5282;padding:6px}td{padding:6px;border-bottom:1px solid #e2e8f0;vertical-align:top}
-    .r{text-align:right}.b{font-weight:700}.rouge{color:#c53030}.vert{color:#2f855a}.note{font-size:10px;color:#805ad5}.vide{color:#a0aec0;text-align:center}
-    .kpis{display:flex;gap:10px;flex-wrap:wrap}.kpis div{flex:1;min-width:120px;background:#f0f9ff;border:1px solid #bee3f8;border-radius:8px;padding:8px 10px}.kpis span{display:block;font-size:10px;color:#718096;text-transform:uppercase}.kpis b{font-size:15px}
-    .global{background:#1a365d;color:#fff;border-radius:10px;padding:12px 14px;display:flex;gap:18px;flex-wrap:wrap}.global b{font-size:16px;display:block}
-    a{color:#2b6cb0}section{page-break-inside:avoid}.pj{page-break-before:always;margin-top:18px}.pj img{display:block;width:100%;height:auto;border:1px solid #e2e8f0;margin:6px 0}
-    @media print{@page{size:A4 portrait;margin:12mm}body{padding:0}}
-    @media(max-width:600px){body{padding:12px}td,th{padding:4px;font-size:10px}}
-  </style></head><body>
-    <h1>Rapport détaillé des factures clients</h1><div class="sub">${e(cfg.nom||'')} · édité le ${fmtDate(todayStr())}</div>
-    <div class="global"><div>Total facturé<b>${fmt(gFact)}</b></div><div>Total réglé<b>${fmt(gRegle)}</b></div><div>Reste dû<b>${fmt(Math.max(gFact-gRegle,0))}</b></div></div>
-    ${blocs}__ANNEXES__</body></html>`;
-  const titre='Rapport clients — '+(cfg.nom||'');
-  openPrintOverlay(html.replace('__ANNEXES__',`<h2 style="page-break-before:always">Pièces jointes</h2><p style="color:#718096">⏳ Préparation des ${pjs.length} pièce${pjs.length>1?'s':''} jointe${pjs.length>1?'s':''} (factures, achats rattachés, justificatifs)…</p>`),titre);
+      f._pjAchats=achatsDe(f).map(src=>({src,n:ajouterPJ('achat:'+src.num+'|'+(src.four||''),'Facture d\'achat '+(src.four||'')+' n° '+src.num+(src.date?' du '+fmtDate(src.date):''),cl.nom,()=>pdfAchat(src),src.driveLink)}));
+      (f.reglements||[]).forEach(r=>{if(r.docLien)r._pj=ajouterPJ('doc:'+r.docLien,'Justificatif — règlement du '+fmtDate(r.date)+' ('+fmt(r.montant)+')',cl.nom,()=>downloadDriveFileAsBase64(r.docLien),r.docLien);});
+    });
+  });
+  const html=construireRapportClientsHTML({emetteur:cfg.nom||'',adresse:(CTX_CONFIG[CTX]&&CTX_CONFIG[CTX].sousTitre)||'',dateEdition:todayStr(),clients:listeClients,pjs});
+  const titre='Relevé de compte client — '+(cfg.nom||'');
+  const nomPdf='Releve_compte_client_'+todayStr();
+  openPrintOverlay(html.replace('__ANNEXES__',`<p style="color:#718096">⏳ Préparation des ${pjs.length} pièce${pjs.length>1?'s':''} jointe${pjs.length>1?'s':''} (factures, achats rattachés, justificatifs)…</p>`),titre,{pdfNom:nomPdf,pdfPret:!pjs.length});
   try{await ensureDriveConnected();}catch(err){}
   const annexes=[];
   for(const pj of pjs){
@@ -7341,11 +7406,11 @@ async function ouvrirRapportClientsME(){
       }
     }catch(err){console.warn('PJ rapport',pj.cle,err);}
     if(!contenu)contenu=`<p class="vide">Document introuvable (PDF absent ou Google Drive non connecté)${pj.lien?` — <a href="${pj.lien}" target="_blank">ouvrir sur Drive</a>`:''}</p>`;
-    annexes.push(`<div class="pj" id="pj-${pjIndex[pj.cle]}"><h3>PJ ${pjIndex[pj.cle]} — ${e(pj.titre)} <span style="font-weight:400;color:#718096;text-transform:none">· ${e(pj.client)}</span></h3>${contenu}${pj.lien?`<div class="r"><a href="${pj.lien}" target="_blank">Ouvrir l'original</a></div>`:''}</div>`);
+    annexes.push(`<div class="pj" id="pj-${pjIndex[pj.cle]}"><h3>PJ ${pjIndex[pj.cle]} — ${e(pj.titre)}</h3>${contenu}${pj.lien?`<div class="r"><a href="${pj.lien}" target="_blank">Ouvrir l'original</a></div>`:''}</div>`);
   }
   // Le rapport a pu être fermé pendant la préparation : on ne le rouvre pas dans ce cas.
   if(!document.getElementById('print-overlay')?.classList.contains('open'))return;
-  openPrintOverlay(html.replace('__ANNEXES__','<h2 style="page-break-before:always">Pièces jointes</h2>'+annexes.join('')),titre);
+  openPrintOverlay(html.replace('__ANNEXES__',annexes.join('')),titre,{pdfNom:nomPdf});
 }
 window.ouvrirRapportClientsME=ouvrirRapportClientsME;
 
@@ -17860,6 +17925,13 @@ function openPrintOverlay(html, title, opts){
   frame.dataset.ready='0';
   frame.onload=()=>{frame.dataset.ready='1';};
   frame.srcdoc = html;
+  const btnPdf=document.getElementById('btn-pdf-complet-toolbar');
+  if(btnPdf){
+    btnPdf.style.display=opts&&opts.pdfNom?'inline-flex':'none';
+    btnPdf.dataset.nom=(opts&&opts.pdfNom)||'';
+    if(opts&&opts.pdfPret===false){btnPdf.disabled=true;btnPdf.textContent='⏳ PJ en cours…';}
+    else{btnPdf.disabled=false;btnPdf.textContent='⬇ PDF complet';}
+  }
   // Bouton mail — visible seulement si quittance
   const btnMail=document.getElementById('btn-mail-quittance-toolbar');
   if(btnMail){
@@ -17883,6 +17955,25 @@ function openPrintOverlay(html, title, opts){
     }
   }
 }
+// Télécharge l'aperçu affiché (avec ses pièces jointes en images) sous forme d'un vrai fichier
+// PDF — plus fiable sur téléphone que l'impression d'une iframe.
+async function telechargerPdfApercu(btn){
+  const frame=document.getElementById('print-frame');
+  const html=frame&&frame.srcdoc;if(!html)return;
+  const nom=(btn&&btn.dataset.nom)||'document';
+  const txt=btn.textContent;btn.disabled=true;btn.textContent='⏳ Création du PDF…';
+  try{
+    await html2pdf().from(html,'string').set({
+      margin:[8,8,10,8],filename:nom.replace(/[^\w\-]+/g,'_')+'.pdf',
+      image:{type:'jpeg',quality:0.85},
+      html2canvas:{scale:1.6,useCORS:true,backgroundColor:'#ffffff',imageTimeout:8000},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+      pagebreak:{mode:['css','legacy'],avoid:['.fiche','tr']}
+    }).save();
+  }catch(e){console.error(e);alert('Création du PDF impossible : '+(e.message||e)+'\nUtilise « Imprimer / Sauvegarder PDF » à la place.');}
+  finally{btn.disabled=false;btn.textContent=txt;document.querySelectorAll('.html2pdf__overlay,.html2pdf__container').forEach(el=>el.remove());}
+}
+window.telechargerPdfApercu=telechargerPdfApercu;
 function closePrintOverlay(){
   document.getElementById('print-overlay').classList.remove('open');
   document.getElementById('print-frame').srcdoc = '';
@@ -21141,6 +21232,7 @@ window._authReady.then(async () => {
     <h3 id="print-overlay-title">Aperçu impression</h3>
     <button id="btn-mail-quittance-toolbar" onclick="" style="display:none;background:rgba(224,161,94,.1);border:1px solid rgba(224,161,94,.4);border-radius:6px;color:var(--orange);padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600;align-items:center;gap:6px">📧 Envoyer par mail</button>
     <button id="btn-signer-bail-toolbar" onclick="" style="display:none;background:rgba(90,200,216,.1);border:1px solid rgba(90,200,216,.4);border-radius:6px;color:var(--accent);padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600;align-items:center;gap:6px">✍️ Signer ce bail</button>
+    <button id="btn-pdf-complet-toolbar" onclick="telechargerPdfApercu(this)" style="display:none;background:rgba(127,191,158,.15);border:1px solid rgba(127,191,158,.45);border-radius:6px;color:var(--green);padding:8px 14px;font-size:12px;cursor:pointer;font-weight:700">⬇ PDF complet</button>
     <button onclick="imprimerApercu()" style="background:#2b6cb0;border:none;border-radius:6px;color:#fff;padding:8px 18px;font-size:12px;cursor:pointer;font-weight:600">🖨 Imprimer / Sauvegarder PDF</button>
     <button onclick="closePrintOverlay()" style="background:rgba(224,113,107,.15);border:1px solid rgba(224,113,107,.4);border-radius:6px;color:var(--red);padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600">✕ Fermer</button>
   </div>
@@ -21163,7 +21255,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-05.16';
+const APP_VERSION='2026-12-05.17';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
