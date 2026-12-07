@@ -6617,7 +6617,7 @@ function buildQuittanceHTML(locId,mk,forPrint,isDuplicate){
   const adresseLogement=lg?lg.adresse:(cfg.nom+' — Logement '+l.logement);
   const nomBailleur=cfg.nom;
   const adresseBailleur=CTX_CONFIG[CTX].sousTitre||'';
-  const emailBailleur=window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
+  const emailBailleur=CTX_CONFIG[CTX].emailContact||window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
   const siret='';
   const logoB64=getLogoB64();
   const sigB64=(window._structureInfo&&window._structureInfo.tamponBase64)||'';
@@ -6787,7 +6787,7 @@ function genererBail(locId){
   const loiBail=isMeuble?'Loi du 6 juillet 1989 – article 25-4 et suivants (bail meublé)':'Loi du 6 juillet 1989 (bail d\'habitation)';
   const nomBailleur=cfg.nom;
   const adresseBailleur=CTX_CONFIG[CTX].sousTitre||'';
-  const emailBailleur=window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
+  const emailBailleur=CTX_CONFIG[CTX].emailContact||window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
   const siret='';
 
   const mobilierSection=isMeuble?`
@@ -10185,6 +10185,7 @@ window._authReady.then(async () => {
   CTX_CONFIG[CTX] = {
     nom: info.nom || 'Ma structure',
     sousTitre: info.adresse || '',
+    emailContact: info.email || '',
     couleur: '#63b3ed',
     gmail: window._currentUserEmail || '',
     driveFolderName: (info.nom || 'Structure') + ' Factures',

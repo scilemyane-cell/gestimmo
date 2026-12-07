@@ -6422,7 +6422,7 @@ async function exporterSelectionBanque(){
   const periode=dates.length?(dates[0]===dates[dates.length-1]?fmtDate(dates[0]):fmtDate(dates[0])+' — '+fmtDate(dates[dates.length-1])):'';
   const logoB64=getLogoB64();
   const adresseBailleur=CTX_CONFIG[CTX].sousTitre||'';
-  const emailBailleur=window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
+  const emailBailleur=CTX_CONFIG[CTX].emailContact||window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
   const title=cfg.nom+' — Justificatifs de dépenses transmis à la banque';
   const html='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>'+title+'</title>'
     +'<style>*{box-sizing:border-box}body{margin:0;padding:30px 40px;font-family:\'Segoe UI\',Arial,sans-serif;color:#1a202c;background:#fff;font-size:13px;line-height:1.5}'
@@ -13753,7 +13753,7 @@ async function buildQuittanceHTML(locId,mk,forPrint,isDuplicate,publicUrl){
   const adresseLogement=lg?lg.adresse:(cfg.nom+' — Logement '+l.logement);
   const nomBailleur=cfg.nom;
   const adresseBailleur=CTX_CONFIG[CTX].sousTitre||'';
-  const emailBailleur=window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
+  const emailBailleur=CTX_CONFIG[CTX].emailContact||window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
   const siret='';
   const logoB64=getLogoB64();
   const sigB64=(window._structureInfo&&window._structureInfo.tamponBase64)||'';
@@ -15258,7 +15258,7 @@ function construireBailHTML(locId,sig){
   const loiBail=isMeuble?'Loi du 6 juillet 1989 – article 25-4 et suivants (bail meublé)':'Loi du 6 juillet 1989 (bail d\'habitation)';
   const nomBailleur=cfg.nom;
   const adresseBailleur=CTX_CONFIG[CTX].sousTitre||'';
-  const emailBailleur=window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
+  const emailBailleur=CTX_CONFIG[CTX].emailContact||window._currentUserEmail||CTX_CONFIG[CTX].gmail||'';
   const siret='';
 
   const mobilierSection=isMeuble?`
@@ -21277,6 +21277,7 @@ window._authReady.then(async () => {
   CTX_CONFIG[CTX] = {
     nom: info.nom || 'Ma structure',
     sousTitre: info.adresse || '',
+    emailContact: info.email || '',
     couleur: '#5AC8D8',
     gmail: window._currentUserEmail || '',
     driveFolderName: (info.nom || 'Structure') + ' Factures',
@@ -21433,7 +21434,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-06.2';
+const APP_VERSION='2026-12-07.1';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
