@@ -21435,7 +21435,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-11.7';
+const APP_VERSION='2026-12-11.8';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
@@ -21449,8 +21449,13 @@ const APP_VERSION='2026-12-11.7';
     const ref=document.getElementById('badge-date');
     if(ref&&ref.parentNode===hr)ref.after(b);else hr.prepend(b);
   }
-  function recharger(v){
-    const u=new URL(location.href);u.searchParams.set('v',v||Date.now());
+  async function recharger(v,btn){
+    // On vérifie que la nouvelle page est bien servie avant de recharger (le serveur met parfois
+    // 1 à 2 minutes à diffuser une mise à jour : sans ça, on retombait sur l'ancienne version).
+    if(btn){btn.disabled=true;btn.textContent='⏳ …';}
+    let pret=false;try{const t=await (await fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'})).text();pret=t.includes("const APP_VERSION='"+v+"'");}catch(e){}
+    if(!pret){if(btn){btn.disabled=false;btn.textContent='Mettre à jour';}info('La mise à jour est encore en cours de diffusion sur le serveur (1 à 2 min). Réessaie dans un instant.');return;}
+    const u=new URL(location.href);u.searchParams.set('v',v+'-'+Date.now());
     location.replace(u.toString());
   }
   function bandeau(j){
@@ -21460,7 +21465,7 @@ const APP_VERSION='2026-12-11.7';
     el.innerHTML='<div style="flex:1;min-width:0"><b style="color:#5AC8D8">🔄 Nouvelle version disponible</b>'+(j.note?'<div style="font-size:12px;opacity:.85;margin-top:2px">'+String(j.note).replace(/[<>&]/g,'')+'</div>':'')+'</div>'
       +'<button id="maj-go" style="background:#5AC8D8;color:#06202b;border:none;border-radius:8px;padding:9px 12px;font-weight:700;cursor:pointer;white-space:nowrap">Mettre à jour</button>'
       +'<button id="maj-x" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer" title="Plus tard">✕</button>';
-    el.querySelector('#maj-go').onclick=()=>recharger(j.v);
+    el.querySelector('#maj-go').onclick=ev=>recharger(j.v,ev.currentTarget);
     el.querySelector('#maj-x').onclick=()=>el.remove();
     const b=document.getElementById('app-version-badge');
     if(b){b.style.borderColor='#E0A15E';b.style.color='#E0A15E';b.textContent=libelle(APP_VERSION)+' → maj';}
