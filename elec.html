@@ -121,12 +121,16 @@ onAuthStateChanged(auth,u=>{
    Sauvegarde : Firestore users/{owner}/structures/{id}/appdata/elec (+ elecimg_<id> pour
    chaque image, hors du document principal), avec copie locale si le cloud est indisponible.
    ════════════════════════════════════════════════════════════════════════════ */
+// Entrées défonçables par côté, sur deux niveaux : [niveau haut, niveau bas]
 const MODELES={
-  comble290:{nom:'Boîte de combles 290 × 225 × 102',l:290,L:225,N:6,E:5,S:6,O:5},
-  comble200:{nom:'Boîte de combles 200 × 160',l:200,L:160,N:4,E:3,S:4,O:3},
-  derivation100:{nom:'Boîte de dérivation 100 × 100',l:100,L:100,N:2,E:2,S:2,O:2},
-  libre:{nom:'Dimensions libres',l:250,L:180,N:5,E:4,S:5,O:4}
+  comble290:{nom:'Boîte de combles 290 × 225 × 102 (2 niveaux)',l:290,L:225,N:[5,5],E:[4,4],S:[5,5],O:[4,4]},
+  comble200:{nom:'Boîte de combles 200 × 160 (2 niveaux)',l:200,L:160,N:[4,4],E:[3,3],S:[4,4],O:[3,3]},
+  derivation100:{nom:'Boîte de dérivation 100 × 100',l:100,L:100,N:[2,0],E:[2,0],S:[2,0],O:[2,0]},
+  libre:{nom:'Dimensions libres',l:250,L:180,N:[5,0],E:[4,0],S:[5,0],O:[4,0]}
 };
+const COTES={N:'haut',E:'droit',S:'bas',O:'gauche'},NIVEAUX=['niveau haut','niveau bas'];
+const ORDRE={N:0,E:1,S:2,O:3};
+const trierEntrees=b=>b.entrees.sort((x,y)=>ORDRE[x.cote]-ORDRE[y.cote]||(x.niv||0)-(y.niv||0)||x.idx-y.idx);
 const CABLES=['3G1,5 (éclairage / volet)','3G2,5 (prises)','4G1,5 (volet 4 fils)','5G1,5','2×1,5 (commande)','3G6 (spécialisé)','Bus / commande BP','Autre'];
 const COULEURS=['#5ac8d8','#f5a95b','#a78bfa','#4ade80','#f472b6','#facc15','#60a5fa','#fb7185','#2dd4bf','#c084fc'];
 const PTYPES={lumiere:['💡','Point lumineux'],volet:['🪟','Volet roulant'],inter:['🎚️','Interrupteur / BP'],prise:['🔌','Prise'],spec:['⚡','Circuit spécialisé'],autre:['•','Autre']};
@@ -167,6 +171,7 @@ async function charger(){
   catch(e){etat('loc','⚠ Hors ligne');console.warn(e);}
   let local=null;try{local=JSON.parse(localStorage.getItem(CLE_LOCALE())||'null');}catch(e){}
   S=cloud||local||vide();
+  S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.niv==null)e.niv=0;}));
   if(!cloud&&local)saveCloud();
 }
 async function imageEnregistrer(dataUrl){
@@ -212,8 +217,10 @@ function destTxt(e){
   return '';
 }
 function creerEntrees(m){
-  const r=[];['N','E','S','O'].forEach(c=>{for(let i=0;i<m[c];i++)r.push({id:uid(),cote:c,idx:i,label:'',cable:'',repere:'',dest:{}});});return r;
+  const r=[];['N','E','S','O'].forEach(c=>{const nv=Array.isArray(m[c])?m[c]:[m[c],0];nv.forEach((n,niv)=>{for(let i=0;i<n;i++)r.push({id:uid(),cote:c,niv,idx:i,label:'',cable:'',repere:'',dest:{}});});});return r;
 }
+const nbEntrees=(b,c,niv)=>b.entrees.filter(e=>e.cote===c&&(e.niv||0)===niv).length;
+const placeTxt=e=>'côté '+COTES[e.cote]+' · '+NIVEAUX[e.niv||0];
 /* Lien réciproque entre deux entrées de boîtes différentes */
 function lierBoites(b1,e1,b2id,e2id){
   delierBoite(b1,e1);
@@ -232,14 +239,21 @@ function delierBoite(b,e){
 
 /* ── Dessin d'une boîte (vue de dessus, à l'échelle) ─────────────────────── */
 function svgBoite(b,{interactif=false,mini=false}={}){
-  const W=b.l,H=b.L,m=mini?18:30,ko=Math.max(9,Math.min(16,Math.min(W,H)/12));
+  const W=b.l,H=b.L,ko=Math.max(9,Math.min(16,Math.min(W,H)/12));
+  const deuxNiv=b.entrees.some(e=>e.niv===1),off=deuxNiv?ko*2.35:0;
+  const m=(mini?18:30)+off;
   const vw=W+2*m,vh=H+2*m;
   const posEntree=e=>{
-    const n=b.entrees.filter(x=>x.cote===e.cote).length,t=(e.idx+1)/(n+1);
-    if(e.cote==='N')return{x:m+W*t,y:m,ix:m+W*t,iy:m+ko*1.6,lx:m+W*t,ly:m-ko-4};
-    if(e.cote==='S')return{x:m+W*t,y:m+H,ix:m+W*t,iy:m+H-ko*1.6,lx:m+W*t,ly:m+H+ko+12};
-    if(e.cote==='O')return{x:m,y:m+H*t,ix:m+ko*1.6,iy:m+H*t,lx:m-ko-6,ly:m+H*t+4};
-    return{x:m+W,y:m+H*t,ix:m+W-ko*1.6,iy:m+H*t,lx:m+W+ko+6,ly:m+H*t+4};
+    const niv=e.niv||0,n=nbEntrees(b,e.cote,niv),t=(e.idx+1)/(n+1),o=niv?off:0;
+    // Niveau bas : décalé d'un demi-pas pour ne pas masquer l'entrée du dessus, et le trait part du carré
+    const tb=niv&&nbEntrees(b,e.cote,0)===n?t+0.5/(n+1):t;
+    let p;
+    if(e.cote==='N')p={x:m+W*tb,y:m-o,ix:m+W*tb,iy:m+ko*1.6};
+    else if(e.cote==='S')p={x:m+W*tb,y:m+H+o,ix:m+W*tb,iy:m+H-ko*1.6};
+    else if(e.cote==='O')p={x:m-o,y:m+H*tb,ix:m+ko*1.6,iy:m+H*tb};
+    else p={x:m+W+o,y:m+H*tb,ix:m+W-ko*1.6,iy:m+H*tb};
+    if(niv){p.ix=p.x;p.iy=p.y;}
+    return p;
   };
   // Bornes Wago : réparties au centre
   const cx=b.connexions.length;
@@ -257,7 +271,9 @@ function svgBoite(b,{interactif=false,mini=false}={}){
   // Entrées défonçables
   b.entrees.forEach((e,i)=>{const q=posEntree(e),c=connexionDe(b,e),us=estUtilisee(e);
     const fill=c?c.couleur:(us?'#94a3b8':'#0b1222'),sel=ui.select===e.id;
-    g+=`<g class="${interactif?'ko':''}" ${interactif?`data-ent="${e.id}"`:''}><circle cx="${q.x}" cy="${q.y}" r="${ko+(sel?3:0)}" fill="${fill}" stroke="${sel?'#fff':(us?'#e2e8f0':'#64748b')}" stroke-width="${sel?3:2}" ${us?'':'stroke-dasharray="3 2"'}/>`+
+    const rr=ko+(sel?3:0),trait=`fill="${fill}" stroke="${sel?'#fff':(us?'#e2e8f0':'#64748b')}" stroke-width="${sel?3:2}" ${us?'':'stroke-dasharray="3 2"'}`;
+    // niveau haut = rond (sur le bord) · niveau bas = carré arrondi (rangée extérieure)
+    g+=`<g class="${interactif?'ko':''}" ${interactif?`data-ent="${e.id}"`:''}>`+(e.niv?`<rect x="${q.x-rr}" y="${q.y-rr}" width="${rr*2}" height="${rr*2}" rx="${rr*.35}" ${trait}/>`:`<circle cx="${q.x}" cy="${q.y}" r="${rr}" ${trait}/>`)+
       `<text x="${q.x}" y="${q.y+4}" text-anchor="middle" font-size="${mini?8:11}" font-weight="800" fill="${c||us?'#0b1222':'#94a3b8'}">${i+1}</text>`+
       (e.dest?.type==='boite'&&!mini?`<circle cx="${q.x+ko*.75}" cy="${q.y-ko*.75}" r="4" fill="#a78bfa"/>`:'')+`</g>`;});
   return g+'</svg>';
@@ -303,7 +319,7 @@ function vBoites(){
   <div class="editeur">
     <div>
       <div class="svgwrap" id="svgb">${svgBoite(b,{interactif:true})}</div>
-      <div class="legende"><span>Touche une <b>entrée</b> (rond numéroté) pour la renseigner</span><span><span class="dot" style="background:#a78bfa"></span> reliée à une autre boîte</span><span>W = borne Wago (connexion)</span></div>
+      <div class="legende"><span>Touche une <b>entrée</b> pour la renseigner</span>${b.entrees.some(e=>e.niv===1)?'<span>● rond = niveau haut</span><span>■ carré = niveau bas</span>':''}<span><span class="dot" style="background:#a78bfa"></span> reliée à une autre boîte</span><span>W = borne Wago (connexion)</span></div>
       <div class="row noprint" style="margin-top:10px"><button class="btn pri" onclick="editConnexion('${b.id}')">+ Connexion (Wago)</button><button class="btn" onclick="photoBoite('${b.id}')">📷 ${b.photoId?'Photo':'Ajouter une photo'}</button></div>
       <div id="photoB" style="margin-top:10px"></div>
     </div>
@@ -312,7 +328,7 @@ function vBoites(){
         ${b.connexions.length?b.connexions.map((c,i)=>`<div class="lst"><div class="it" onclick="editConnexion('${b.id}','${c.id}')"><div class="num" style="background:${c.couleur}">W${i+1}</div><div class="f1"><b>${esc(c.nom||'Connexion')}</b><div class="chain">Entrées ${c.entrees.map(id=>numEntree(b,entree(b,id))).filter(Boolean).join(', ')||'—'}</div>${resumeConnexion(b,c)}</div></div></div>`).join(''):'<div class="mut">Une connexion = les entrées reliées ensemble dans la boîte (même borne Wago). Ex : arrivée du disjoncteur + départs vers 3 volets.</div>'}
       </div>
       <div class="card"><h2>🔌 Entrées utilisées <span class="mut">(${lst.length}/${b.entrees.length})</span></h2>
-        <div class="lst">${lst.length?lst.map(({e,i})=>{const c=connexionDe(b,e);return `<div class="it" onclick="editEntree('${b.id}','${e.id}')"><div class="num" style="background:${c?c.couleur:'#94a3b8'}">${i+1}</div><div class="f1"><b>${esc(e.label||'Sans nom')}</b>${e.cable?` <span class="mut">${esc(e.cable.split(' ')[0])}</span>`:''}${e.repere?` <span class="chip">${esc(e.repere)}</span>`:''}<div class="chain">${destTxt(e)||'<span class="warn">destination non définie</span>'}${c?' · W'+(b.connexions.indexOf(c)+1):''}</div></div></div>`;}).join(''):'<div class="mut">Aucune entrée renseignée.</div>'}</div>
+        <div class="lst">${lst.length?lst.map(({e,i})=>{const c=connexionDe(b,e);return `<div class="it" onclick="editEntree('${b.id}','${e.id}')"><div class="num" style="background:${c?c.couleur:'#94a3b8'}">${i+1}</div><div class="f1"><b>${esc(e.label||'Sans nom')}</b>${e.cable?` <span class="mut">${esc(e.cable.split(' ')[0])}</span>`:''}${e.repere?` <span class="chip">${esc(e.repere)}</span>`:''}<div class="chain">${placeTxt(e)} · ${destTxt(e)||'<span class="warn">destination non définie</span>'}${c?' · W'+(b.connexions.indexOf(c)+1):''}</div></div></div>`;}).join(''):'<div class="mut">Aucune entrée renseignée.</div>'}</div>
       </div>
     </div>
   </div>`;
@@ -330,18 +346,22 @@ function editBoite(id){
     <label>Emplacement</label><input name="emp" value="${esc(b?.emplacement||'')}" placeholder="Combles, au-dessus du couloir">
     ${b?'':`<label>Modèle</label><select name="mod">${Object.entries(MODELES).map(([k,m])=>`<option value="${k}">${esc(m.nom)}</option>`).join('')}</select>`}
     <label>Dimensions intérieures (mm)</label><div class="row"><input name="l" type="number" value="${b?.l||290}" style="flex:1"><span>×</span><input name="L" type="number" value="${b?.L||225}" style="flex:1"></div>
-    <label>Entrées défonçables par côté (haut · droite · bas · gauche)</label><div class="row">${['N','E','S','O'].map(c=>`<input name="n${c}" type="number" min="0" max="14" value="${b?b.entrees.filter(e=>e.cote===c).length:MODELES.comble290[c]}" style="flex:1">`).join('')}</div>
+    <label>Entrées défonçables par côté et par niveau</label>
+    <div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center;font-size:12px">
+      <span></span><span class="mut" style="text-align:center">● niveau haut</span><span class="mut" style="text-align:center">■ niveau bas</span>
+      ${['N','E','S','O'].map(c=>`<span>Côté ${COTES[c]}</span>${[0,1].map(niv=>`<input name="n${c}${niv}" type="number" min="0" max="14" value="${b?nbEntrees(b,c,niv):MODELES.comble290[c][niv]}">`).join('')}`).join('')}
+    </div>
     ${b?'<div class="mut" style="margin-top:6px">Réduire un côté supprime ses dernières entrées (et leurs liens).</div>':''}
     <label>Couleur</label><div class="couleurs" id="cl">${COULEURS.map(c=>`<button type="button" style="background:${c}" class="${(b?.couleur||COULEURS[S.boites.length%COULEURS.length])===c?'on':''}" data-c="${c}"></button>`).join('')}</div>`,
   {ok:f=>{
-    const nb=Object.fromEntries(['N','E','S','O'].map(c=>[c,Math.max(0,Math.min(14,+val(f,'n'+c)||0))]));
+    const nb=Object.fromEntries(['N','E','S','O'].map(c=>[c,[0,1].map(niv=>Math.max(0,Math.min(14,+val(f,'n'+c+niv)||0)))]));
     const couleur=f.querySelector('#cl .on')?.dataset.c||COULEURS[0];
     if(b){
       Object.assign(b,{nom:val(f,'nom')||b.nom,emplacement:val(f,'emp'),l:+val(f,'l')||b.l,L:+val(f,'L')||b.L,couleur});
-      ['N','E','S','O'].forEach(c=>{const cur=b.entrees.filter(e=>e.cote===c);
-        if(nb[c]<cur.length)cur.slice(nb[c]).forEach(e=>{delierBoite(b,e);b.connexions.forEach(x=>x.entrees=x.entrees.filter(z=>z!==e.id));b.entrees=b.entrees.filter(z=>z!==e);});
-        for(let i=cur.length;i<nb[c];i++)b.entrees.push({id:uid(),cote:c,idx:i,label:'',cable:'',repere:'',dest:{}});});
-      const ordre={N:0,E:1,S:2,O:3};b.entrees.sort((x,y)=>ordre[x.cote]-ordre[y.cote]||x.idx-y.idx);
+      ['N','E','S','O'].forEach(c=>[0,1].forEach(niv=>{const cur=b.entrees.filter(e=>e.cote===c&&(e.niv||0)===niv).sort((x,y)=>x.idx-y.idx);
+        if(nb[c][niv]<cur.length)cur.slice(nb[c][niv]).forEach(e=>{delierBoite(b,e);b.connexions.forEach(x=>x.entrees=x.entrees.filter(z=>z!==e.id));b.entrees=b.entrees.filter(z=>z!==e);});
+        for(let i=cur.length;i<nb[c][niv];i++)b.entrees.push({id:uid(),cote:c,niv,idx:i,label:'',cable:'',repere:'',dest:{}});}));
+      trierEntrees(b);
     } else {
       const n={id:uid(),nom:val(f,'nom')||'Boîte '+(S.boites.length+1),emplacement:val(f,'emp'),l:+val(f,'l')||290,L:+val(f,'L')||225,couleur,entrees:creerEntrees(nb),connexions:[]};
       S.boites.push(n);ui.boite=n.id;
@@ -349,7 +369,7 @@ function editBoite(id){
   },suppr:b?()=>{b.entrees.forEach(e=>delierBoite(b,e));imageSupprimer(b.photoId);S.boites=S.boites.filter(x=>x!==b);ui.boite=null;}:null});
   f.querySelectorAll('#cl button').forEach(x=>x.onclick=()=>{f.querySelectorAll('#cl button').forEach(y=>y.classList.remove('on'));x.classList.add('on');});
   const sel=f.querySelector('[name=mod]');
-  if(sel)sel.onchange=()=>{const m=MODELES[sel.value];f.querySelector('[name=l]').value=m.l;f.querySelector('[name=L]').value=m.L;['N','E','S','O'].forEach(c=>f.querySelector('[name=n'+c+']').value=m[c]);};
+  if(sel)sel.onchange=()=>{const m=MODELES[sel.value];f.querySelector('[name=l]').value=m.l;f.querySelector('[name=L]').value=m.L;['N','E','S','O'].forEach(c=>[0,1].forEach(niv=>f.querySelector('[name=n'+c+niv+']').value=m[c][niv]));};
 }
 function editEntree(bid,eid){
   const b=boite(bid),e=entree(b,eid);if(!e)return;
@@ -357,7 +377,7 @@ function editEntree(bid,eid){
   const n=numEntree(b,e),d=e.dest||{};
   const autres=S.boites.filter(x=>x.id!==b.id);
   const c=connexionDe(b,e);
-  const f=feuille(`Entrée n°${n} <span class="mut">· ${esc(b.nom)}</span>`,`
+  const f=feuille(`Entrée n°${n} <span class="mut">· ${placeTxt(e)}</span>`,`
     <label>Désignation</label><input name="label" value="${esc(e.label)}" placeholder="Volet baie séjour, arrivée R1-D5…">
     <label>Câble</label><select name="cable"><option value="">—</option>${CABLES.map(x=>`<option${x===e.cable?' selected':''}>${x}</option>`).join('')}</select>
     <label>Repère / étiquette sur le câble</label><input name="repere" value="${esc(e.repere)}" placeholder="V3, gaine grise…">
@@ -382,7 +402,7 @@ function editEntree(bid,eid){
     const dj=tousDisj(),pts=tousPoints();
     zone.innerHTML=t==='tableau'?(dj.length?`<label>Disjoncteur</label><select name="ddisj">${dj.map(x=>`<option value="${x.id}"${x.id===d.disjId?' selected':''}>${esc(disjTxt(x))}</option>`).join('')}</select>`:'<div class="mut" style="margin-top:8px">Crée d\'abord les disjoncteurs dans l\'onglet Tableau.</div>')
      :t==='point'?(pts.length?`<label>Point</label><select name="dpoint">${pts.map(x=>`<option value="${x.id}"${x.id===d.pointId?' selected':''}>${esc(x.plan+' · '+pointTxt(x))}</option>`).join('')}</select>`:'<div class="mut" style="margin-top:8px">Importe un plan et place des points dans l\'onglet Plans.</div>')
-     :t==='boite'?(autres.length?`<label>Boîte et entrée d'arrivée</label><select name="dboite"><option value="">—</option>${autres.map(x=>`<optgroup label="${esc(x.nom)}">${x.entrees.map((y,i)=>`<option value="${x.id}|${y.id}"${y.id===d.entreeId?' selected':''}>${esc(x.nom)} · entrée ${i+1}${y.label?' — '+esc(y.label):(estUtilisee(y)?'':' (libre)')}</option>`).join('')}</optgroup>`).join('')}</select><div class="mut" style="margin-top:6px">Le lien est créé dans les deux boîtes.</div>`:'<div class="mut" style="margin-top:8px">Crée une deuxième boîte pour les relier.</div>')
+     :t==='boite'?(autres.length?`<label>Boîte et entrée d'arrivée</label><select name="dboite"><option value="">—</option>${autres.map(x=>`<optgroup label="${esc(x.nom)}">${x.entrees.map((y,i)=>`<option value="${x.id}|${y.id}"${y.id===d.entreeId?' selected':''}>${esc(x.nom)} · entrée ${i+1} (${COTES[y.cote]}, ${(y.niv||0)?'bas':'haut'})${y.label?' — '+esc(y.label):(estUtilisee(y)?'':' (libre)')}</option>`).join('')}</optgroup>`).join('')}</select><div class="mut" style="margin-top:6px">Le lien est créé dans les deux boîtes.</div>`:'<div class="mut" style="margin-top:8px">Crée une deuxième boîte pour les relier.</div>')
      :'';
   };
   dessinerZone(d.type||'');
