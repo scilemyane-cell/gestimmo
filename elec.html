@@ -45,7 +45,7 @@ h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 .bcard{cursor:pointer;margin:0}
 .bcard svg{width:100%;height:auto;display:block}
 .bstat{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.editeur{display:grid;grid-template-columns:1fr;gap:12px}
+.editeur{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.editeur>div{min-width:0}
 @media(min-width:900px){.editeur{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
 .svgwrap{background:#0e1628;border:1px solid var(--line);border-radius:var(--r);padding:8px;touch-action:manipulation}
 .svgwrap svg{width:100%;height:auto;display:block;user-select:none;-webkit-user-select:none}
@@ -200,7 +200,7 @@ const DTYPES={disj:'Disjoncteur',diff:'Interrupteur différentiel',gen:'Généra
 const TABS={boites:['🧰','Boîtes'],tableau:['🗄️','Tableau'],plans:['🗺️','Plans'],schema:['🕸️','Schéma']};
 const CLE_LOCALE=()=>'elec_'+(window.ELEC_FB?.sid||'x');
 
-let S=null, ui={vue:'faces',tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
+let S=null, ui={guide:null,vue:'faces',tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
 let images={}; // id → dataURL (chargées à la demande)
 
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -443,14 +443,18 @@ function vBoites(){
       return `<div class="card bcard" onclick="ui.boite='${b.id}';ui.select=null;rendre()"><div class="row sb"><b>${esc(b.nom)}</b><span class="dot" style="background:${b.couleur}"></span></div><div class="mut">${esc(b.emplacement||'')}</div>${svgBoite(b,{mini:true})}
       <div class="bstat"><span class="chip">${us}/${b.entrees.length} entrées</span><span class="chip">${nc} connexion${nc>1?'s':''}</span><span class="chip">${nl} reliée${nl>1?'s':''}</span></div></div>`;}).join('')+'</div>';
   }
-  apres.push(()=>{document.querySelectorAll('#svgb [data-ent]').forEach(el=>el.onclick=()=>editEntree(b.id,el.dataset.ent));document.querySelectorAll('#svgb [data-con]').forEach(el=>el.onclick=()=>editConnexion(b.id,el.dataset.con));document.querySelectorAll('#svgb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne));});
+  apres.push(()=>{brancherGestes(b);document.querySelectorAll('#svgb [data-con]').forEach(el=>el.onclick=()=>editConnexion(b.id,el.dataset.con));document.querySelectorAll('#svgb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne));});
   const lst=b.entrees.map((e,i)=>({e,i})).filter(x=>estUtilisee(x.e));
   return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.boite=null;rendre()">← Boîtes</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>
   <div class="editeur">
     <div>
       ${b.entrees.some(e=>e.niv===1)?'':`<div class="card" style="border-color:rgba(245,169,91,.5);margin-bottom:10px"><b>Ta boîte n'a qu'une rangée d'entrées.</b><div class="mut" style="margin:4px 0 8px">Les boîtes de combles ont souvent une rangée en haut et une en bas sur chaque face.</div><button class="btn pri" onclick="ajouterNiveauBas('${b.id}')">+ Ajouter la rangée basse</button></div>`}
-      <div class="seg noprint" style="margin-bottom:8px"><button class="${ui.vue==='faces'?'on':''}" onclick="ui.vue='faces';rendre()">👁 Vue des 4 faces</button><button class="${ui.vue==='dessus'?'on':''}" onclick="ui.vue='dessus';rendre()">🔗 Circuits</button><button class="${ui.vue==='fils'?'on':''}" onclick="ui.vue='fils';rendre()">🔩 Fils & Wago</button></div>
-      <div class="svgwrap" id="svgb">${ui.vue==='faces'?svgFaces(b):ui.vue==='fils'?svgFils(b):svgBoite(b,{interactif:true})}</div>
+      ${bandeauGuide(b)}
+      ${ui.guide?'':`<div class="card noprint" style="padding:10px 12px"><b style="font-size:13px">Relier en 3 touches :</b>
+        <div class="row" style="margin-top:6px">${Object.entries(GUIDES).map(([k,g])=>`<button class="btn sm" onclick="demarrerGuide('${k}')">${g.t}</button>`).join('')}</div>
+        <div class="mut" style="margin-top:6px">ou <b>glisse ton doigt</b> d'une entrée à une autre sur le dessin.</div></div>`}
+      <div class="seg noprint" style="margin-bottom:8px"><button class="${ui.vue==='faces'?'on':''}" onclick="ui.vue='faces';rendre()">👁 Vue des 4 faces</button><button class="${ui.vue==='dessus'?'on':''}" onclick="ui.vue='dessus';rendre()">🔗 Circuits</button><button class="${ui.vue==='fils'?'on':''}" onclick="ui.vue='fils';rendre()">🔩 Fils & Wago</button><button class="${ui.vue==='schema'?'on':''}" onclick="ui.vue='schema';rendre()">📐 Schéma</button></div>
+      <div class="svgwrap" id="svgb" ${ui.vue==='schema'?'style="overflow-x:auto"':''}>${ui.vue==='faces'?svgFaces(b):ui.vue==='fils'?svgFils(b):ui.vue==='schema'?`<div style="min-width:560px">${svgSchemaBoite(b)}</div>`:svgBoite(b,{interactif:true})}</div>
       ${ui.vue==='fils'?`<div class="legende">${Object.entries(ROLES).filter(([k])=>k!=='libre').map(([k,v])=>`<span><span class="dot" style="background:${v[1]}"></span> ${v[0]}</span>`).join('')}</div>`:''}
       <div class="legende"><span>Touche une <b>entrée</b> pour la renseigner</span>${ui.vue==='faces'?'<span>Chaque face est vue de côté, avec sa <b>rangée haute</b> et sa <b>rangée basse</b>. Les connexions Wago se voient en vue de dessus.</span>':(b.entrees.some(e=>e.niv===1)?'<span>● rond = rangée haute</span><span>■ carré = rangée basse</span>':'')}<span><span class="dot" style="background:#a78bfa"></span> reliée à une autre boîte</span><span>C = circuit (groupe de câbles)</span></div>
       <div class="row noprint" style="margin-top:10px"><button class="btn pri" onclick="editConnexion('${b.id}')">+ Circuit</button><button class="btn" onclick="editBorne('${b.id}')">+ Borne Wago</button><button class="btn" onclick="photoBoite('${b.id}')">📷 ${b.photoId?'Photo':'Ajouter une photo'}</button></div>
@@ -876,6 +880,123 @@ function vSchema(){
   <div class="card" style="margin-top:12px"><h2>📋 Fiche des circuits</h2><div style="overflow-x:auto"><table class="t"><tr><th>Boîte</th><th>Câble</th><th>Circuit</th><th>Va vers</th></tr>${rows.join('')}</table></div></div>`;
 }
 
+
+
+/* ══ LIAISONS : guidé en 3 touches · tirer un fil · schéma d'électricien ═══════════════ */
+const GUIDES={
+  lampe:{t:'💡 Lampe',etapes:[['lampe','Touche la LAMPE','le câble qui part vers le point lumineux'],['inter','Touche son INTERRUPTEUR','ou « Pas d\'interrupteur ici » s\'il est dans une autre boîte'],['arrivee','Touche l\'ARRIVÉE','le câble qui amène le courant']]},
+  vv:{t:'🔁 Va-et-vient',etapes:[['lampe','Touche la LAMPE',''],['vv2','Touche le 2e INTER','celui qui renvoie à la lampe'],['vv1','Touche le 1er INTER','celui qui reçoit la phase'],['arrivee','Touche l\'ARRIVÉE','']]},
+  volet:{t:'🪟 Volet',etapes:[['volet','Touche le MOTEUR du volet',''],['intervolet','Touche son INTER de volet',''],['arrivee','Touche l\'ARRIVÉE','']]},
+  prise:{t:'🔌 Prise',etapes:[['prise','Touche la PRISE',''],['arrivee','Touche l\'ARRIVÉE','']]}
+};
+function demarrerGuide(type){ui.guide={type,choix:[],boite:ui.boite};if(ui.vue==='fils')ui.vue='faces';rendre();}
+function annulerGuide(){ui.guide=null;rendre();}
+function bandeauGuide(b){
+  const g=ui.guide;if(!g||g.boite!==b.id)return '';
+  const G=GUIDES[g.type],et=G.etapes[g.choix.length];
+  const fait=g.choix.map((x,i)=>x?`<span class="chip">${FONCTIONS[G.etapes[i][0]][0]} e${numEntree(b,entree(b,x))}</span>`:`<span class="chip" style="opacity:.6">— passé</span>`).join(' → ');
+  return `<div class="card" style="border:2px solid var(--acc);background:rgba(90,200,216,.08);position:sticky;top:64px;z-index:5">
+    <div class="row sb"><b style="font-size:13px">${G.t} · étape ${g.choix.length+1}/${G.etapes.length}</b><button class="btn sm" onclick="annulerGuide()">Annuler</button></div>
+    <div style="font-size:17px;font-weight:800;margin:6px 0 2px">${FONCTIONS[et[0]][0]} ${et[1]}</div>${et[2]?`<div class="mut">${et[2]}</div>`:''}
+    ${fait?`<div style="margin-top:8px">${fait}</div>`:''}
+    ${et[0]!=='arrivee'&&g.choix.length?`<button class="btn sm" style="margin-top:8px" onclick="guideChoisir(null)">Pas de ${et[0]==='inter'?'interrupteur':'câble'} dans cette boîte →</button>`:''}
+  </div>`;
+}
+function guideChoisir(eid){
+  const g=ui.guide,b=boite(g.boite),G=GUIDES[g.type];
+  if(eid&&g.choix.includes(eid)){toast('Cette entrée est déjà choisie');return;}
+  g.choix.push(eid);
+  if(g.choix.length<G.etapes.length){rendre();return;}
+  const roles={};G.etapes.forEach((et,i)=>{if(g.choix[i])roles[et[0]]=entree(b,g.choix[i]);});
+  ui.guide=null;
+  appliquerLiaison(b,roles);
+}
+// Donne une fonction à une entrée en gardant les couleurs de son câble si possible
+function fixerFonction(e,fn){
+  if(e.fonction===fn&&e.fils&&e.fils.length)return;
+  const cable=e.cable&&CABLES_FILS[e.cable]&&CABLES_FILS[e.cable].length===CABLES_FILS[FONCTIONS[fn][3]].length?e.cable:FONCTIONS[fn][3];
+  e.fonction=fn;e.cable=cable;e.fils=filsFonction(fn,cable);
+  if(!e.label)e.label=FONCTIONS[fn][1];
+}
+// Applique une liaison fonctionnelle : fonctions, « commandé par », même circuit, câblage auto
+function appliquerLiaison(b,r,silencieux){
+  Object.entries(r).forEach(([fn,e])=>e&&FONCTIONS[fn]&&fixerFonction(e,fn));
+  if(r.lampe&&(r.inter||r.vv2))r.lampe.cmd=(r.inter||r.vv2).id;
+  if(r.volet&&r.intervolet)r.volet.cmd=r.intervolet.id;
+  const ents=Object.values(r).filter(Boolean);
+  let c=ents.map(e=>connexionDe(b,e)).find(Boolean);
+  if(!c){c={id:uid(),nom:(r.lampe||r.volet||r.prise||ents[0]).label||'Circuit',couleur:COULEURS[b.connexions.length%COULEURS.length],entrees:[]};b.connexions.push(c);}
+  ents.forEach(e=>{b.connexions.forEach(x=>{if(x!==c)x.entrees=x.entrees.filter(z=>z!==e.id);});if(!c.entrees.includes(e.id))c.entrees.push(e.id);});
+  b.connexions=b.connexions.filter(x=>x.entrees.length);
+  cablageAuto(b.id,c.id);
+}
+// Tirer un fil d'une entrée à une autre → on demande ce qu'elles sont l'une pour l'autre
+const PAIRES=[['arrivee','inter','⚡ arrivée → 🎚️ interrupteur'],['inter','lampe','🎚️ interrupteur → 💡 lampe'],['arrivee','prise','⚡ arrivée → 🔌 prise'],['arrivee','intervolet','⚡ arrivée → ⏶ inter de volet'],['intervolet','volet','⏶ inter de volet → 🪟 volet'],['arrivee','vv1','⚡ arrivée → 🔁 1er va-et-vient'],['vv1','vv2','🔁 1er va-et-vient → 🔁 2e'],['vv2','lampe','🔁 2e va-et-vient → 💡 lampe'],['arrivee','depart','⚡ arrivée → ➡️ départ vers une autre boîte']];
+function proposerLiaison(b,e1,e2){
+  const f1=devinerFonction(e1),f2=devinerFonction(e2);
+  const opts=[];PAIRES.forEach(([a,c,l])=>{opts.push({a,c,x:e1,y:e2,l});opts.push({a,c,x:e2,y:e1,l});});
+  const score=o=>(devinerFonction(o.x)===o.a?2:0)+(devinerFonction(o.y)===o.c?2:0)-(devinerFonction(o.x)&&devinerFonction(o.x)!==o.a?3:0)-(devinerFonction(o.y)&&devinerFonction(o.y)!==o.c?3:0);
+  opts.sort((p,q)=>score(q)-score(p));
+  const nom=e=>`entrée ${numEntree(b,e)}${e.label?' « '+esc(tronq(e.label,22))+' »':''}`;
+  const f=feuille('Relier deux câbles',`<div class="mut" style="margin-bottom:8px">Tu as relié l'${nom(e1)} et l'${nom(e2)}. Qu'est-ce que c'est ?</div>
+    ${opts.slice(0,6).map((o,i)=>`<button class="btn" data-o="${i}" style="width:100%;text-align:left;margin-bottom:6px;${i===0&&score(o)>0?'border-color:var(--acc);background:rgba(90,200,216,.12)':''}"><b>${o.l.split(' → ')[0]}</b> = e${numEntree(b,o.x)}<br><b>${o.l.split(' → ')[1]}</b> = e${numEntree(b,o.y)}</button>`).join('')}
+    <button class="btn" data-o="circ" style="width:100%;text-align:left">🔗 Juste les mettre dans le même circuit</button>`,{});
+  f.querySelectorAll('[data-o]').forEach(bt=>bt.onclick=()=>{
+    document.getElementById('voile').classList.remove('on');
+    if(bt.dataset.o==='circ'){appliquerLiaison(b,{a:e1,b:e2});return;}
+    const o=opts.slice(0,6)[+bt.dataset.o];const r={};r[o.a]=o.x;r[o.c]=o.y;appliquerLiaison(b,r);
+  });
+}
+// Gestes sur le dessin de la boîte : toucher = renseigner (ou étape du guide), glisser = relier
+function brancherGestes(b){
+  const wrap=document.getElementById('svgb');if(!wrap)return;const svg=wrap.querySelector('svg');if(!svg)return;
+  let dep=null,trait=null;
+  const pt=ev=>{const p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;return p.matrixTransform(svg.getScreenCTM().inverse());};
+  const centre=el=>{const c=el.querySelector('circle,rect');const bb=c.getBBox();return{x:bb.x+bb.width/2,y:bb.y+bb.height/2};};
+  svg.querySelectorAll('[data-ent]').forEach(el=>{
+    el.onclick=null;
+    el.addEventListener('pointerdown',ev=>{ev.preventDefault();dep={el,x:ev.clientX,y:ev.clientY,m:false,c:centre(el)};svg.setPointerCapture&&svg.setPointerCapture(ev.pointerId);});
+  });
+  svg.addEventListener('pointermove',ev=>{if(!dep)return;if(!dep.m&&Math.hypot(ev.clientX-dep.x,ev.clientY-dep.y)>10){dep.m=true;trait=document.createElementNS('http://www.w3.org/2000/svg','line');trait.setAttribute('stroke','#5ac8d8');trait.setAttribute('stroke-width','4');trait.setAttribute('stroke-dasharray','6 4');trait.setAttribute('x1',dep.c.x);trait.setAttribute('y1',dep.c.y);svg.appendChild(trait);}
+    if(dep.m){const p=pt(ev);trait.setAttribute('x2',p.x);trait.setAttribute('y2',p.y);}});
+  const fin=ev=>{if(!dep)return;const d=dep;dep=null;if(trait){trait.remove();trait=null;}
+    if(!d.m){const id=d.el.dataset.ent;if(ui.guide)guideChoisir(id);else editEntree(b.id,id);return;}
+    const cible=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-ent]');
+    if(cible&&cible!==d.el)proposerLiaison(b,entree(b,d.el.dataset.ent),entree(b,cible.dataset.ent));};
+  svg.addEventListener('pointerup',fin);svg.addEventListener('pointercancel',()=>{dep=null;if(trait){trait.remove();trait=null;}});
+  svg.style.touchAction='none';
+}
+// Schéma d'électricien : câbles à gauche (avec leurs fils), bornes Wago à droite, un trait par fil
+function svgSchemaBoite(b){
+  const ORD=['arrivee','vv1','inter','vv2','intervolet','lampe','volet','prise','depart','autre',''];
+  const blocs=[];
+  b.connexions.forEach(c=>{const ents=c.entrees.map(id=>entree(b,id)).filter(Boolean).sort((x,y)=>ORD.indexOf(devinerFonction(x))-ORD.indexOf(devinerFonction(y)));
+    const bs=(b.bornes||[]).filter(bo=>bo.fils.some(x=>c.entrees.includes(x.e)));blocs.push({c,ents,bs});});
+  const seuls=b.entrees.filter(e=>estUtilisee(e)&&!connexionDe(b,e));
+  if(seuls.length)blocs.push({c:null,ents:seuls,bs:[]});
+  if(!blocs.length)return '<div class="vide">Aucun câble renseigné. Utilise « Relier… » ou touche une entrée.</div>';
+  const W=720,XC=10,WC=250,XW=500,WW=150,LF=20;let y=10,g='';
+  blocs.forEach(({c,ents,bs})=>{
+    g+=`<text x="${XC}" y="${y+16}" font-size="13" font-weight="800" fill="${c?c.couleur:'#94a3b8'}">${c?'🔗 '+esc(c.nom||'Circuit'):'Hors circuit'}</text>`;y+=28;
+    const top=y,stub={};
+    ents.forEach(e=>{const fl=filsDe(e),h=24+fl.length*LF,fn=devinerFonction(e);
+      g+=`<rect x="${XC}" y="${y}" width="${WC}" height="${h}" rx="8" fill="#18233b" stroke="#475569"/><text x="${XC+10}" y="${y+16}" font-size="12" font-weight="700" fill="#e5ecf6">${FONCTIONS[fn]?FONCTIONS[fn][0]:'•'} e${numEntree(b,e)} ${esc(tronq(e.label||(FONCTIONS[fn]||['',''])[1],24))}</text>`;
+      fl.forEach((x,i)=>{const yy=y+30+i*LF,R=ROLES[x.role]||ROLES.libre;stub[e.id+'|'+i]=yy;
+        g+=`<circle cx="${XC+20}" cy="${yy}" r="5" fill="${TEINTES[x.couleur]||'#64748b'}" stroke="#94a3b8" stroke-width="1"/><text x="${XC+32}" y="${yy+4}" font-size="11" fill="#cbd5e1">${esc(x.couleur)}</text><text x="${XC+WC-12}" y="${yy+4}" text-anchor="end" font-size="11" font-weight="700" fill="${R[1]}">${R[0]}</text><line x1="${XC+WC-4}" y1="${yy}" x2="${XC+WC+6}" y2="${yy}" stroke="${R[1]}" stroke-width="3"/>`;});
+      y+=h+8;});
+    const bas=y;let yw=top;const hw=Math.max(34,(bas-top-8*Math.max(bs.length-1,0))/Math.max(bs.length,1));
+    bs.forEach(bo=>{const R=ROLES[bo.role]||ROLES.libre,h=Math.min(hw,26+bo.fils.length*8),cy=yw+h/2;
+      bo.fils.forEach(x=>{const sy=stub[x.e+'|'+x.i];if(sy==null)return;const fl=filsDe(entree(b,x.e))[x.i]||{};const col=(ROLES[fl.role]||R)[1];
+        g+=`<path d="M${XC+WC+6} ${sy} C${XC+WC+120} ${sy},${XW-110} ${cy},${XW} ${cy}" stroke="${col}" stroke-width="2.6" fill="none" opacity=".95"/>`;});
+      const a=alerteBorne(rolesBorne(b,bo));
+      g+=`<g class="ko" data-borne="${bo.id}"><rect x="${XW}" y="${yw}" width="${WW}" height="${h}" rx="7" fill="#f8fafc" stroke="${a?'#f87171':R[1]}" stroke-width="${a?3:2}"/><rect x="${XW}" y="${yw}" width="12" height="${h}" rx="4" fill="${R[1]}"/><text x="${XW+20}" y="${cy-2}" font-size="11" font-weight="800" fill="#0b1222">Wago ${R[2]} · ${bo.fils.length}</text><text x="${XW+20}" y="${cy+12}" font-size="10" fill="#334155">${esc(tronq(bo.nom||R[0],20))}</text>${a?`<text x="${XW+WW-8}" y="${yw+14}" text-anchor="end" font-size="13" fill="#dc2626">⚠</text>`:''}</g>`;
+      yw+=h+8;});
+    Object.entries(stub).forEach(([k,sy])=>{const [eid,i]=k.split('|');const fl=filsDe(entree(b,eid))[+i];if(fl&&fl.role!=='libre'&&!borneDuFil(b,eid,+i))g+=`<text x="${XC+WC+14}" y="${sy+4}" font-size="11" fill="#f87171" font-weight="800">✕ non raccordé</text>`;});
+    y=Math.max(bas,yw)+18;
+  });
+  return `<svg viewBox="0 0 ${W} ${y}" xmlns="http://www.w3.org/2000/svg" style="font-family:system-ui,sans-serif">${g}</svg>`;
+}
+
 /* ── Démarrage ──────────────────────────────────────────────────────────── */
 window.addEventListener('elec-auth',async()=>{
   const F=window.ELEC_FB;
@@ -889,7 +1010,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-11.8';
+const APP_VERSION='2026-12-11.9';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
