@@ -200,7 +200,7 @@ const DTYPES={disj:'Disjoncteur',diff:'Interrupteur différentiel',gen:'Généra
 const TABS={boites:['🧰','Boîtes'],tableau:['🗄️','Tableau'],plans:['🗺️','Plans'],schema:['🕸️','Schéma']};
 const CLE_LOCALE=()=>'elec_'+(window.ELEC_FB?.sid||'x');
 
-let S=null, ui={guide:null,vue:'faces',tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
+let S=null, ui={mode:'simple',guide:null,vue:'faces',tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
 let images={}; // id → dataURL (chargées à la demande)
 
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -438,14 +438,15 @@ function vBoites(){
   const b=boite(ui.boite);
   if(!b){
     let h=`<div class="row sb" style="margin-bottom:12px"><h2 style="margin:0">🧰 Boîtes de dérivation</h2><button class="btn pri" onclick="editBoite()">+ Boîte</button></div>`;
-    if(!S.boites.length)return h+`<div class="card vide">Crée tes boîtes (combles : volets, éclairage, prises…).<br>Chacune est dessinée à l'échelle avec ses entrées défonçables : tu touches une entrée pour dire où va le câble, puis tu crées les connexions Wago entre entrées.</div>`;
+    if(!S.boites.length)return h+`<div class="card vide">Crée tes boîtes (combles : volets, éclairage, prises…).<br>Pour chacune : une photo, puis la liste de ses sorties — ce que c'est et d'où vient le courant.</div>`;
     return h+'<div class="grid">'+S.boites.map(b=>{const us=b.entrees.filter(estUtilisee).length,nc=b.connexions.length,nl=b.entrees.filter(e=>e.dest?.type).length;
       return `<div class="card bcard" onclick="ui.boite='${b.id}';ui.select=null;rendre()"><div class="row sb"><b>${esc(b.nom)}</b><span class="dot" style="background:${b.couleur}"></span></div><div class="mut">${esc(b.emplacement||'')}</div>${svgBoite(b,{mini:true})}
       <div class="bstat"><span class="chip">${us}/${b.entrees.length} entrées</span><span class="chip">${nc} connexion${nc>1?'s':''}</span><span class="chip">${nl} reliée${nl>1?'s':''}</span></div></div>`;}).join('')+'</div>';
   }
+  if(ui.mode!=='avance')return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.boite=null;rendre()">← Boîtes</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>`+vBoiteSimple(b);
   apres.push(()=>{brancherGestes(b);document.querySelectorAll('#svgb [data-con]').forEach(el=>el.onclick=()=>editConnexion(b.id,el.dataset.con));document.querySelectorAll('#svgb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne));});
   const lst=b.entrees.map((e,i)=>({e,i})).filter(x=>estUtilisee(x.e));
-  return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.boite=null;rendre()">← Boîtes</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>
+  return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.mode='simple';rendre()">← Vue simple</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>
   <div class="editeur">
     <div>
       ${b.entrees.some(e=>e.niv===1)?'':`<div class="card" style="border-color:rgba(245,169,91,.5);margin-bottom:10px"><b>Ta boîte n'a qu'une rangée d'entrées.</b><div class="mut" style="margin:4px 0 8px">Les boîtes de combles ont souvent une rangée en haut et une en bas sur chaque face.</div><button class="btn pri" onclick="ajouterNiveauBas('${b.id}')">+ Ajouter la rangée basse</button></div>`}
@@ -511,7 +512,7 @@ function editBorne(bid,boid,preRole){
 //  terre ensemble · neutre commun · phase (arrivée → interrupteurs, prises) ·
 //  un retour par interrupteur (vers SES lampes) · navettes du va-et-vient ·
 //  montée et descente par inter de volet (vers SES volets).
-function cablageAuto(bid,cid){
+function cablageAuto(bid,cid,silencieux){
   const b=boite(bid),c=b.connexions.find(x=>x.id===cid);if(!b.bornes)b.bornes=[];
   const ents=c.entrees.map(id=>entree(b,id)).filter(Boolean);
   const fn=e=>devinerFonction(e);
@@ -553,6 +554,7 @@ function cablageAuto(bid,cid){
   vo.filter(v=>!iv.some(it=>v.cmd===it.id||(!v.cmd&&iv.length===1))).forEach(v=>notes.push('Volet entrée '+numEntree(b,v)+' : '+(iv.length?'choisis « Commandé par »':'pas d\'inter de volet dans ce circuit')));
   notes.unshift(...notesDeduites);
   if(sansFonction.length)notes.push('Indique ce qu\'est le câble des entrées '+sansFonction.map(e=>numEntree(b,e)).join(', ')+' (« Ce câble, c\'est… »)');
+  if(silencieux)return;
   save();rendre();
   feuille('⚡ Câblage du circuit',`<div style="font-size:15px;margin-bottom:8px"><b>${n} borne${n>1?'s':''} Wago</b> créée${n>1?'s':''} pour « ${esc(c.nom||'circuit')} ».</div>
     ${notes.length?`<div class="card" style="border-color:rgba(245,169,91,.5)"><b class="warn">À vérifier</b>${notes.map(x=>`<div class="chain">• ${esc(x)}</div>`).join('')}</div>`:'<div class="mut">Tout est raccordé. Vérifie le résultat dans « Raccordement » : touche un fil pour le déplacer.</div>'}`,{});
@@ -1003,6 +1005,134 @@ function svgSchemaBoite(b){
   return `<svg viewBox="0 0 ${W} ${y}" xmlns="http://www.w3.org/2000/svg" style="font-family:system-ui,sans-serif">${g}</svg>`;
 }
 
+
+
+/* ══ MODE SIMPLE : une liste des sorties de la boîte ═══════════════════════════════
+   Pour chaque sortie : ce que c'est, son nom, et d'où vient / où va le courant.
+   Les circuits et les Wago sont recalculés tout seuls en coulisse (mode avancé). */
+const SIMPLE_FN=['arrivee','lampe','inter','volet','intervolet','prise','depart','autre'];
+const alimentes=fn=>['inter','intervolet','prise','depart','vv1'].includes(fn);
+function sortiesUtiles(b){return b.entrees.map((e,i)=>({e,n:i+1})).filter(x=>estUtilisee(x.e));}
+function texteLien(b,e){
+  const fn=devinerFonction(e),d=e.dest||{};
+  const ref=x=>x?'n°'+numEntree(b,x)+(x.label?' '+tronq(x.label,22):''):'';
+  if(fn==='arrivee'){
+    if(d.type==='tableau'){const dj=disj(d.disjId);return dj?'Tableau '+dj.ref+(dj.calibre?' ('+dj.calibre+(dj.type==='diff'?'':' A')+')':'')+(dj.label?' · '+dj.label:''):'Tableau (disjoncteur à choisir)';}
+    if(d.type==='boite')return 'Vient de '+destTxt(e).replace('🧰 ','');
+    return '<span class="warn">d\'où vient le courant ?</span>';
+  }
+  if(fn==='inter'||fn==='intervolet'){
+    const cmds=b.entrees.filter(x=>x.cmd===e.id);
+    return cmds.length?'commande → '+cmds.map(ref).join(', '):'<span class="warn">commande quoi ?</span>';
+  }
+  if(fn==='lampe'||fn==='volet'){
+    const it=entree(b,e.cmd);const p=d.type==='point'?point(d.pointId):null;
+    return (it?'commandé par '+ref(it):'<span class="warn">commandé par ?</span>')+(p?' · 📍 '+esc(p.label||pointTxt(p)):'');
+  }
+  if(fn==='prise'){const p=d.type==='point'?point(d.pointId):null;return p?'📍 '+esc(p.label||pointTxt(p)):'prise';}
+  if(fn==='depart')return d.type==='boite'?'va vers '+destTxt(e).replace('🧰 ',''):'<span class="warn">vers quelle boîte ?</span>';
+  return esc(e.cable||'');
+}
+function vBoiteSimple(b){
+  const lst=sortiesUtiles(b);
+  apres.push(async()=>{if(b.photoId){const im=await imageCharger(b.photoId);const el=document.getElementById('photoSimple');if(el&&im)el.src=im;}});
+  return `<div class="card" style="padding:10px">
+      ${b.photoId?`<img id="photoSimple" onclick="photoBoite('${b.id}')" style="width:100%;max-height:260px;object-fit:cover;border-radius:10px;background:#000;cursor:pointer">`:`<button class="btn" style="width:100%;padding:16px" onclick="photoBoite('${b.id}')">📷 Ajouter la photo de la boîte</button>`}
+    </div>
+    <div class="card" style="padding:6px 0">
+      <div style="display:grid;grid-template-columns:44px 1fr;padding:6px 12px;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.5px"><span>N°</span><span>Ce que c'est · vient de / va vers</span></div>
+      ${lst.length?lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div onclick="editSortie('${b.id}','${e.id}')" style="display:grid;grid-template-columns:44px 1fr;gap:4px;align-items:center;padding:12px;border-top:1px solid var(--line);cursor:pointer">
+        <div class="num" style="background:${connexionDe(b,e)?.couleur||'#94a3b8'};width:32px;height:32px;border-radius:16px">${n}</div>
+        <div style="min-width:0"><div style="font-weight:700;font-size:15px">${FONCTIONS[fn]?FONCTIONS[fn][0]+' ':''}${esc(e.label||(FONCTIONS[fn]||['',''])[1]||'Sortie')}</div><div class="chain" style="font-size:13px">${texteLien(b,e)}</div></div></div>`;}).join(''):'<div class="vide">Aucune sortie notée pour l\'instant.</div>'}
+      <div style="padding:10px 12px;border-top:1px solid var(--line)"><button class="btn pri" style="width:100%;padding:12px" onclick="nouvelleSortie('${b.id}')">+ Noter une sortie</button></div>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:6px"><button class="btn sm" onclick="ui.mode='avance';rendre()">🔧 Mode avancé (dessin de la boîte, fils, Wago, schéma)</button></div>`;
+}
+function nouvelleSortie(bid){
+  const b=boite(bid);
+  const libres=b.entrees.map((e,i)=>({e,n:i+1})).filter(x=>!estUtilisee(x.e));
+  if(!libres.length){toast('Toutes les entrées de la boîte sont utilisées');return;}
+  const f=feuille('Noter une sortie',`<label>Numéro de l'entrée sur la boîte</label>
+    <select name="n">${libres.map(x=>`<option value="${x.e.id}">${x.n} · ${placeTxt(x.e)}</option>`).join('')}</select>
+    <div class="mut" style="margin-top:6px">Le numéro te sert à retrouver le trou sur la boîte. Si tu ne sais pas, garde le premier proposé.</div>`,{ok:f=>{const id=val(f,'n');setTimeout(()=>editSortie(bid,id),50);},okTxt:'Continuer'});
+}
+function editSortie(bid,eid){
+  const b=boite(bid),e=entree(b,eid);if(!e)return;
+  let fn=devinerFonction(e)||'';
+  const f=feuille(`Sortie n°${numEntree(b,e)}`,`
+    <label>C'est quoi ?</label>
+    <div id="sfn" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${SIMPLE_FN.map(k=>`<button type="button" class="btn" data-fn="${k}" style="text-align:left;padding:10px;${k===fn?'background:rgba(90,200,216,.18);border-color:var(--acc)':''}">${FONCTIONS[k][0]} ${FONCTIONS[k][1]}</button>`).join('')}</div>
+    <label>Nom</label><input name="nom" value="${esc(e.label)}" placeholder="ex : Volet baie séjour, Éclairage porche…">
+    <div id="sctx"></div>`,
+  {ok:f=>{
+    if(!fn){toast('Choisis ce que c\'est');return false;}
+    const ancienFn=devinerFonction(e);
+    fixerFonction(e,fn);e.label=val(f,'nom')||FONCTIONS[fn][1];
+    if(ancienFn&&ancienFn!==fn){b.entrees.forEach(x=>{if(x.cmd===e.id)x.cmd='';});}
+    const g=n=>f.querySelector(`[name="${n}"]`);
+    if(fn==='arrivee'){const v=g('src')?.value||'';
+      if(v.startsWith('d:')){delierBoite(b,e);e.dest={type:'tableau',disjId:v.slice(2)};}
+      else if(v.startsWith('b:')){const [b2,e2]=v.slice(2).split('|');lierBoites(b,e,b2,e2);}
+      else if(!v&&e.dest?.type==='tableau')e.dest={};}
+    if(fn==='depart'){const v=g('vers')?.value||'';if(v){const [b2,e2]=v.split('|');lierBoites(b,e,b2,e2);}}
+    if(fn==='inter'||fn==='intervolet'){
+      const coches=[...f.querySelectorAll('[data-cmd]')].filter(x=>x.checked).map(x=>x.dataset.cmd);
+      b.entrees.forEach(x=>{if(x.cmd===e.id&&!coches.includes(x.id))x.cmd='';if(coches.includes(x.id))x.cmd=e.id;});}
+    if(fn==='lampe'||fn==='volet'){e.cmd=g('cmd')?.value||'';const p=g('pt')?.value||'';if(p){delierBoite(b,e);e.dest={type:'point',pointId:p};}else if(e.dest?.type==='point')e.dest={};}
+    if(fn==='prise'){const p=g('pt')?.value||'';if(p)e.dest={type:'point',pointId:p};else if(e.dest?.type==='point')e.dest={};}
+    if(alimentes(fn))e.alim=g('alim')?.value||'';
+    recalculerCablage(b);
+  },suppr:()=>{
+    delierBoite(b,e);b.entrees.forEach(x=>{if(x.cmd===e.id)x.cmd='';if(x.alim===e.id)x.alim='';});
+    Object.assign(e,{label:'',cable:'',repere:'',fonction:'',fils:[],cmd:'',alim:'',dest:{}});
+    b.connexions.forEach(x=>x.entrees=x.entrees.filter(z=>z!==e.id));(b.bornes||[]).forEach(x=>x.fils=x.fils.filter(z=>z.e!==e.id));
+    recalculerCablage(b);
+  },okTxt:'Enregistrer'});
+  const ctx=()=>{
+    const z=f.querySelector('#sctx'),d=e.dest||{};const autres=b.entrees.filter(x=>x!==e&&estUtilisee(x));
+    const pts=tousPoints(),dj=tousDisj();
+    const optPts=`<label>Sur le plan (optionnel)</label><select name="pt"><option value="">—</option>${pts.map(p=>`<option value="${p.id}"${d.type==='point'&&d.pointId===p.id?' selected':''}>${esc(p.plan+' · '+(p.label||pointTxt(p)))}</option>`).join('')}</select>${pts.length?'':'<div class="mut">Ajoute des points dans l\'onglet Plans pour les relier ici.</div>'}`;
+    const arrivees=autres.filter(x=>devinerFonction(x)==='arrivee');
+    const optAlim=arrivees.length>1?`<label>Alimenté par</label><select name="alim">${arrivees.map(x=>`<option value="${x.id}"${x.id===e.alim?' selected':''}>n°${numEntree(b,x)} ${esc(x.label||'Arrivée')}</option>`).join('')}</select>`:'';
+    if(fn==='arrivee'){
+      const autresB=S.boites.filter(x=>x.id!==b.id);
+      z.innerHTML=`<label>D'où vient le courant ?</label><select name="src"><option value="">— je ne sais pas encore —</option>
+        ${dj.length?`<optgroup label="Tableau électrique">${dj.map(x=>`<option value="d:${x.id}"${d.type==='tableau'&&d.disjId===x.id?' selected':''}>${esc(disjTxt(x))}</option>`).join('')}</optgroup>`:''}
+        ${autresB.map(x=>`<optgroup label="Depuis la boîte ${esc(x.nom)}">${x.entrees.map((y,i)=>`<option value="b:${x.id}|${y.id}"${d.type==='boite'&&d.entreeId===y.id?' selected':''}>${esc(x.nom)} · n°${i+1}${y.label?' '+esc(y.label):''}</option>`).join('')}</optgroup>`).join('')}
+        </select>${dj.length?'':'<div class="mut">Ajoute tes disjoncteurs dans l\'onglet Tableau pour les choisir ici.</div>'}`;
+    } else if(fn==='inter'||fn==='intervolet'){
+      const cibles=autres.filter(x=>devinerFonction(x)===(fn==='inter'?'lampe':'volet'));
+      z.innerHTML=`<label>Il commande…</label>${cibles.length?cibles.map(x=>`<label class="coche" style="text-transform:none;letter-spacing:0;margin:0 0 6px;color:var(--txt)"><input type="checkbox" data-cmd="${x.id}"${x.cmd===e.id?' checked':''}> n°${numEntree(b,x)} ${esc(x.label||FONCTIONS[devinerFonction(x)][1])}</label>`).join(''):`<div class="mut">Note d'abord ${fn==='inter'?'les lampes':'les volets'} de cette boîte, puis reviens ici.</div>`}${optAlim}`;
+    } else if(fn==='lampe'||fn==='volet'){
+      const cmds=autres.filter(x=>devinerFonction(x)===(fn==='lampe'?'inter':'intervolet')||(fn==='lampe'&&devinerFonction(x)==='vv2'));
+      z.innerHTML=`<label>Commandé par</label><select name="cmd"><option value="">— ${cmds.length?'choisir':'aucun interrupteur noté dans cette boîte'} —</option>${cmds.map(x=>`<option value="${x.id}"${x.id===e.cmd?' selected':''}>n°${numEntree(b,x)} ${esc(x.label||'Interrupteur')}</option>`).join('')}</select>${optPts}`;
+    } else if(fn==='prise'){z.innerHTML=optPts+optAlim;}
+    else if(fn==='depart'){
+      const autresB=S.boites.filter(x=>x.id!==b.id);
+      z.innerHTML=`<label>Va vers</label><select name="vers"><option value="">—</option>${autresB.map(x=>`<optgroup label="${esc(x.nom)}">${x.entrees.map((y,i)=>`<option value="${x.id}|${y.id}"${d.type==='boite'&&d.entreeId===y.id?' selected':''}>${esc(x.nom)} · n°${i+1}${y.label?' '+esc(y.label):''}</option>`).join('')}</optgroup>`).join('')}</select>${optAlim}`;
+    } else z.innerHTML='';
+  };
+  f.querySelectorAll('#sfn [data-fn]').forEach(btn=>btn.onclick=()=>{fn=btn.dataset.fn;f.querySelectorAll('#sfn [data-fn]').forEach(x=>{x.style.background='';x.style.borderColor='';});btn.style.background='rgba(90,200,216,.18)';btn.style.borderColor='var(--acc)';const n=f.querySelector('[name=nom]');if(!n.value)n.placeholder=FONCTIONS[fn][1]+'…';ctx();});
+  ctx();
+}
+// Circuits et Wago recalculés à partir de la liste : un circuit par arrivée
+function recalculerCablage(b){
+  const us=b.entrees.filter(estUtilisee),fn=e=>devinerFonction(e);
+  const arr=us.filter(e=>fn(e)==='arrivee');
+  if(!arr.length){b.connexions=[];b.bornes=[];return;}
+  const anciens=b.connexions;b.connexions=[];b.bornes=[];
+  arr.forEach((a,i)=>{
+    const membres=new Set([a.id]);
+    us.forEach(e=>{if(alimentes(fn(e))&&(e.alim===a.id||(!e.alim&&arr.length===1)))membres.add(e.id);});
+    us.forEach(e=>{if(['lampe','volet','vv2'].includes(fn(e))&&e.cmd&&membres.has(e.cmd))membres.add(e.id);});
+    us.forEach(e=>{if(fn(e)==='lampe'&&!e.cmd&&arr.length===1)membres.add(e.id);});
+    const old=anciens.find(c=>c.entrees.includes(a.id));
+    const c={id:old?.id||uid(),nom:a.label&&a.label!=='Arrivée'?a.label:'Circuit '+(i+1),couleur:old?.couleur||COULEURS[i%COULEURS.length],entrees:[...membres]};
+    b.connexions.push(c);
+    cablageAuto(b.id,c.id,true);
+  });
+}
+
 /* ── Démarrage ──────────────────────────────────────────────────────────── */
 window.addEventListener('elec-auth',async()=>{
   const F=window.ELEC_FB;
@@ -1016,7 +1146,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-11.10';
+const APP_VERSION='2026-12-11.11';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
