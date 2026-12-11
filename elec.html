@@ -177,7 +177,8 @@ async function charger(){
 async function imageEnregistrer(dataUrl){
   const id='img'+uid();images[id]=dataUrl;
   try{localStorage.setItem('elecimg_'+id,dataUrl);}catch(e){}
-  try{await window.ELEC_FB.setDoc(ref('elecimg_'+id),{data:dataUrl});}catch(e){console.warn('Image non envoyée au cloud',e);}
+  // Envoi au cloud sans bloquer l'écran (une image peut prendre quelques secondes en 4G)
+  window.ELEC_FB.setDoc(ref('elecimg_'+id),{data:dataUrl}).then(()=>toast('☁ Image enregistrée'),e=>{console.warn('Image non envoyée au cloud',e);toast('⚠ Image gardée sur cet appareil seulement');});
   return id;
 }
 async function imageCharger(id){
@@ -187,15 +188,49 @@ async function imageCharger(id){
   return null;
 }
 async function imageSupprimer(id){if(!id)return;delete images[id];try{localStorage.removeItem('elecimg_'+id);}catch(e){}try{await window.ELEC_FB.deleteDoc(ref('elecimg_'+id));}catch(e){}}
-function choisirImage(max=1500){
+function _fichierVersImage(file,max){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();r.onerror=()=>rej(new Error('lecture du fichier impossible'));
+    r.onload=()=>{const im=new Image();im.onerror=()=>rej(new Error('image illisible'));im.onload=()=>{
+      const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+      let q=.8,d=c.toDataURL('image/jpeg',q);while(d.length>700000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q);}res(d);};im.src=r.result;};
+    r.readAsDataURL(file);
+  });
+}
+let _pdfjs=null;
+async function _chargerPdfJs(){
+  if(_pdfjs)return _pdfjs;
+  await new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';sc.onload=ok;sc.onerror=()=>ko(new Error('lecteur PDF indisponible'));document.head.appendChild(sc);});
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  return _pdfjs=window.pdfjsLib;
+}
+async function _pdfVersImage(file,max){
+  const lib=await _chargerPdfJs();
+  const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const page=await pdf.getPage(1);const v0=page.getViewport({scale:1});
+  const sc=Math.min(4,max/Math.max(v0.width,v0.height));const v=page.getViewport({scale:sc});
+  const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  await page.render({canvasContext:x,viewport:v}).promise;
+  let q=.85,d=c.toDataURL('image/jpeg',q);while(d.length>700000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q);}
+  return d;
+}
+// Ouvre le sélecteur (photo, image ou PDF — 1re page) et renvoie une image compressée.
+function choisirImage(max=1500,{pdf=false}={}){
   return new Promise(res=>{
-    const i=document.createElement('input');i.type='file';i.accept='image/*';
-    i.onchange=()=>{const f=i.files[0];if(!f)return res(null);const r=new FileReader();
-      r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-        let q=.72,d=c.toDataURL('image/jpeg',q);while(d.length>900000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q);}res(d);};im.src=r.result;};r.readAsDataURL(f);};
+    const i=document.createElement('input');i.type='file';i.accept=pdf?'image/*,application/pdf,.pdf':'image/*';
+    i.style.cssText='position:fixed;left:-9999px;opacity:0';document.body.appendChild(i);
+    i.onchange=async()=>{
+      const f=i.files&&i.files[0];i.remove();if(!f)return res(null);
+      toast('⏳ Préparation de l\'image…');
+      try{res(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)?await _pdfVersImage(f,max):await _fichierVersImage(f,max));}
+      catch(e){toast('⚠ '+(e.message||e));res(null);}
+    };
     i.click();
   });
 }
+
 
 /* ── Accès aux données ──────────────────────────────────────────────────── */
 function tousDisj(){const r=[];S.tableau.rangees.forEach((rg,ri)=>rg.disj.forEach((d,di)=>r.push({...d,ref:'R'+(ri+1)+'-D'+(di+1)})));return r;}
@@ -505,7 +540,7 @@ function vPlans(){
   const p=S.plans.find(x=>x.id===ui.plan);
   if(!p){
     let h=`<div class="row sb" style="margin-bottom:12px"><h2 style="margin:0">🗺️ Plans</h2><button class="btn pri" onclick="nouveauPlan()">+ Plan</button></div>`;
-    if(!S.plans.length)return h+'<div class="card vide">Importe une image de plan (capture, photo ou export PDF) par niveau ou par logement, puis place tes points : volets, points lumineux, prises…</div>';
+    if(!S.plans.length)return h+'<div class="card vide">Importe un plan (photo, image ou PDF de l\'architecte) par niveau ou par logement, puis place tes points : volets, points lumineux, prises…</div>';
     apres.push(()=>S.plans.forEach(async x=>{const im=await imageCharger(x.imgId);const el=document.getElementById('mini-'+x.id);if(el&&im)el.src=im;}));
     return h+'<div class="grid">'+S.plans.map(x=>`<div class="card bcard" onclick="ui.plan='${x.id}';ui.ajout=false;rendre()"><img id="mini-${x.id}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#000"><div class="row sb" style="margin-top:6px"><b>${esc(x.nom)}</b><span class="chip">${x.points.length} pts</span></div></div>`).join('')+'</div>';
   }
@@ -530,12 +565,16 @@ function brancherPlan(p){
     el.addEventListener('pointerup',ev=>{if(!st)return;const m=st.m;st=null;if(m){const q=pc(ev);const pt=p.points.find(z=>z.id===el.dataset.id);pt.x=q.x;pt.y=q.y;save();}else editPoint(p.id,el.dataset.id);});
     el.addEventListener('pointercancel',()=>st=null);});
 }
-async function nouveauPlan(){const d=await choisirImage(2000);if(!d)return;const nom=prompt('Nom du plan (ex. RDC Logement A)','Plan '+(S.plans.length+1));
-  const p={id:uid(),nom:nom||'Plan',imgId:await imageEnregistrer(d),points:[]};S.plans.push(p);ui.plan=p.id;ui.ajout=true;save();rendre();}
+async function nouveauPlan(){
+  const d=await choisirImage(2200,{pdf:true});if(!d)return;
+  const p={id:uid(),nom:'Plan '+(S.plans.length+1),imgId:await imageEnregistrer(d),points:[]};
+  S.plans.push(p);ui.plan=p.id;ui.ajout=false;save();rendre();
+  editPlan(p.id);// pour le nommer tout de suite (ex. Logement A)
+}
 function editPlan(id){const p=S.plans.find(x=>x.id===id);
   const f=feuille('Plan',`<label>Nom</label><input name="nom" value="${esc(p.nom)}"><button class="btn" id="rimg" style="margin-top:12px">🖼️ Remplacer l'image</button><div class="mut" style="margin-top:6px">Les points gardent leur position relative : remplace seulement par le même plan cadré pareil.</div>`,
   {ok:f=>{p.nom=val(f,'nom')||p.nom;},suppr:()=>{const ids=p.points.map(x=>x.id);S.boites.forEach(b=>b.entrees.forEach(e=>{if(ids.includes(e.dest?.pointId))e.dest={};}));imageSupprimer(p.imgId);S.plans=S.plans.filter(x=>x!==p);ui.plan=null;}});
-  f.querySelector('#rimg').onclick=async()=>{const d=await choisirImage(2000);if(!d)return;await imageSupprimer(p.imgId);p.imgId=await imageEnregistrer(d);save();document.getElementById('voile').classList.remove('on');rendre();};}
+  f.querySelector('#rimg').onclick=async()=>{const d=await choisirImage(2200,{pdf:true});if(!d)return;await imageSupprimer(p.imgId);p.imgId=await imageEnregistrer(d);save();document.getElementById('voile').classList.remove('on');rendre();};}
 function editPoint(pid,ptid,nouveau){
   const p=S.plans.find(x=>x.id===pid),pt=p.points.find(x=>x.id===ptid),u=usagesPoint(ptid);
   feuille(nouveau?'Nouveau point':'Point',`<label>Type</label><select name="type">${opts(PTYPES,pt.type)}</select><label>Désignation</label><input name="lab" value="${esc(pt.label)}" placeholder="Volet baie séjour">
@@ -599,7 +638,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-11.4';
+const APP_VERSION='2026-12-11.5';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
