@@ -142,6 +142,8 @@ const CABLES_FILS={
   '3G1,5 vers point lumineux':[['noir','retour'],['bleu','neutre'],['vert/jaune','terre']],
   '4G1,5 (volet 4 fils)':[['noir','montee'],['marron','descente'],['bleu','neutre'],['vert/jaune','terre']],
   '4G1,5 va-et-vient':[['marron','phase'],['noir','nav1'],['gris','nav2'],['vert/jaune','terre']],
+  '4G1,5 va-et-vient (2e inter)':[['noir','nav1'],['gris','nav2'],['marron','retour'],['vert/jaune','terre']],
+  '4G1,5 inter de volet':[['marron','phase'],['noir','montee'],['gris','descente'],['vert/jaune','terre']],
   '5G1,5':[['marron','phase'],['noir','retour'],['gris','retour'],['bleu','neutre'],['vert/jaune','terre']],
   '3G2,5 (prises)':[['marron','phase'],['bleu','neutre'],['vert/jaune','terre']],
   '3G6 (spécialisé)':[['marron','phase'],['bleu','neutre'],['vert/jaune','terre']],
@@ -150,6 +152,37 @@ const CABLES_FILS={
   'Autre':[['marron','libre'],['bleu','libre'],['vert/jaune','libre']]
 };
 const CABLES=Object.keys(CABLES_FILS);
+// Ce que dessert chaque câble : c'est ça qui détermine ses fils et la façon de le câbler.
+const FONCTIONS={
+  arrivee:['⚡','Arrivée','du tableau ou d\'une autre boîte','3G1,5 (éclairage / volet)'],
+  lampe:['💡','Point lumineux','plafonnier, applique, spot','3G1,5 vers point lumineux'],
+  inter:['🎚️','Interrupteur','simple allumage','3G1,5 vers interrupteur'],
+  vv1:['🔁','Va-et-vient 1','1er interrupteur (reçoit la phase)','4G1,5 va-et-vient'],
+  vv2:['🔁','Va-et-vient 2','2e interrupteur (renvoie à la lampe)','4G1,5 va-et-vient (2e inter)'],
+  volet:['🪟','Moteur de volet','volet roulant filaire','4G1,5 (volet 4 fils)'],
+  intervolet:['⏶','Inter de volet','montée / descente','4G1,5 inter de volet'],
+  prise:['🔌','Prise','circuit prises','3G2,5 (prises)'],
+  depart:['➡️','Départ','vers une autre boîte (même circuit)','3G1,5 (éclairage / volet)'],
+  autre:['•','Autre','à câbler à la main','Autre']
+};
+const COMMANDANTS={lampe:['inter','vv2'],volet:['intervolet']};
+// Fils d'une fonction : couleurs du câble type, rôles imposés par la fonction
+const filsFonction=(fn,cable)=>{const base=CABLES_FILS[cable||FONCTIONS[fn]?.[3]]||[];const ref=CABLES_FILS[FONCTIONS[fn]?.[3]]||base;
+  return ref.map(([c,r],i)=>({couleur:(base[i]||[c])[0],role:r}));};
+// Devine la fonction d'une ancienne entrée (désignation / rôles des fils)
+function devinerFonction(e){
+  if(e.fonction)return e.fonction;
+  const t=(e.label||'').toLowerCase(),r=(e.fils||[]).map(x=>x.role);
+  if(/arriv/.test(t)||e.dest?.type==='tableau')return 'arrivee';
+  if(/va.?et.?vient/.test(t))return r.includes('phase')?'vv1':'vv2';
+  if(/inter.*volet|volet.*inter|commande volet/.test(t))return 'intervolet';
+  if(/inter|bouton|bp/.test(t))return 'inter';
+  if(/volet/.test(t)||r.includes('montee'))return 'volet';
+  if(/prise/.test(t))return 'prise';
+  if(/lamp|plafon|appliq|spot|éclair|eclair|lumi|hublot|led/.test(t))return 'lampe';
+  if(e.dest?.type==='boite')return 'depart';
+  return '';
+}
 const filsDefaut=cable=>(CABLES_FILS[cable]||[]).map(([couleur,role])=>({couleur,role}));
 const pastille=c=>c==='vert/jaune'?'background:linear-gradient(135deg,#84cc16 50%,#facc15 50%)':'background:'+(TEINTES[c]||'#64748b')+(c==='noir'?';box-shadow:0 0 0 1px #94a3b8':'');
 // Mélanges dangereux dans une même borne
@@ -470,29 +503,93 @@ function editBorne(bid,boid,preRole){
   };
   f.querySelector('[name=role]').onchange=dessiner;dessiner();
 }
-// Câblage automatique d'un circuit : terre ensemble, neutre ensemble, phase ensemble.
-// Les retours lampe, navettes et commandes de volet restent à faire à la main (dépendent du schéma).
+// Câblage automatique d'un circuit, à partir de la fonction de chaque câble :
+//  terre ensemble · neutre commun · phase (arrivée → interrupteurs, prises) ·
+//  un retour par interrupteur (vers SES lampes) · navettes du va-et-vient ·
+//  montée et descente par inter de volet (vers SES volets).
 function cablageAuto(bid,cid){
   const b=boite(bid),c=b.connexions.find(x=>x.id===cid);if(!b.bornes)b.bornes=[];
-  let cree=0;
-  ['terre','neutre','phase'].forEach(role=>{
-    const fils=[];c.entrees.forEach(eid=>{const e=entree(b,eid);if(!e)return;filsDe(e).forEach((fl,i)=>{if(fl.role===role&&!borneDuFil(b,eid,i))fils.push({e:eid,i});});});
-    if(fils.length>=2){b.bornes.push({id:uid(),role,nom:ROLES[role][0]+' '+(c.nom||''),fils});cree++;}
-  });
+  const ents=c.entrees.map(id=>entree(b,id)).filter(Boolean);
+  const fn=e=>devinerFonction(e);
+  const sansFonction=ents.filter(e=>!fn(e));
+  const notesDeduites=[];
+  // Entrées saisies avant les « fonctions » : on déduit la fonction et on remet les rôles de fils cohérents
+  ents.forEach(e=>{if(e.fonction||!fn(e))return;const f0=fn(e);e.fonction=f0;
+    const attendu=filsFonction(f0,e.cable),actuel=filsDe(e);
+    if(attendu.length&&attendu.map(x=>x.role).join()!==actuel.map(x=>x.role).join()){
+      e.fils=actuel.length===attendu.length?actuel.map((x,i)=>({couleur:x.couleur,role:attendu[i].role})):attendu;
+      notesDeduites.push('Entrée '+numEntree(b,e)+' reconnue comme « '+FONCTIONS[f0][1]+' » : '+e.fils.map(x=>x.couleur+' = '+ROLES[x.role][0].toLowerCase()).join(', '));
+    }});
+  // On repart de zéro pour ce circuit
+  b.bornes.forEach(bo=>bo.fils=bo.fils.filter(x=>!c.entrees.includes(x.e)));b.bornes=b.bornes.filter(bo=>bo.fils.length);
+  const fil=(e,role)=>{const i=filsDe(e).findIndex(x=>x.role===role);return i<0?null:{e:e.id,i};};
+  const creer=(role,nom,fils)=>{fils=fils.filter(Boolean);if(fils.length>=2){b.bornes.push({id:uid(),role,nom,fils});return 1;}return 0;};
+  const notes=[];let n=0;
+  n+=creer('terre','Terre',ents.map(e=>fil(e,'terre')));
+  n+=creer('neutre','Neutre commun',ents.filter(e=>['arrivee','lampe','volet','prise','depart','autre',''].includes(fn(e))).map(e=>fil(e,'neutre')));
+  n+=creer('phase','Phase',ents.filter(e=>['arrivee','inter','vv1','intervolet','prise','depart'].includes(fn(e))).map(e=>fil(e,'phase')));
+  // Retours lampe
+  const inters=ents.filter(e=>['inter','vv2'].includes(fn(e))),lampes=ents.filter(e=>fn(e)==='lampe');
+  inters.forEach(it=>{const ls=lampes.filter(l=>l.cmd===it.id||(!l.cmd&&inters.length===1));
+    if(!ls.length){notes.push('Entrée '+numEntree(b,it)+' ('+(it.label||'interrupteur')+') : aucune lampe rattachée');return;}
+    n+=creer('retour','Retour '+(it.label||'inter '+numEntree(b,it)),[fil(it,'retour'),...ls.map(l=>fil(l,'retour'))]);});
+  lampes.filter(l=>!inters.some(it=>l.cmd===it.id||(!l.cmd&&inters.length===1))).forEach(l=>notes.push('Lampe entrée '+numEntree(b,l)+' : choisis « Commandé par » (plusieurs interrupteurs)'));
+  if(!inters.length&&lampes.length)notes.push('Lampes sans interrupteur dans ce circuit : leur retour est à raccorder (interrupteur dans une autre boîte ?)');
+  // Va-et-vient
+  const v1=ents.filter(e=>fn(e)==='vv1'),v2=ents.filter(e=>fn(e)==='vv2');
+  if(v1.length===1&&v2.length===1){n+=creer('nav1','Navette 1',[fil(v1[0],'nav1'),fil(v2[0],'nav1')]);n+=creer('nav2','Navette 2',[fil(v1[0],'nav2'),fil(v2[0],'nav2')]);}
+  else if(v1.length||v2.length)notes.push('Va-et-vient : il faut un 1er et un 2e interrupteur dans le circuit');
+  // Volets
+  const iv=ents.filter(e=>fn(e)==='intervolet'),vo=ents.filter(e=>fn(e)==='volet');
+  iv.forEach(it=>{const vs=vo.filter(v=>v.cmd===it.id||(!v.cmd&&iv.length===1));
+    if(!vs.length){notes.push('Inter de volet entrée '+numEntree(b,it)+' : aucun volet rattaché');return;}
+    const nom=it.label||'volet';
+    n+=creer('montee','Montée '+nom,[fil(it,'montee'),...vs.map(v=>fil(v,'montee'))]);
+    n+=creer('descente','Descente '+nom,[fil(it,'descente'),...vs.map(v=>fil(v,'descente'))]);});
+  vo.filter(v=>!iv.some(it=>v.cmd===it.id||(!v.cmd&&iv.length===1))).forEach(v=>notes.push('Volet entrée '+numEntree(b,v)+' : '+(iv.length?'choisis « Commandé par »':'pas d\'inter de volet dans ce circuit')));
+  notes.unshift(...notesDeduites);
+  if(sansFonction.length)notes.push('Indique ce qu\'est le câble des entrées '+sansFonction.map(e=>numEntree(b,e)).join(', ')+' (« Ce câble, c\'est… »)');
   save();rendre();
-  toast(cree?cree+' borne'+(cree>1?'s':'')+' créée'+(cree>1?'s':'')+' (terre / neutre / phase). Retours et commandes : à faire avec « + Borne Wago ».':'Rien à câbler automatiquement (fils déjà raccordés ou câbles non renseignés).');
+  feuille('⚡ Câblage du circuit',`<div style="font-size:15px;margin-bottom:8px"><b>${n} borne${n>1?'s':''} Wago</b> créée${n>1?'s':''} pour « ${esc(c.nom||'circuit')} ».</div>
+    ${notes.length?`<div class="card" style="border-color:rgba(245,169,91,.5)"><b class="warn">À vérifier</b>${notes.map(x=>`<div class="chain">• ${esc(x)}</div>`).join('')}</div>`:'<div class="mut">Tout est raccordé. Vérifie le résultat dans « Raccordement » : touche un fil pour le déplacer.</div>'}`,{});
 }
 function filsNonRaccordes(b){let n=0;b.entrees.forEach(e=>{if(!estUtilisee(e))return;filsDe(e).forEach((fl,i)=>{if(fl.role!=='libre'&&!borneDuFil(b,e.id,i))n++;});});return n;}
+function puceFil(b,e,i,bo){
+  const fl=filsDe(e)[i]||{},R=ROLES[fl.role]||ROLES.libre;
+  return `<button class="chip" style="padding:5px 9px;font-size:12px;margin:3px 3px 0 0;cursor:pointer" onclick="event.stopPropagation();deplacerFil('${b.id}','${e.id}',${i})"><span class="dot" style="width:12px;height:12px;${pastille(fl.couleur)}"></span><b>e${numEntree(b,e)}</b> ${esc(tronq(e.label||FONCTIONS[devinerFonction(e)]?.[1]||'',18))} <span style="color:${R[1]}">${R[2]}</span></button>`;
+}
 function panneauBornes(b){
-  const bs=b.bornes||[];const nr=filsNonRaccordes(b);
-  return `<div class="card"><h2>🔩 Bornes Wago <span class="mut">(${bs.length})</span></h2>
-    ${nr?`<div class="warn" style="font-size:12px;margin-bottom:8px">${nr} fil${nr>1?'s':''} pas encore raccordé${nr>1?'s':''}</div>`:''}
-    ${b.connexions.length?`<div class="row" style="margin-bottom:8px">${b.connexions.map((c,i)=>`<button class="btn sm" onclick="cablageAuto('${b.id}','${c.id}')">⚡ Câblage auto C${i+1}</button>`).join('')}</div>`:''}
-    <div class="lst">${bs.length?bs.map(bo=>{const R=ROLES[bo.role]||ROLES.libre;const a=alerteBorne(rolesBorne(b,bo));
-      return `<div class="it" onclick="editBorne('${b.id}','${bo.id}')"><div class="num" style="background:${R[1]};font-size:10px">${R[2]}</div><div class="f1"><b>${esc(bo.nom||R[0])}</b> <span class="mut">· ${bo.fils.length} fil${bo.fils.length>1?'s':''}</span>
-      <div class="chain">${bo.fils.map(x=>{const e=entree(b,x.e);const fl=e?filsDe(e)[x.i]:null;return fl?`<span class="dot" style="width:9px;height:9px;${pastille(fl.couleur)}"></span> e${numEntree(b,e)} ${esc(fl.couleur)}`:'';}).join(' · ')}</div>${a?`<div class="warn" style="font-weight:700;color:var(--err)">⚠ ${a}</div>`:''}</div></div>`;}).join(''):'<div class="mut">Ex : une borne « Neutre » qui reçoit le bleu de l\'arrivée et les bleus des 3 volets ; une borne « Retour lampe » qui relie le noir venant de l\'interrupteur au fil de la lampe.</div>'}</div>
-    <div class="row" style="margin-top:8px">${['neutre','terre','phase','retour'].map(r=>`<button class="btn sm" onclick="editBorne('${b.id}',null,'${r}')"><span class="dot" style="background:${ROLES[r][1]}"></span> + ${ROLES[r][0]}</button>`).join('')}</div>
+  const bs=b.bornes||[];
+  const libres=[];b.entrees.forEach(e=>{if(!estUtilisee(e))return;filsDe(e).forEach((fl,i)=>{if(fl.role!=='libre'&&!borneDuFil(b,e.id,i))libres.push({e,i});});});
+  return `<div class="card"><h2>🔩 Raccordement</h2>
+    ${b.connexions.length?b.connexions.map((c,i)=>`<button class="btn pri" style="width:100%;margin-bottom:8px" onclick="cablageAuto('${b.id}','${c.id}')">⚡ Câbler automatiquement « ${esc(c.nom||'C'+(i+1))} »</button>`).join(''):`<div class="mut" style="margin-bottom:8px">Crée d'abord un <b>circuit</b> (bouton « + Circuit ») avec les câbles qui vont ensemble, puis câble-le automatiquement.</div>`}
+    ${bs.map(bo=>{const R=ROLES[bo.role]||ROLES.libre;const a=alerteBorne(rolesBorne(b,bo));
+      return `<div style="border:2px solid ${a?'var(--err)':R[1]};border-radius:10px;margin:8px 0;overflow:hidden">
+        <div onclick="editBorne('${b.id}','${bo.id}')" style="cursor:pointer;display:flex;align-items:center;gap:8px;background:${R[1]}22;padding:6px 10px"><span style="background:${R[1]};color:#0b1222;font-weight:800;font-size:11px;border-radius:5px;padding:2px 6px">${R[2]}</span><b class="f1" style="font-size:13px">${esc(bo.nom||R[0])}</b><span class="mut">Wago ${bo.fils.length} entrées</span></div>
+        <div style="padding:4px 8px 8px">${bo.fils.map(x=>{const e=entree(b,x.e);return e?puceFil(b,e,x.i,bo):'';}).join('')}${a?`<div style="color:var(--err);font-weight:700;font-size:12px;margin-top:4px">⚠ ${a}</div>`:''}</div></div>`;}).join('')}
+    ${libres.length?`<div style="margin-top:10px"><b class="warn">Fils à raccorder (${libres.length})</b><div class="mut">Touche un fil pour choisir sa borne.</div><div>${libres.map(x=>puceFil(b,x.e,x.i,null)).join('')}</div></div>`:(bs.length?'<div style="color:var(--ok);font-size:12px;margin-top:6px">✓ Tous les fils sont raccordés</div>':'')}
+    <div class="row" style="margin-top:10px"><button class="btn sm" onclick="editBorne('${b.id}')">+ Borne à la main</button></div>
   </div>`;
+}
+// Toucher un fil → choisir dans quelle borne il va
+function deplacerFil(bid,eid,i){
+  const b=boite(bid),e=entree(b,eid),fl=filsDe(e)[i],R=ROLES[fl.role]||ROLES.libre,act=borneDuFil(b,eid,i);
+  const bs=(b.bornes||[]).slice().sort((x,y)=>(y.role===fl.role)-(x.role===fl.role));
+  const f=feuille(`Fil ${esc(fl.couleur)} <span class="mut">· entrée ${numEntree(b,e)} ${esc(e.label||'')}</span>`,`
+    <div class="row" style="margin-bottom:10px"><span class="dot" style="width:18px;height:18px;${pastille(fl.couleur)}"></span><span>Rôle : <b style="color:${R[1]}">${R[0]}</b></span></div>
+    <label>Mettre ce fil dans…</label>
+    ${bs.map(bo=>{const RR=ROLES[bo.role]||ROLES.libre,risque=alerteBorne([...rolesBorne(b,bo).filter((_,k)=>!(bo.fils[k]&&bo.fils[k].e===eid&&bo.fils[k].i===i)),fl.role]);
+      return `<button class="btn" data-bo="${bo.id}" style="width:100%;text-align:left;margin-bottom:6px;${bo===act?'border-color:var(--acc);background:rgba(90,200,216,.15)':''}"><span style="background:${RR[1]};color:#0b1222;font-weight:800;font-size:11px;border-radius:5px;padding:1px 6px">${RR[2]}</span> ${esc(bo.nom||RR[0])} <span class="mut">(${bo.fils.length} fils)</span>${bo===act?' ✓':''}${risque&&bo!==act?`<span style="display:block;color:var(--err);font-size:11px">⚠ ${risque}</span>`:''}</button>`;}).join('')}
+    <button class="btn" data-bo="__new" style="width:100%;text-align:left;margin-bottom:6px">+ Nouvelle borne « ${R[0]} »</button>
+    ${act?'<button class="btn dan" data-bo="__out" style="width:100%">Retirer de sa borne</button>':''}`,{});
+  f.querySelectorAll('[data-bo]').forEach(btn=>btn.onclick=()=>{
+    const v=btn.dataset.bo;
+    b.bornes.forEach(x=>x.fils=x.fils.filter(y=>!(y.e===eid&&y.i===i)));
+    if(v==='__new')b.bornes.push({id:uid(),role:fl.role,nom:R[0],fils:[{e:eid,i}]});
+    else if(v!=='__out'){const bo=b.bornes.find(x=>x.id===v);if(bo)bo.fils.push({e:eid,i});}
+    b.bornes=b.bornes.filter(x=>x.fils.length);
+    document.getElementById('voile').classList.remove('on');save();rendre();
+  });
 }
 // Vue des fils : chaque borne Wago au centre, chaque fil tracé depuis son entrée, à la couleur de son rôle
 function svgFils(b){
@@ -558,11 +655,17 @@ function editEntree(bid,eid){
   const n=numEntree(b,e),d=e.dest||{};
   const autres=S.boites.filter(x=>x.id!==b.id);
   const c=connexionDe(b,e);
+  const fnInit=e.fonction||'';let fnChoisie=fnInit;
   const f=feuille(`Entrée n°${n} <span class="mut">· ${placeTxt(e)}</span>`,`
+    <label>Ce câble, c'est…</label>
+    <div id="fn" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px">${Object.entries(FONCTIONS).map(([k,v])=>`<button type="button" data-fn="${k}" class="btn" style="text-align:left;padding:8px 10px;${k===fnInit?'background:rgba(90,200,216,.18);border-color:var(--acc)':''}"><span style="font-size:16px">${v[0]}</span> ${v[1]}<span class="mut" style="display:block;font-weight:400;font-size:11px">${v[2]}</span></button>`).join('')}</div>
+    <div id="cmdz"></div>
     <label>Désignation</label><input name="label" value="${esc(e.label)}" placeholder="Volet baie séjour, arrivée R1-D5…">
-    <label>Câble</label><select name="cable"><option value="">—</option>${CABLES.map(x=>`<option${x===e.cable?' selected':''}>${x}</option>`).join('')}</select>
     <label>Repère / étiquette sur le câble</label><input name="repere" value="${esc(e.repere)}" placeholder="V3, gaine grise…">
-    <label>Fils du câble et leur rôle</label><div id="filsz"></div>
+    <details style="margin-top:12px"><summary class="mut" style="cursor:pointer">Câble et fils (réglage avancé)</summary>
+      <label>Type de câble</label><select name="cable"><option value="">—</option>${CABLES.map(x=>`<option${x===e.cable?' selected':''}>${x}</option>`).join('')}</select>
+      <label>Fils du câble et leur rôle</label><div id="filsz"></div>
+    </details>
     <label>Ce câble va vers</label>
     <div class="seg" id="dt">${[['','Non défini'],['tableau','🗄️ Tableau'],['point','📍 Point du plan'],['boite','🧰 Autre boîte']].map(([k,l])=>`<button type="button" data-t="${k}" class="${(d.type||'')===k?'on':''}">${l}</button>`).join('')}</div>
     <div id="dz"></div>
@@ -572,6 +675,8 @@ function editEntree(bid,eid){
     const ancienCable=e.cable;
     e.label=val(f,'label');e.cable=val(f,'cable');e.repere=val(f,'repere');
     e.fils=f._fils?f._fils():filsDefaut(e.cable);
+    e.fonction=fnChoisie||'';
+    const cmdSel=f.querySelector('[name=cmd]');e.cmd=cmdSel?cmdSel.value:'';
     // Câble changé : les bornes qui pointaient vers d'anciens fils inexistants sont nettoyées
     if(ancienCable!==e.cable)(b.bornes||[]).forEach(bo=>bo.fils=bo.fils.filter(x=>x.e!==e.id||x.i<e.fils.length));
     const t=f.querySelector('#dt .on')?.dataset.t||'';
@@ -592,8 +697,24 @@ function editEntree(bid,eid){
     z.querySelectorAll('[data-fil]').forEach(sel=>sel.onchange=()=>{filsEdit[+sel.dataset.fil].role=sel.value;});
   };
   dessinerFils();
-  f.querySelector('[name=cable]').onchange=ev=>{filsEdit=filsDefaut(ev.target.value);dessinerFils();};
+  f.querySelector('[name=cable]').onchange=ev=>{filsEdit=fnChoisie?filsFonction(fnChoisie,ev.target.value):filsDefaut(ev.target.value);dessinerFils();};
   f._fils=()=>filsEdit;
+  // « Commandé par » : quel interrupteur commande cette lampe / ce volet (pour câbler le bon retour)
+  const dessinerCmd=()=>{
+    const z=f.querySelector('#cmdz');const types=COMMANDANTS[fnChoisie];
+    if(!types){z.innerHTML='';return;}
+    const cands=b.entrees.filter(x=>x!==e&&types.includes(devinerFonction(x)));
+    z.innerHTML=`<label>Commandé par</label>`+(cands.length?`<select name="cmd"><option value="">${cands.length===1?'(le seul interrupteur de la boîte)':'— choisir —'}</option>${cands.map(x=>`<option value="${x.id}"${x.id===e.cmd?' selected':''}>Entrée ${numEntree(b,x)} · ${esc(x.label||FONCTIONS[devinerFonction(x)][1])}</option>`).join('')}</select>`:`<div class="mut">Aucun ${fnChoisie==='volet'?'inter de volet':'interrupteur'} déclaré dans cette boîte pour l'instant (il peut être dans une autre boîte).</div>`);
+  };
+  f.querySelectorAll('#fn [data-fn]').forEach(btn=>btn.onclick=()=>{
+    fnChoisie=btn.dataset.fn;
+    f.querySelectorAll('#fn [data-fn]').forEach(x=>{x.style.background='';x.style.borderColor='';});
+    btn.style.background='rgba(90,200,216,.18)';btn.style.borderColor='var(--acc)';
+    const cable=FONCTIONS[fnChoisie][3];f.querySelector('[name=cable]').value=cable;
+    filsEdit=filsFonction(fnChoisie,cable);dessinerFils();dessinerCmd();
+    const lab=f.querySelector('[name=label]');if(!lab.value)lab.placeholder=FONCTIONS[fnChoisie][1]+'…';
+  });
+  dessinerCmd();
   const zone=f.querySelector('#dz');
   const dessinerZone=t=>{
     const dj=tousDisj(),pts=tousPoints();
@@ -768,7 +889,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-11.6';
+const APP_VERSION='2026-12-11.7';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
