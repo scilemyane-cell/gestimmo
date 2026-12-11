@@ -704,6 +704,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
       <div style="width:10px;height:10px;border:2px solid rgba(224,161,94,.3);border-top-color:var(--orange);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0"></div>
       <span>Tri en cours...</span>
     </div>
+    <div class="badge" id="btn-plan-elec" onclick="ouvrirPlanElectrique()" style="color:#facc15;cursor:pointer" title="Plan électrique : tableau, boîtes de dérivation, liaisons et schéma">⚡ Plan élec</div>
     <div class="badge" id="btn-patrimoine-global" onclick="ouvrirVuePatrimoineGlobale()" style="color:#B98ED4;cursor:pointer" title="Vue consolidée de ton patrimoine (SCI, LMNP, biens personnels)"><span>🏛️</span><span> Patrimoine</span></div>
     <a href="manuel.html" target="_blank" class="badge" style="color:var(--accent);cursor:pointer;text-decoration:none" title="Ouvrir le manuel d'utilisation dans un nouvel onglet">❓ Aide</a>
     <div class="badge" onclick="logout()" style="color:var(--text3);cursor:pointer;font-size:10px" title="Se déconnecter">🔒 Déconnexion</div>
@@ -21434,7 +21435,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-07.1';
+const APP_VERSION='2026-12-11.1';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
@@ -21483,6 +21484,11 @@ const APP_VERSION='2026-12-07.1';
     finally{enCours=false;}
   }
   window.verifierMaj=verifierMaj;
+  // Module « Plan électrique » (page dédiée elec.html, mêmes identifiants de structure)
+  window.ouvrirPlanElectrique=function(){
+    const p=new URLSearchParams(location.search);
+    location.href='elec.html?id='+encodeURIComponent(p.get('id')||'')+(p.get('owner')?'&owner='+encodeURIComponent(p.get('owner')):'');
+  };
   function init(){poserBadge();setTimeout(()=>verifierMaj(false),2500);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
   setInterval(()=>verifierMaj(false),5*60*1000);

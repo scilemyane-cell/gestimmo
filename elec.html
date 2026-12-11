@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="/manifest.json">
+<title>Plan électrique — Novimmo</title>
+<style>
+:root{--bg:#0b1222;--bg2:#111a2e;--bg3:#18233b;--line:#26334f;--txt:#e5ecf6;--mut:#8b9ab4;--acc:#5ac8d8;--ok:#4ade80;--warn:#f5a95b;--err:#f87171;--r:12px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:20;background:rgba(11,18,34,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{margin:0;font-size:16px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1 small{display:block;font-size:11px;color:var(--mut);font-weight:500}
+.ib{background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:7px 10px;color:var(--txt)}
+#etat{font-size:11px;padding:4px 8px;border-radius:100px;border:1px solid var(--line);white-space:nowrap}
+#etat.ok{color:var(--ok);border-color:rgba(74,222,128,.35)}#etat.loc{color:var(--warn);border-color:rgba(245,169,91,.4)}#etat.en{color:var(--acc)}
+main{padding:14px 14px 96px;max-width:1100px;margin:auto}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(17,26,46,.97);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.tabs button{flex:1;background:none;border:none;color:var(--mut);padding:6px 2px;border-radius:10px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button b{font-size:19px;line-height:1}
+nav.tabs button.on{color:var(--acc);background:rgba(90,200,216,.1)}
+@media(min-width:900px){nav.tabs{position:sticky;top:57px;bottom:auto;border-top:none;border-bottom:1px solid var(--line);max-width:1100px;margin:auto}nav.tabs button{flex-direction:row;justify-content:center;font-size:13px;gap:8px}nav.tabs button b{font-size:16px}main{padding-bottom:40px}}
+h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sb{justify-content:space-between}.f1{flex:1;min-width:0}
+.mut{color:var(--mut);font-size:12px}
+.btn{background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--txt);font-weight:600;font-size:13px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#04222a}
+.btn.dan{background:none;border-color:rgba(248,113,113,.5);color:var(--err)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:100px;background:var(--bg3);border:1px solid var(--line)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+/* Tableau */
+.rail{display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px}
+.mod{min-width:76px;max-width:76px;background:#eef2f7;color:#0f172a;border-radius:8px;padding:6px 5px;text-align:center;border-top:6px solid #64748b;cursor:pointer;flex:none}
+.mod.diff{min-width:104px;max-width:104px;border-top-color:#eab308}.mod.gen{border-top-color:#ef4444}
+.mod .ref{font-size:10px;font-weight:800;color:#475569}.mod .cal{font-size:17px;font-weight:800}.mod .lab{font-size:10px;line-height:1.2;min-height:24px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mod .use{font-size:9px;margin-top:3px;border-radius:5px;padding:1px 3px;background:#dcfce7;color:#166534}
+/* Boîtes */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.bcard{cursor:pointer;margin:0}
+.bcard svg{width:100%;height:auto;display:block}
+.bstat{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.editeur{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:900px){.editeur{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.svgwrap{background:#0e1628;border:1px solid var(--line);border-radius:var(--r);padding:8px;touch-action:manipulation}
+.svgwrap svg{width:100%;height:auto;display:block;user-select:none;-webkit-user-select:none}
+.ko{cursor:pointer}
+.legende{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--mut);margin-top:6px}
+.lst .it{display:flex;gap:10px;align-items:flex-start;padding:9px 2px;border-top:1px solid var(--line);cursor:pointer}
+.lst .it:first-child{border-top:none}
+.num{flex:none;min-width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#0b1222}
+.chain{font-size:12px;color:var(--mut);margin-top:2px;overflow-wrap:anywhere}
+.warn{color:var(--warn)}
+/* Plans */
+.edwrap{overflow:auto;border:1px solid var(--line);border-radius:var(--r);max-height:72vh;background:#000}
+.edin{position:relative}.edin img{width:100%;display:block;user-select:none}
+.edwrap.ajout .edin{cursor:crosshair}
+.pt{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:15px;background:#fff;border:2px dashed #0b1222;box-shadow:0 2px 8px #000a;touch-action:none;opacity:.8}
+.pt.ok{border-style:solid;opacity:1;box-shadow:0 0 0 3px var(--c,#4ade80),0 2px 8px #000a}
+/* Schéma */
+.schema{overflow:auto;background:#0e1628;border:1px solid var(--line);border-radius:var(--r)}
+table.t{width:100%;border-collapse:collapse;font-size:12px}table.t th{text-align:left;color:var(--mut);font-weight:600;padding:6px;border-bottom:1px solid var(--line)}table.t td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+/* Feuille */
+#voile{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:flex-end;justify-content:center}
+#voile.on{display:flex}
+.feuille{background:var(--bg2);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:90vh;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+@media(min-width:700px){#voile{align-items:center}.feuille{border-radius:18px}}
+label{display:block;font-size:11px;color:var(--mut);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.5px}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;background:none;border:none;padding:8px 4px;border-radius:8px;color:var(--mut);font-size:12px;font-weight:600}
+.seg button.on{background:var(--bg3);color:var(--txt);box-shadow:0 0 0 1px var(--line)}
+.couleurs{display:flex;gap:8px;flex-wrap:wrap}.couleurs button{width:30px;height:30px;border-radius:50%;border:3px solid transparent}.couleurs button.on{border-color:#fff}
+.coche{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;font-size:13px}
+.coche input{width:20px;height:20px;flex:none}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#1e293b;border:1px solid var(--line);padding:10px 14px;border-radius:10px;z-index:60;display:none;max-width:90vw;font-size:13px}
+.vide{color:var(--mut);text-align:center;padding:26px 10px}
+@media print{header,nav.tabs,.noprint,#voile{display:none!important}body{background:#fff;color:#000}.card{background:#fff;border-color:#ccc}main{padding:0}}
+</style>
+</head>
+<body>
+<header>
+  <button class="ib" id="retour" title="Retour à la structure">←</button>
+  <h1>⚡ Plan électrique<small id="sousTitre">Chargement…</small></h1>
+  <span id="etat" class="en">…</span>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<main id="main"><div class="vide">Connexion…</div></main>
+<div id="voile"><div class="feuille" id="feuille"></div></div>
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyA1C4RZADsxHZaIaWvVkahW6DrZPEtOCKA",authDomain:"gestimmo-app.firebaseapp.com",projectId:"gestimmo-app",storageBucket:"gestimmo-app.firebasestorage.app",messagingSenderId:"658875106145",appId:"1:658875106145:web:8d797303b2168efbe6bb20"});
+const db=getFirestore(app),auth=getAuth(app);
+const P=new URLSearchParams(location.search);
+window.ELEC_FB={db,doc,getDoc,setDoc,deleteDoc,sid:P.get('id'),ownerParam:P.get('owner')};
+onAuthStateChanged(auth,u=>{
+  if(!u){location.href='index.html';return;}
+  window.ELEC_FB.uid=u.uid;window.ELEC_FB.owner=P.get('owner')||u.uid;
+  window.dispatchEvent(new Event('elec-auth'));
+});
+</script>
+
+<script>
+/* ════════════════════════════════════════════════════════════════════════════
+   PLAN ÉLECTRIQUE — Novimmo
+   Modèle :
+   - tableau.rangees[].disj[]          disjoncteurs (repère R1-D3 calculé)
+   - boites[]                          boîte à l'échelle (l × L mm) + entrées défonçables
+       .entrees[] {id,cote,idx,label,cable,repere,dest:{type:'tableau'|'point'|'boite'|'', disjId|pointId|boiteId+entreeId}}
+       .connexions[] {id,nom,couleur,entrees:[ids]}   = bornes Wago qui relient des entrées
+   - plans[] {id,nom,imgId,points[] {id,x,y,type,label}}
+   Sauvegarde : Firestore users/{owner}/structures/{id}/appdata/elec (+ elecimg_<id> pour
+   chaque image, hors du document principal), avec copie locale si le cloud est indisponible.
+   ════════════════════════════════════════════════════════════════════════════ */
+const MODELES={
+  comble290:{nom:'Boîte de combles 290 × 225 × 102',l:290,L:225,N:6,E:5,S:6,O:5},
+  comble200:{nom:'Boîte de combles 200 × 160',l:200,L:160,N:4,E:3,S:4,O:3},
+  derivation100:{nom:'Boîte de dérivation 100 × 100',l:100,L:100,N:2,E:2,S:2,O:2},
+  libre:{nom:'Dimensions libres',l:250,L:180,N:5,E:4,S:5,O:4}
+};
+const CABLES=['3G1,5 (éclairage / volet)','3G2,5 (prises)','4G1,5 (volet 4 fils)','5G1,5','2×1,5 (commande)','3G6 (spécialisé)','Bus / commande BP','Autre'];
+const COULEURS=['#5ac8d8','#f5a95b','#a78bfa','#4ade80','#f472b6','#facc15','#60a5fa','#fb7185','#2dd4bf','#c084fc'];
+const PTYPES={lumiere:['💡','Point lumineux'],volet:['🪟','Volet roulant'],inter:['🎚️','Interrupteur / BP'],prise:['🔌','Prise'],spec:['⚡','Circuit spécialisé'],autre:['•','Autre']};
+const DTYPES={disj:'Disjoncteur',diff:'Interrupteur différentiel',gen:'Général / autre'};
+const TABS={boites:['🧰','Boîtes'],tableau:['🗄️','Tableau'],plans:['🗺️','Plans'],schema:['🕸️','Schéma']};
+const CLE_LOCALE=()=>'elec_'+(window.ELEC_FB?.sid||'x');
+
+let S=null, ui={tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
+let images={}; // id → dataURL (chargées à la demande)
+
+const uid=()=>Math.random().toString(36).slice(2,10);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tronq=(t,n)=>{t=String(t||'');return t.length>n?t.slice(0,n-1)+'…':t;};
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2600);}
+function vide(){return{v:1,tableau:{rangees:[{id:uid(),disj:[]}]},boites:[],plans:[]};}
+
+/* ── Sauvegarde ─────────────────────────────────────────────────────────── */
+const ref=(nom)=>{const F=window.ELEC_FB;return F.doc(F.db,'users',F.owner,'structures',F.sid,'appdata',nom);};
+function etat(cls,txt){const e=document.getElementById('etat');e.className=cls;e.textContent=txt;}
+let _tSave=null,_cloudOk=true;
+function save(){
+  try{localStorage.setItem(CLE_LOCALE(),JSON.stringify(S));}catch(e){}
+  etat('en','⟳ Enregistrement…');
+  clearTimeout(_tSave);_tSave=setTimeout(saveCloud,700);
+}
+async function saveCloud(){
+  try{
+    await window.ELEC_FB.setDoc(ref('elec'),{json:JSON.stringify(S),maj:new Date().toISOString()});
+    _cloudOk=true;etat('ok','☁ Enregistré');
+  }catch(e){
+    _cloudOk=false;etat('loc','⚠ Sur cet appareil seulement');
+    console.warn('Sauvegarde cloud refusée',e);
+  }
+}
+async function charger(){
+  let cloud=null;
+  try{const sn=await window.ELEC_FB.getDoc(ref('elec'));if(sn.exists())cloud=JSON.parse(sn.data().json||'null');etat('ok','☁ Synchronisé');}
+  catch(e){etat('loc','⚠ Hors ligne');console.warn(e);}
+  let local=null;try{local=JSON.parse(localStorage.getItem(CLE_LOCALE())||'null');}catch(e){}
+  S=cloud||local||vide();
+  if(!cloud&&local)saveCloud();
+}
+async function imageEnregistrer(dataUrl){
+  const id='img'+uid();images[id]=dataUrl;
+  try{localStorage.setItem('elecimg_'+id,dataUrl);}catch(e){}
+  try{await window.ELEC_FB.setDoc(ref('elecimg_'+id),{data:dataUrl});}catch(e){console.warn('Image non envoyée au cloud',e);}
+  return id;
+}
+async function imageCharger(id){
+  if(!id)return null;if(images[id])return images[id];
+  try{const l=localStorage.getItem('elecimg_'+id);if(l)return images[id]=l;}catch(e){}
+  try{const sn=await window.ELEC_FB.getDoc(ref('elecimg_'+id));if(sn.exists())return images[id]=sn.data().data;}catch(e){}
+  return null;
+}
+async function imageSupprimer(id){if(!id)return;delete images[id];try{localStorage.removeItem('elecimg_'+id);}catch(e){}try{await window.ELEC_FB.deleteDoc(ref('elecimg_'+id));}catch(e){}}
+function choisirImage(max=1500){
+  return new Promise(res=>{
+    const i=document.createElement('input');i.type='file';i.accept='image/*';
+    i.onchange=()=>{const f=i.files[0];if(!f)return res(null);const r=new FileReader();
+      r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+        let q=.72,d=c.toDataURL('image/jpeg',q);while(d.length>900000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q);}res(d);};im.src=r.result;};r.readAsDataURL(f);};
+    i.click();
+  });
+}
+
+/* ── Accès aux données ──────────────────────────────────────────────────── */
+function tousDisj(){const r=[];S.tableau.rangees.forEach((rg,ri)=>rg.disj.forEach((d,di)=>r.push({...d,ref:'R'+(ri+1)+'-D'+(di+1)})));return r;}
+const disj=id=>tousDisj().find(d=>d.id===id);
+const disjTxt=d=>d?d.ref+(d.calibre?' · '+d.calibre+(d.type==='diff'?'':' A'):'')+(d.label?' · '+d.label:''):'—';
+function tousPoints(){const r=[];S.plans.forEach(p=>p.points.forEach(pt=>r.push({...pt,plan:p.nom,planId:p.id})));return r;}
+const point=id=>tousPoints().find(p=>p.id===id);
+const pointTxt=p=>p?(PTYPES[p.type]||PTYPES.autre)[0]+' '+(p.label||(PTYPES[p.type]||PTYPES.autre)[1]):'—';
+const boite=id=>S.boites.find(b=>b.id===id);
+const entree=(b,id)=>b&&b.entrees.find(e=>e.id===id);
+const numEntree=(b,e)=>b.entrees.indexOf(e)+1;
+const connexionDe=(b,e)=>b.connexions.find(c=>c.entrees.includes(e.id));
+const estUtilisee=e=>!!(e.label||e.cable||e.dest?.type);
+function destTxt(e){
+  const d=e.dest||{};
+  if(d.type==='tableau')return '🗄️ '+disjTxt(disj(d.disjId));
+  if(d.type==='point')return '📍 '+pointTxt(point(d.pointId));
+  if(d.type==='boite'){const b2=boite(d.boiteId),e2=entree(b2,d.entreeId);return '🧰 '+(b2?b2.nom:'?')+(e2?' · entrée '+numEntree(b2,e2):'');}
+  return '';
+}
+function creerEntrees(m){
+  const r=[];['N','E','S','O'].forEach(c=>{for(let i=0;i<m[c];i++)r.push({id:uid(),cote:c,idx:i,label:'',cable:'',repere:'',dest:{}});});return r;
+}
+/* Lien réciproque entre deux entrées de boîtes différentes */
+function lierBoites(b1,e1,b2id,e2id){
+  delierBoite(b1,e1);
+  const b2=boite(b2id),e2=entree(b2,e2id);if(!b2||!e2)return;
+  delierBoite(b2,e2);
+  e1.dest={type:'boite',boiteId:b2.id,entreeId:e2.id};
+  e2.dest={type:'boite',boiteId:b1.id,entreeId:e1.id};
+  if(!e2.cable)e2.cable=e1.cable;if(!e2.label)e2.label='Liaison '+b1.nom;
+}
+function delierBoite(b,e){
+  if(e.dest?.type!=='boite')return;
+  const b2=boite(e.dest.boiteId),e2=entree(b2,e.dest.entreeId);
+  if(e2&&e2.dest?.type==='boite'&&e2.dest.entreeId===e.id)e2.dest={};
+  e.dest={};
+}
+
+/* ── Dessin d'une boîte (vue de dessus, à l'échelle) ─────────────────────── */
+function svgBoite(b,{interactif=false,mini=false}={}){
+  const W=b.l,H=b.L,m=mini?18:30,ko=Math.max(9,Math.min(16,Math.min(W,H)/12));
+  const vw=W+2*m,vh=H+2*m;
+  const posEntree=e=>{
+    const n=b.entrees.filter(x=>x.cote===e.cote).length,t=(e.idx+1)/(n+1);
+    if(e.cote==='N')return{x:m+W*t,y:m,ix:m+W*t,iy:m+ko*1.6,lx:m+W*t,ly:m-ko-4};
+    if(e.cote==='S')return{x:m+W*t,y:m+H,ix:m+W*t,iy:m+H-ko*1.6,lx:m+W*t,ly:m+H+ko+12};
+    if(e.cote==='O')return{x:m,y:m+H*t,ix:m+ko*1.6,iy:m+H*t,lx:m-ko-6,ly:m+H*t+4};
+    return{x:m+W,y:m+H*t,ix:m+W-ko*1.6,iy:m+H*t,lx:m+W+ko+6,ly:m+H*t+4};
+  };
+  // Bornes Wago : réparties au centre
+  const cx=b.connexions.length;
+  const posCon=(i)=>{const cols=Math.min(cx,3),rows=Math.ceil(cx/cols)||1;const c=i%cols,r=Math.floor(i/cols);return{x:m+W*(c+1)/(cols+1),y:m+H*(r+1)/(rows+1)};};
+  let g=`<svg viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg">`;
+  g+=`<rect x="${m}" y="${m}" width="${W}" height="${H}" rx="10" fill="#1f2a44" stroke="#64748b" stroke-width="2"/>`;
+  g+=`<rect x="${m+6}" y="${m+6}" width="${W-12}" height="${H-12}" rx="7" fill="none" stroke="#334155" stroke-dasharray="4 4"/>`;
+  if(!mini)g+=`<text x="${m+ko*2.4}" y="${m+ko*2.6+10}" font-size="10" fill="#64748b">${b.l} × ${b.L} mm</text>`;
+  // Liaisons entrée → borne
+  b.connexions.forEach((c,i)=>{const p=posCon(i);c.entrees.forEach(eid=>{const e=entree(b,eid);if(!e)return;const q=posEntree(e);
+    g+=`<path d="M${q.ix} ${q.iy} Q ${(q.ix+p.x)/2} ${(q.iy+p.y)/2+(q.cote==='N'?10:0)} ${p.x} ${p.y}" stroke="${c.couleur}" stroke-width="${mini?2.5:3.5}" fill="none" stroke-linecap="round" opacity=".9"/>`;});});
+  b.connexions.forEach((c,i)=>{const p=posCon(i);
+    g+=`<g class="${interactif?'ko':''}" ${interactif?`data-con="${c.id}"`:''}><rect x="${p.x-(mini?9:16)}" y="${p.y-(mini?6:10)}" width="${mini?18:32}" height="${mini?12:20}" rx="4" fill="#0b1222" stroke="${c.couleur}" stroke-width="2.5"/>`+
+      (mini?'':`<text x="${p.x}" y="${p.y+4}" text-anchor="middle" font-size="10" font-weight="700" fill="${c.couleur}">W${i+1}</text><text x="${p.x}" y="${p.y+22}" text-anchor="middle" font-size="9" fill="#cbd5e1">${esc(tronq(c.nom,18))}</text>`)+`</g>`;});
+  // Entrées défonçables
+  b.entrees.forEach((e,i)=>{const q=posEntree(e),c=connexionDe(b,e),us=estUtilisee(e);
+    const fill=c?c.couleur:(us?'#94a3b8':'#0b1222'),sel=ui.select===e.id;
+    g+=`<g class="${interactif?'ko':''}" ${interactif?`data-ent="${e.id}"`:''}><circle cx="${q.x}" cy="${q.y}" r="${ko+(sel?3:0)}" fill="${fill}" stroke="${sel?'#fff':(us?'#e2e8f0':'#64748b')}" stroke-width="${sel?3:2}" ${us?'':'stroke-dasharray="3 2"'}/>`+
+      `<text x="${q.x}" y="${q.y+4}" text-anchor="middle" font-size="${mini?8:11}" font-weight="800" fill="${c||us?'#0b1222':'#94a3b8'}">${i+1}</text>`+
+      (e.dest?.type==='boite'&&!mini?`<circle cx="${q.x+ko*.75}" cy="${q.y-ko*.75}" r="4" fill="#a78bfa"/>`:'')+`</g>`;});
+  return g+'</svg>';
+}
+
+/* ── Navigation ─────────────────────────────────────────────────────────── */
+function rendre(){
+  document.getElementById('tabs').innerHTML=Object.entries(TABS).map(([k,[i,l]])=>`<button class="${ui.tab===k?'on':''}" onclick="ui.tab='${k}';ui.boite=null;ui.plan=null;ui.ajout=false;ui.select=null;rendre()"><b>${i}</b>${l}</button>`).join('');
+  const v={tableau:vTableau,boites:vBoites,plans:vPlans,schema:vSchema}[ui.tab];
+  document.getElementById('main').innerHTML=v();
+  apres.forEach(f=>f());apres=[];
+}
+let apres=[];
+
+/* ── Feuille (formulaires) ──────────────────────────────────────────────── */
+function feuille(titre,corps,{ok,okTxt='Enregistrer',suppr}={}){
+  const v=document.getElementById('voile'),f=document.getElementById('feuille');
+  f.innerHTML=`<div class="row sb"><h2 style="margin:0">${titre}</h2><button class="ib" data-x>✕</button></div><div>${corps}</div>
+   <div class="row" style="margin-top:16px">${suppr?'<button class="btn dan" data-s>Supprimer</button>':''}<span class="f1"></span>${ok?`<button class="btn pri" data-o>${okTxt}</button>`:''}</div>`;
+  v.classList.add('on');
+  const fermer=()=>{v.classList.remove('on');f.innerHTML='';};
+  f.querySelector('[data-x]').onclick=fermer;v.onclick=e=>{if(e.target===v)fermer();};
+  if(ok)f.querySelector('[data-o]').onclick=()=>{if(ok(f)!==false){fermer();save();rendre();}};
+  if(suppr)f.querySelector('[data-s]').onclick=()=>{if(confirm('Supprimer définitivement ?')){suppr();fermer();save();rendre();}};
+  return f;
+}
+const val=(f,n)=>(f.querySelector(`[name="${n}"]`)?.value||'').trim();
+const opts=(o,sel)=>Object.entries(o).map(([k,v])=>`<option value="${k}"${k===sel?' selected':''}>${esc(Array.isArray(v)?v[0]+' '+v[1]:v)}</option>`).join('');
+
+/* ══ BOÎTES ════════════════════════════════════════════════════════════════ */
+function vBoites(){
+  const b=boite(ui.boite);
+  if(!b){
+    let h=`<div class="row sb" style="margin-bottom:12px"><h2 style="margin:0">🧰 Boîtes de dérivation</h2><button class="btn pri" onclick="editBoite()">+ Boîte</button></div>`;
+    if(!S.boites.length)return h+`<div class="card vide">Crée tes boîtes (combles : volets, éclairage, prises…).<br>Chacune est dessinée à l'échelle avec ses entrées défonçables : tu touches une entrée pour dire où va le câble, puis tu crées les connexions Wago entre entrées.</div>`;
+    return h+'<div class="grid">'+S.boites.map(b=>{const us=b.entrees.filter(estUtilisee).length,nc=b.connexions.length,nl=b.entrees.filter(e=>e.dest?.type).length;
+      return `<div class="card bcard" onclick="ui.boite='${b.id}';ui.select=null;rendre()"><div class="row sb"><b>${esc(b.nom)}</b><span class="dot" style="background:${b.couleur}"></span></div><div class="mut">${esc(b.emplacement||'')}</div>${svgBoite(b,{mini:true})}
+      <div class="bstat"><span class="chip">${us}/${b.entrees.length} entrées</span><span class="chip">${nc} connexion${nc>1?'s':''}</span><span class="chip">${nl} reliée${nl>1?'s':''}</span></div></div>`;}).join('')+'</div>';
+  }
+  apres.push(()=>{document.querySelectorAll('#svgb [data-ent]').forEach(el=>el.onclick=()=>editEntree(b.id,el.dataset.ent));document.querySelectorAll('#svgb [data-con]').forEach(el=>el.onclick=()=>editConnexion(b.id,el.dataset.con));});
+  const lst=b.entrees.map((e,i)=>({e,i})).filter(x=>estUtilisee(x.e));
+  return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.boite=null;rendre()">← Boîtes</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>
+  <div class="editeur">
+    <div>
+      <div class="svgwrap" id="svgb">${svgBoite(b,{interactif:true})}</div>
+      <div class="legende"><span>Touche une <b>entrée</b> (rond numéroté) pour la renseigner</span><span><span class="dot" style="background:#a78bfa"></span> reliée à une autre boîte</span><span>W = borne Wago (connexion)</span></div>
+      <div class="row noprint" style="margin-top:10px"><button class="btn pri" onclick="editConnexion('${b.id}')">+ Connexion (Wago)</button><button class="btn" onclick="photoBoite('${b.id}')">📷 ${b.photoId?'Photo':'Ajouter une photo'}</button></div>
+      <div id="photoB" style="margin-top:10px"></div>
+    </div>
+    <div>
+      <div class="card"><h2>🔗 Connexions <span class="mut">(${b.connexions.length})</span></h2>
+        ${b.connexions.length?b.connexions.map((c,i)=>`<div class="lst"><div class="it" onclick="editConnexion('${b.id}','${c.id}')"><div class="num" style="background:${c.couleur}">W${i+1}</div><div class="f1"><b>${esc(c.nom||'Connexion')}</b><div class="chain">Entrées ${c.entrees.map(id=>numEntree(b,entree(b,id))).filter(Boolean).join(', ')||'—'}</div>${resumeConnexion(b,c)}</div></div></div>`).join(''):'<div class="mut">Une connexion = les entrées reliées ensemble dans la boîte (même borne Wago). Ex : arrivée du disjoncteur + départs vers 3 volets.</div>'}
+      </div>
+      <div class="card"><h2>🔌 Entrées utilisées <span class="mut">(${lst.length}/${b.entrees.length})</span></h2>
+        <div class="lst">${lst.length?lst.map(({e,i})=>{const c=connexionDe(b,e);return `<div class="it" onclick="editEntree('${b.id}','${e.id}')"><div class="num" style="background:${c?c.couleur:'#94a3b8'}">${i+1}</div><div class="f1"><b>${esc(e.label||'Sans nom')}</b>${e.cable?` <span class="mut">${esc(e.cable.split(' ')[0])}</span>`:''}${e.repere?` <span class="chip">${esc(e.repere)}</span>`:''}<div class="chain">${destTxt(e)||'<span class="warn">destination non définie</span>'}${c?' · W'+(b.connexions.indexOf(c)+1):''}</div></div></div>`;}).join(''):'<div class="mut">Aucune entrée renseignée.</div>'}</div>
+      </div>
+    </div>
+  </div>`;
+}
+function resumeConnexion(b,c){
+  const src=[],dst=[];
+  c.entrees.forEach(id=>{const e=entree(b,id);if(!e)return;const d=e.dest||{};if(d.type==='tableau')src.push('🗄️ '+(disj(d.disjId)?.ref||'?'));else if(d.type==='point')dst.push(pointTxt(point(d.pointId)));else if(d.type==='boite')dst.push('🧰 '+(boite(d.boiteId)?.nom||'?'));});
+  if(!src.length&&!dst.length)return '';
+  return `<div class="chain">${src.join(', ')||'<span class="warn">pas d\'arrivée</span>'} → ${dst.join(', ')||'…'}</div>`;
+}
+function editBoite(id){
+  const b=id?boite(id):null;
+  const f=feuille(b?'Boîte':'Nouvelle boîte',`
+    <label>Nom</label><input name="nom" value="${esc(b?.nom||'')}" placeholder="Boîte volets combles">
+    <label>Emplacement</label><input name="emp" value="${esc(b?.emplacement||'')}" placeholder="Combles, au-dessus du couloir">
+    ${b?'':`<label>Modèle</label><select name="mod">${Object.entries(MODELES).map(([k,m])=>`<option value="${k}">${esc(m.nom)}</option>`).join('')}</select>`}
+    <label>Dimensions intérieures (mm)</label><div class="row"><input name="l" type="number" value="${b?.l||290}" style="flex:1"><span>×</span><input name="L" type="number" value="${b?.L||225}" style="flex:1"></div>
+    <label>Entrées défonçables par côté (haut · droite · bas · gauche)</label><div class="row">${['N','E','S','O'].map(c=>`<input name="n${c}" type="number" min="0" max="14" value="${b?b.entrees.filter(e=>e.cote===c).length:MODELES.comble290[c]}" style="flex:1">`).join('')}</div>
+    ${b?'<div class="mut" style="margin-top:6px">Réduire un côté supprime ses dernières entrées (et leurs liens).</div>':''}
+    <label>Couleur</label><div class="couleurs" id="cl">${COULEURS.map(c=>`<button type="button" style="background:${c}" class="${(b?.couleur||COULEURS[S.boites.length%COULEURS.length])===c?'on':''}" data-c="${c}"></button>`).join('')}</div>`,
+  {ok:f=>{
+    const nb=Object.fromEntries(['N','E','S','O'].map(c=>[c,Math.max(0,Math.min(14,+val(f,'n'+c)||0))]));
+    const couleur=f.querySelector('#cl .on')?.dataset.c||COULEURS[0];
+    if(b){
+      Object.assign(b,{nom:val(f,'nom')||b.nom,emplacement:val(f,'emp'),l:+val(f,'l')||b.l,L:+val(f,'L')||b.L,couleur});
+      ['N','E','S','O'].forEach(c=>{const cur=b.entrees.filter(e=>e.cote===c);
+        if(nb[c]<cur.length)cur.slice(nb[c]).forEach(e=>{delierBoite(b,e);b.connexions.forEach(x=>x.entrees=x.entrees.filter(z=>z!==e.id));b.entrees=b.entrees.filter(z=>z!==e);});
+        for(let i=cur.length;i<nb[c];i++)b.entrees.push({id:uid(),cote:c,idx:i,label:'',cable:'',repere:'',dest:{}});});
+      const ordre={N:0,E:1,S:2,O:3};b.entrees.sort((x,y)=>ordre[x.cote]-ordre[y.cote]||x.idx-y.idx);
+    } else {
+      const n={id:uid(),nom:val(f,'nom')||'Boîte '+(S.boites.length+1),emplacement:val(f,'emp'),l:+val(f,'l')||290,L:+val(f,'L')||225,couleur,entrees:creerEntrees(nb),connexions:[]};
+      S.boites.push(n);ui.boite=n.id;
+    }
+  },suppr:b?()=>{b.entrees.forEach(e=>delierBoite(b,e));imageSupprimer(b.photoId);S.boites=S.boites.filter(x=>x!==b);ui.boite=null;}:null});
+  f.querySelectorAll('#cl button').forEach(x=>x.onclick=()=>{f.querySelectorAll('#cl button').forEach(y=>y.classList.remove('on'));x.classList.add('on');});
+  const sel=f.querySelector('[name=mod]');
+  if(sel)sel.onchange=()=>{const m=MODELES[sel.value];f.querySelector('[name=l]').value=m.l;f.querySelector('[name=L]').value=m.L;['N','E','S','O'].forEach(c=>f.querySelector('[name=n'+c+']').value=m[c]);};
+}
+function editEntree(bid,eid){
+  const b=boite(bid),e=entree(b,eid);if(!e)return;
+  ui.select=eid;rendre();
+  const n=numEntree(b,e),d=e.dest||{};
+  const autres=S.boites.filter(x=>x.id!==b.id);
+  const c=connexionDe(b,e);
+  const f=feuille(`Entrée n°${n} <span class="mut">· ${esc(b.nom)}</span>`,`
+    <label>Désignation</label><input name="label" value="${esc(e.label)}" placeholder="Volet baie séjour, arrivée R1-D5…">
+    <label>Câble</label><select name="cable"><option value="">—</option>${CABLES.map(x=>`<option${x===e.cable?' selected':''}>${x}</option>`).join('')}</select>
+    <label>Repère / étiquette sur le câble</label><input name="repere" value="${esc(e.repere)}" placeholder="V3, gaine grise…">
+    <label>Ce câble va vers</label>
+    <div class="seg" id="dt">${[['','Non défini'],['tableau','🗄️ Tableau'],['point','📍 Point du plan'],['boite','🧰 Autre boîte']].map(([k,l])=>`<button type="button" data-t="${k}" class="${(d.type||'')===k?'on':''}">${l}</button>`).join('')}</div>
+    <div id="dz"></div>
+    <label>Connexion dans la boîte (borne Wago)</label>
+    <select name="con"><option value="">— aucune —</option>${b.connexions.map((x,i)=>`<option value="${x.id}"${x===c?' selected':''}>W${i+1} · ${esc(x.nom||'Connexion')}</option>`).join('')}<option value="__new">+ Nouvelle connexion…</option></select>`,
+  {ok:f=>{
+    e.label=val(f,'label');e.cable=val(f,'cable');e.repere=val(f,'repere');
+    const t=f.querySelector('#dt .on')?.dataset.t||'';
+    if(t==='boite'){const [b2,e2]=(val(f,'dboite')||'|').split('|');if(b2&&e2)lierBoites(b,e,b2,e2);else{toast('Choisis la boîte et son entrée');return false;}}
+    else{delierBoite(b,e);e.dest=t==='tableau'?{type:'tableau',disjId:val(f,'ddisj')}:t==='point'?{type:'point',pointId:val(f,'dpoint')}:{};}
+    let con=val(f,'con');
+    b.connexions.forEach(x=>x.entrees=x.entrees.filter(z=>z!==e.id));
+    if(con==='__new'){const nc={id:uid(),nom:e.label||'Connexion',couleur:COULEURS[b.connexions.length%COULEURS.length],entrees:[e.id]};b.connexions.push(nc);}
+    else if(con){const x=b.connexions.find(z=>z.id===con);if(x)x.entrees.push(e.id);}
+    ui.select=null;
+  },okTxt:'Enregistrer'});
+  const zone=f.querySelector('#dz');
+  const dessinerZone=t=>{
+    const dj=tousDisj(),pts=tousPoints();
+    zone.innerHTML=t==='tableau'?(dj.length?`<label>Disjoncteur</label><select name="ddisj">${dj.map(x=>`<option value="${x.id}"${x.id===d.disjId?' selected':''}>${esc(disjTxt(x))}</option>`).join('')}</select>`:'<div class="mut" style="margin-top:8px">Crée d\'abord les disjoncteurs dans l\'onglet Tableau.</div>')
+     :t==='point'?(pts.length?`<label>Point</label><select name="dpoint">${pts.map(x=>`<option value="${x.id}"${x.id===d.pointId?' selected':''}>${esc(x.plan+' · '+pointTxt(x))}</option>`).join('')}</select>`:'<div class="mut" style="margin-top:8px">Importe un plan et place des points dans l\'onglet Plans.</div>')
+     :t==='boite'?(autres.length?`<label>Boîte et entrée d'arrivée</label><select name="dboite"><option value="">—</option>${autres.map(x=>`<optgroup label="${esc(x.nom)}">${x.entrees.map((y,i)=>`<option value="${x.id}|${y.id}"${y.id===d.entreeId?' selected':''}>${esc(x.nom)} · entrée ${i+1}${y.label?' — '+esc(y.label):(estUtilisee(y)?'':' (libre)')}</option>`).join('')}</optgroup>`).join('')}</select><div class="mut" style="margin-top:6px">Le lien est créé dans les deux boîtes.</div>`:'<div class="mut" style="margin-top:8px">Crée une deuxième boîte pour les relier.</div>')
+     :'';
+  };
+  dessinerZone(d.type||'');
+  f.querySelectorAll('#dt button').forEach(x=>x.onclick=()=>{f.querySelectorAll('#dt button').forEach(y=>y.classList.remove('on'));x.classList.add('on');dessinerZone(x.dataset.t);});
+  const fermerOrig=document.getElementById('voile').onclick;
+}
+function editConnexion(bid,cid){
+  const b=boite(bid),c=cid?b.connexions.find(x=>x.id===cid):null;
+  const coul=c?.couleur||COULEURS[b.connexions.length%COULEURS.length];
+  const f=feuille(c?'Connexion (borne Wago)':'Nouvelle connexion',`
+    <label>Nom du circuit</label><input name="nom" value="${esc(c?.nom||'')}" placeholder="Volets RDC, éclairage séjour…">
+    <label>Couleur</label><div class="couleurs" id="cl">${COULEURS.map(x=>`<button type="button" style="background:${x}" class="${x===coul?'on':''}" data-c="${x}"></button>`).join('')}</div>
+    <label>Entrées reliées ensemble</label>
+    ${b.entrees.map((e,i)=>{const autre=connexionDe(b,e);return `<label class="coche" style="text-transform:none;letter-spacing:0;margin:0 0 6px;color:var(--txt)"><input type="checkbox" value="${e.id}"${c&&c.entrees.includes(e.id)?' checked':''}><span class="num" style="background:${autre?autre.couleur:'#94a3b8'}">${i+1}</span><span class="f1">${esc(e.label||'(libre)')}<span class="mut" style="display:block">${destTxt(e)}${autre&&autre!==c?' · déjà dans '+esc(autre.nom):''}</span></span></label>`;}).join('')}`,
+  {ok:f=>{
+    const ids=[...f.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value);
+    if(ids.length<2&&!confirm('Une connexion relie normalement au moins 2 entrées. Enregistrer quand même ?'))return false;
+    b.connexions.forEach(x=>{if(x!==c)x.entrees=x.entrees.filter(z=>!ids.includes(z));});
+    const couleur=f.querySelector('#cl .on')?.dataset.c||coul;
+    if(c)Object.assign(c,{nom:val(f,'nom'),couleur,entrees:ids});
+    else b.connexions.push({id:uid(),nom:val(f,'nom')||'Connexion '+(b.connexions.length+1),couleur,entrees:ids});
+  },suppr:c?()=>{b.connexions=b.connexions.filter(x=>x!==c);}:null});
+  f.querySelectorAll('#cl button').forEach(x=>x.onclick=()=>{f.querySelectorAll('#cl button').forEach(y=>y.classList.remove('on'));x.classList.add('on');});
+}
+async function photoBoite(bid){
+  const b=boite(bid);
+  if(b.photoId){
+    const im=await imageCharger(b.photoId);
+    const f=feuille('Photo de la boîte',`${im?`<img src="${im}" style="width:100%;border-radius:10px">`:'<div class="mut">Photo introuvable.</div>'}<div class="row" style="margin-top:10px"><button class="btn" id="rp">📷 Remplacer</button></div>`,{suppr:()=>{imageSupprimer(b.photoId);delete b.photoId;}});
+    f.querySelector('#rp').onclick=async()=>{const d=await choisirImage();if(!d)return;await imageSupprimer(b.photoId);b.photoId=await imageEnregistrer(d);save();document.getElementById('voile').classList.remove('on');rendre();};
+    return;
+  }
+  const d=await choisirImage();if(!d)return;
+  b.photoId=await imageEnregistrer(d);save();rendre();toast('Photo enregistrée');
+}
+
+/* ══ TABLEAU ═══════════════════════════════════════════════════════════════ */
+function usagesDisj(id){const r=[];S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.type==='tableau'&&e.dest.disjId===id)r.push({b,e});}));return r;}
+function vTableau(){
+  const t=S.tableau;
+  let h=`<div class="row sb" style="margin-bottom:12px"><h2 style="margin:0">🗄️ Tableau électrique</h2><button class="btn" onclick="S.tableau.rangees.push({id:uid(),disj:[]});save();rendre()">+ Rangée</button></div>`;
+  t.rangees.forEach((rg,ri)=>{
+    h+=`<div class="card"><div class="row sb"><b>Rangée ${ri+1}</b><div class="row"><button class="btn sm pri" onclick="editDisj('${rg.id}')">+ Module</button>${t.rangees.length>1?`<button class="btn sm dan" onclick="supprRangee('${rg.id}')">✕</button>`:''}</div></div><div class="rail">`;
+    if(!rg.disj.length)h+='<div class="mut" style="padding:8px 0">Aucun module.</div>';
+    rg.disj.forEach((d,di)=>{const u=usagesDisj(d.id).length;
+      h+=`<div class="mod ${d.type==='diff'?'diff':d.type==='gen'?'gen':''}" onclick="editDisj('${rg.id}','${d.id}')"><div class="ref">D${di+1}</div><div class="cal">${esc(d.calibre||'?')}${d.type==='diff'?'':'A'}</div><div class="lab">${esc(d.label||'—')}</div>${u?`<div class="use">${u} départ${u>1?'s':''}</div>`:''}</div>`;});
+    h+='</div></div>';
+  });
+  return h+`<div class="mut">Repère automatique : <b>R1-D5</b> = 5e module de la 1re rangée. Relie ensuite les arrivées de tes boîtes à ces disjoncteurs.</div>`;
+}
+function editDisj(rid,did){
+  const rg=S.tableau.rangees.find(r=>r.id===rid),d=did?rg.disj.find(x=>x.id===did):null;
+  const u=d?usagesDisj(d.id):[];
+  feuille(d?'Module':'Nouveau module',`
+    <label>Type</label><select name="type">${opts(DTYPES,d?.type||'disj')}</select>
+    <label>Calibre</label><input name="cal" inputmode="decimal" value="${esc(d?.calibre||'')}" placeholder="16 (A) ou 40A/30mA">
+    <label>Circuit</label><input name="lab" value="${esc(d?.label||'')}" placeholder="Volets RDC">
+    ${u.length?`<div class="card" style="margin-top:12px"><b>Alimente</b>${u.map(({b,e})=>`<div class="chain">🧰 ${esc(b.nom)} · entrée ${numEntree(b,e)}${e.label?' — '+esc(e.label):''}</div>`).join('')}</div>`:''}`,
+  {ok:f=>{const x={type:val(f,'type'),calibre:val(f,'cal'),label:val(f,'lab')};if(d)Object.assign(d,x);else rg.disj.push({id:uid(),...x});},
+   suppr:d?()=>{rg.disj=rg.disj.filter(x=>x!==d);S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.disjId===d.id)e.dest={};}));}:null});
+}
+function supprRangee(id){const rg=S.tableau.rangees.find(r=>r.id===id);if(!confirm('Supprimer la rangée et ses '+rg.disj.length+' module(s) ?'))return;
+  const ids=rg.disj.map(d=>d.id);S.boites.forEach(b=>b.entrees.forEach(e=>{if(ids.includes(e.dest?.disjId))e.dest={};}));S.tableau.rangees=S.tableau.rangees.filter(r=>r!==rg);save();rendre();}
+
+/* ══ PLANS ═════════════════════════════════════════════════════════════════ */
+function usagesPoint(id){const r=[];S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.type==='point'&&e.dest.pointId===id)r.push({b,e});}));return r;}
+function vPlans(){
+  const p=S.plans.find(x=>x.id===ui.plan);
+  if(!p){
+    let h=`<div class="row sb" style="margin-bottom:12px"><h2 style="margin:0">🗺️ Plans</h2><button class="btn pri" onclick="nouveauPlan()">+ Plan</button></div>`;
+    if(!S.plans.length)return h+'<div class="card vide">Importe une image de plan (capture, photo ou export PDF) par niveau ou par logement, puis place tes points : volets, points lumineux, prises…</div>';
+    apres.push(()=>S.plans.forEach(async x=>{const im=await imageCharger(x.imgId);const el=document.getElementById('mini-'+x.id);if(el&&im)el.src=im;}));
+    return h+'<div class="grid">'+S.plans.map(x=>`<div class="card bcard" onclick="ui.plan='${x.id}';ui.ajout=false;rendre()"><img id="mini-${x.id}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#000"><div class="row sb" style="margin-top:6px"><b>${esc(x.nom)}</b><span class="chip">${x.points.length} pts</span></div></div>`).join('')+'</div>';
+  }
+  apres.push(async()=>{
+    const im=await imageCharger(p.imgId);const img=document.getElementById('imgplan');if(img&&im)img.src=im;
+    brancherPlan(p);
+  });
+  return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.plan=null;rendre()">← Plans</button><h2 class="f1" style="margin:0">${esc(p.nom)}</h2><button class="btn sm" onclick="editPlan('${p.id}')">⚙︎</button></div>
+  <div class="row noprint" style="margin-bottom:8px"><button class="btn ${ui.ajout?'pri':''}" onclick="ui.ajout=!ui.ajout;rendre()">${ui.ajout?'✓ Touche le plan…':'+ Placer un point'}</button><select style="width:auto" onchange="ui.typeAjout=this.value">${opts(PTYPES,ui.typeAjout)}</select><span class="f1"></span><button class="btn sm" onclick="ui.zoom=Math.max(100,ui.zoom-50);rendre()">−</button><span class="mut">${ui.zoom}%</span><button class="btn sm" onclick="ui.zoom=Math.min(400,ui.zoom+50);rendre()">+</button></div>
+  <div class="edwrap ${ui.ajout?'ajout':''}" id="edp"><div class="edin" style="width:${ui.zoom}%"><img id="imgplan" draggable="false" alt="">
+  ${p.points.map(pt=>{const u=usagesPoint(pt.id);return `<div class="pt ${u.length?'ok':''}" data-id="${pt.id}" style="left:${pt.x}%;top:${pt.y}%;--c:${u.length?u[0].b.couleur:'#fff'}">${(PTYPES[pt.type]||PTYPES.autre)[0]}</div>`;}).join('')}</div></div>
+  <div class="mut noprint" style="margin:6px 0 12px">Pointillés = point pas encore relié à une boîte. Glisse un point pour le déplacer.</div>
+  <div class="card"><h2>Points (${p.points.length})</h2><div class="lst">${p.points.map(pt=>{const u=usagesPoint(pt.id);return `<div class="it" onclick="editPoint('${p.id}','${pt.id}')"><div class="num" style="background:#fff">${(PTYPES[pt.type]||PTYPES.autre)[0]}</div><div class="f1"><b>${esc(pt.label||(PTYPES[pt.type]||PTYPES.autre)[1])}</b><div class="chain">${u.length?u.map(({b,e})=>'🧰 '+esc(b.nom)+' · entrée '+numEntree(b,e)).join(' / '):'<span class="warn">non relié</span>'}</div></div></div>`;}).join('')||'<div class="mut">Aucun point.</div>'}</div></div>`;
+}
+function brancherPlan(p){
+  const ed=document.getElementById('edp');if(!ed)return;const inn=ed.querySelector('.edin');
+  const pc=ev=>{const r=inn.getBoundingClientRect();return{x:+Math.max(0,Math.min(100,(ev.clientX-r.left)/r.width*100)).toFixed(2),y:+Math.max(0,Math.min(100,(ev.clientY-r.top)/r.height*100)).toFixed(2)};};
+  inn.addEventListener('click',ev=>{if(ev.target.closest('.pt')||!ui.ajout)return;const q=pc(ev);const pt={id:uid(),x:q.x,y:q.y,type:ui.typeAjout,label:''};p.points.push(pt);save();editPoint(p.id,pt.id,true);});
+  inn.querySelectorAll('.pt').forEach(el=>{let st=null;
+    el.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();st={x:ev.clientX,y:ev.clientY,m:false};el.setPointerCapture(ev.pointerId);});
+    el.addEventListener('pointermove',ev=>{if(!st)return;if(Math.hypot(ev.clientX-st.x,ev.clientY-st.y)>8)st.m=true;if(st.m){const q=pc(ev);el.style.left=q.x+'%';el.style.top=q.y+'%';}});
+    el.addEventListener('pointerup',ev=>{if(!st)return;const m=st.m;st=null;if(m){const q=pc(ev);const pt=p.points.find(z=>z.id===el.dataset.id);pt.x=q.x;pt.y=q.y;save();}else editPoint(p.id,el.dataset.id);});
+    el.addEventListener('pointercancel',()=>st=null);});
+}
+async function nouveauPlan(){const d=await choisirImage(2000);if(!d)return;const nom=prompt('Nom du plan (ex. RDC Logement A)','Plan '+(S.plans.length+1));
+  const p={id:uid(),nom:nom||'Plan',imgId:await imageEnregistrer(d),points:[]};S.plans.push(p);ui.plan=p.id;ui.ajout=true;save();rendre();}
+function editPlan(id){const p=S.plans.find(x=>x.id===id);
+  const f=feuille('Plan',`<label>Nom</label><input name="nom" value="${esc(p.nom)}"><button class="btn" id="rimg" style="margin-top:12px">🖼️ Remplacer l'image</button><div class="mut" style="margin-top:6px">Les points gardent leur position relative : remplace seulement par le même plan cadré pareil.</div>`,
+  {ok:f=>{p.nom=val(f,'nom')||p.nom;},suppr:()=>{const ids=p.points.map(x=>x.id);S.boites.forEach(b=>b.entrees.forEach(e=>{if(ids.includes(e.dest?.pointId))e.dest={};}));imageSupprimer(p.imgId);S.plans=S.plans.filter(x=>x!==p);ui.plan=null;}});
+  f.querySelector('#rimg').onclick=async()=>{const d=await choisirImage(2000);if(!d)return;await imageSupprimer(p.imgId);p.imgId=await imageEnregistrer(d);save();document.getElementById('voile').classList.remove('on');rendre();};}
+function editPoint(pid,ptid,nouveau){
+  const p=S.plans.find(x=>x.id===pid),pt=p.points.find(x=>x.id===ptid),u=usagesPoint(ptid);
+  feuille(nouveau?'Nouveau point':'Point',`<label>Type</label><select name="type">${opts(PTYPES,pt.type)}</select><label>Désignation</label><input name="lab" value="${esc(pt.label)}" placeholder="Volet baie séjour">
+   <div class="card" style="margin-top:12px"><b>Alimenté par</b>${u.length?u.map(({b,e})=>{const c=connexionDe(b,e);const arr=c?c.entrees.map(id=>entree(b,id)).find(x=>x?.dest?.type==='tableau'):null;return `<div class="chain">🧰 ${esc(b.nom)} · entrée ${numEntree(b,e)}${c?' · '+esc(c.nom):''}${arr?' ← 🗄️ '+esc(disjTxt(disj(arr.dest.disjId))):''}</div>`;}).join(''):'<div class="mut">Pas encore relié : ouvre la boîte, touche l\'entrée concernée et choisis « Point du plan ».</div>'}</div>`,
+  {ok:f=>{pt.type=val(f,'type');pt.label=val(f,'lab');},suppr:()=>{p.points=p.points.filter(x=>x!==pt);S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.pointId===pt.id)e.dest={};}));},okTxt:nouveau?'Ajouter':'Enregistrer'});
+}
+
+/* ══ SCHÉMA ════════════════════════════════════════════════════════════════ */
+function vSchema(){
+  if(!S.boites.length)return '<div class="card vide">Le schéma se construit tout seul à partir de tes boîtes.</div>';
+  // Colonnes : disjoncteurs | boîtes (une ligne par connexion, + entrées isolées) | points
+  const X1=14,W1=200,X2=300,W2=300,X3=700,W3=210,W=930,RH=26;
+  let y=56;const lignes=[];const boxes=[];
+  S.boites.forEach(b=>{
+    const top=y;y+=34;
+    const groupes=b.connexions.map(c=>({c,ents:c.entrees.map(id=>entree(b,id)).filter(Boolean)}));
+    b.entrees.filter(e=>estUtilisee(e)&&!connexionDe(b,e)).forEach(e=>groupes.push({c:null,ents:[e]}));
+    groupes.forEach(g=>{lignes.push({b,g,y:y+RH/2});y+=RH;});
+    if(!groupes.length)y+=RH;
+    boxes.push({b,top,bot:y+6});y+=22;
+  });
+  const placer=(cle,extr)=>{const ids=[],pos={};lignes.forEach(l=>l.g.ents.forEach(e=>{const v=extr(e);if(v&&!ids.includes(v))ids.push(v);}));let yy=56;
+    ids.forEach(id=>{const l=lignes.find(l=>l.g.ents.some(e=>extr(e)===id));const t=Math.max(yy,l.y-13);pos[id]=t+13;yy=t+32;});return{ids,pos,fin:yy};};
+  const D=placer('d',e=>e.dest?.type==='tableau'?e.dest.disjId:null),P=placer('p',e=>e.dest?.type==='point'?e.dest.pointId:null);
+  const H=Math.max(y,D.fin,P.fin)+10;
+  const courbe=(x0,y0,x1,y1,c,das)=>`<path d="M${x0} ${y0} C${x0+60} ${y0},${x1-60} ${y1},${x1} ${y1}" stroke="${c}" stroke-width="2.2" fill="none" opacity=".9"${das?' stroke-dasharray="6 4"':''}/>`;
+  let g=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="font-family:system-ui,sans-serif">`;
+  g+=`<text x="${X1}" y="28" font-size="11" font-weight="700" fill="#8b9ab4" letter-spacing="1">TABLEAU</text><text x="${X2}" y="28" font-size="11" font-weight="700" fill="#8b9ab4" letter-spacing="1">BOÎTES · CONNEXIONS</text><text x="${X3}" y="28" font-size="11" font-weight="700" fill="#8b9ab4" letter-spacing="1">POINTS DU PLAN</text>`;
+  lignes.forEach(l=>{const col=l.g.c?.couleur||l.b.couleur;l.g.ents.forEach(e=>{
+    if(e.dest?.type==='tableau'&&D.pos[e.dest.disjId]!=null)g+=courbe(X1+W1,D.pos[e.dest.disjId],X2,l.y,col);
+    if(e.dest?.type==='point'&&P.pos[e.dest.pointId]!=null)g+=courbe(X2+W2,l.y,X3,P.pos[e.dest.pointId],col);});});
+  // Liaisons entre boîtes : arcs dans la marge gauche des boîtes
+  const vus=new Set();
+  lignes.forEach(l=>l.g.ents.forEach(e=>{if(e.dest?.type!=='boite')return;const k=[e.id,e.dest.entreeId].sort().join();if(vus.has(k))return;vus.add(k);
+    const cible=lignes.find(z=>z.b.id===e.dest.boiteId&&z.g.ents.some(x=>x.id===e.dest.entreeId));if(!cible)return;
+    const xm=X2-30-Math.min(60,Math.abs(cible.y-l.y)/6);g+=`<path d="M${X2} ${l.y} C${xm} ${l.y},${xm} ${cible.y},${X2} ${cible.y}" stroke="#a78bfa" stroke-width="2.4" fill="none" stroke-dasharray="6 4"/>`;}));
+  D.ids.forEach(id=>{const d=disj(id);if(!d)return;const yc=D.pos[id];g+=`<rect x="${X1}" y="${yc-12}" width="${W1}" height="24" rx="6" fill="#18233b" stroke="#475569"/><text x="${X1+8}" y="${yc+4}" font-size="12" font-weight="800" fill="#e5ecf6">${esc(d.ref)}</text><text x="${X1+62}" y="${yc+4}" font-size="11" fill="#cbd5e1">${esc(tronq((d.calibre?d.calibre+(d.type==='diff'?'':'A')+' ':'')+(d.label||''),22))}</text>`;});
+  boxes.forEach(({b,top,bot})=>{g+=`<rect x="${X2}" y="${top}" width="${W2}" height="${bot-top}" rx="10" fill="#111a2e" stroke="${b.couleur}" stroke-width="1.6"/><text x="${X2+10}" y="${top+21}" font-size="12.5" font-weight="800" fill="${b.couleur}">🧰 ${esc(tronq(b.nom,30))}</text>`;});
+  lignes.forEach(l=>{const c=l.g.c,col=c?.couleur||'#94a3b8';const nums=l.g.ents.map(e=>numEntree(l.b,e)).join(',');
+    g+=`<circle cx="${X2}" cy="${l.y}" r="4" fill="${col}"/><circle cx="${X2+W2}" cy="${l.y}" r="4" fill="${col}"/><rect x="${X2+10}" y="${l.y-8}" width="26" height="16" rx="4" fill="none" stroke="${col}"/><text x="${X2+23}" y="${l.y+4}" text-anchor="middle" font-size="9" font-weight="800" fill="${col}">${c?'W'+(l.b.connexions.indexOf(c)+1):'—'}</text>`+
+      `<text x="${X2+44}" y="${l.y+4}" font-size="11.5" fill="#e5ecf6">${esc(tronq(c?c.nom:(l.g.ents[0].label||'Entrée'),24))}</text><text x="${X2+W2-10}" y="${l.y+4}" text-anchor="end" font-size="10" fill="#8b9ab4">e. ${nums}</text>`;});
+  P.ids.forEach(id=>{const p=point(id);if(!p)return;const yc=P.pos[id];g+=`<rect x="${X3}" y="${yc-12}" width="${W3}" height="24" rx="6" fill="#18233b" stroke="#475569"/><text x="${X3+8}" y="${yc+4}" font-size="11.5" fill="#e5ecf6">${esc(tronq(pointTxt(p),28))}</text>`;});
+  g+='</svg>';
+  // Fiche des circuits
+  const rows=[];S.boites.forEach(b=>b.entrees.forEach((e,i)=>{if(!estUtilisee(e))return;const c=connexionDe(b,e);rows.push(`<tr><td><b>${esc(b.nom)}</b><div class="mut">entrée ${i+1}</div></td><td>${esc(e.label||'—')}${e.repere?' <span class="chip">'+esc(e.repere)+'</span>':''}<div class="mut">${esc(e.cable||'')}</div></td><td>${c?`<span class="dot" style="background:${c.couleur}"></span> W${b.connexions.indexOf(c)+1} ${esc(c.nom)}`:'—'}</td><td>${destTxt(e)||'<span class="warn">à définir</span>'}</td></tr>`);}));
+  return `<div class="row sb noprint" style="margin-bottom:10px"><h2 style="margin:0">🕸️ Schéma général</h2><button class="btn sm" onclick="print()">🖨️ Imprimer</button></div>
+  <div class="schema">${g}</div><div class="legende"><span><span class="dot" style="background:#a78bfa"></span> pointillés violets = liaison entre deux boîtes</span><span>Fais défiler sur le côté sur téléphone</span></div>
+  <div class="card" style="margin-top:12px"><h2>📋 Fiche des circuits</h2><div style="overflow-x:auto"><table class="t"><tr><th>Boîte</th><th>Câble</th><th>Connexion</th><th>Va vers</th></tr>${rows.join('')}</table></div></div>`;
+}
+
+/* ── Démarrage ──────────────────────────────────────────────────────────── */
+window.addEventListener('elec-auth',async()=>{
+  const F=window.ELEC_FB;
+  if(!F.sid){location.href='dashboard.html';return;}
+  document.getElementById('retour').onclick=()=>{location.href='structure.html?id='+encodeURIComponent(F.sid)+(F.ownerParam?'&owner='+encodeURIComponent(F.ownerParam):'');};
+  try{const sn=await F.getDoc(F.doc(F.db,'users',F.owner,'structures',F.sid));document.getElementById('sousTitre').textContent=sn.exists()?(sn.data().nom||''):'';}catch(e){document.getElementById('sousTitre').textContent='';}
+  await charger();
+  rendre();
+});
+</script>
+</body>
+</html>
