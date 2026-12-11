@@ -596,5 +596,26 @@ window.addEventListener('elec-auth',async()=>{
   rendre();
 });
 </script>
+<script>
+// Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
+// version plus récente est en ligne : un appui recharge la page en contournant le cache.
+const APP_VERSION='2026-12-11.4';
+(function(){
+  const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
+  async function verif(){
+    try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
+      if(j&&j.v&&plusRecente(j.v,APP_VERSION)&&!document.getElementById('maj-b')){
+        const b=document.createElement('div');b.id='maj-b';
+        b.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:70;max-width:520px;margin:auto;background:#12324a;border:1px solid #5ac8d8;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:13px;box-shadow:0 8px 24px #0008';
+        b.innerHTML='<div style="flex:1"><b style="color:#5ac8d8">🔄 Nouvelle version disponible</b><div style="font-size:12px;opacity:.85"></div></div><button style="background:#5ac8d8;color:#06202b;border:none;border-radius:8px;padding:9px 12px;font-weight:700">Mettre à jour</button>';
+        b.querySelector('div div').textContent=j.note||'';
+        b.querySelector('button').onclick=()=>{const u=new URL(location.href);u.searchParams.set('v',j.v);location.replace(u.toString());};
+        document.body.appendChild(b);
+      }}catch(e){}
+  }
+  setTimeout(verif,2500);setInterval(verif,5*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verif();});
+})();
+</script>
 </body>
 </html>
