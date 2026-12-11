@@ -123,12 +123,12 @@ onAuthStateChanged(auth,u=>{
    ════════════════════════════════════════════════════════════════════════════ */
 // Entrées défonçables par côté, sur deux niveaux : [niveau haut, niveau bas]
 const MODELES={
-  comble290:{nom:'Boîte de combles 290 × 225 × 102 (2 niveaux)',l:290,L:225,N:[5,5],E:[4,4],S:[5,5],O:[4,4]},
-  comble200:{nom:'Boîte de combles 200 × 160 (2 niveaux)',l:200,L:160,N:[4,4],E:[3,3],S:[4,4],O:[3,3]},
+  comble290:{nom:'Boîte de combles 290 × 225 × 102 (2 rangées)',l:290,L:225,N:[5,5],E:[4,4],S:[5,5],O:[4,4]},
+  comble200:{nom:'Boîte de combles 200 × 160 (2 rangées)',l:200,L:160,N:[4,4],E:[3,3],S:[4,4],O:[3,3]},
   derivation100:{nom:'Boîte de dérivation 100 × 100',l:100,L:100,N:[2,0],E:[2,0],S:[2,0],O:[2,0]},
   libre:{nom:'Dimensions libres',l:250,L:180,N:[5,0],E:[4,0],S:[5,0],O:[4,0]}
 };
-const COTES={N:'haut',E:'droit',S:'bas',O:'gauche'},NIVEAUX=['niveau haut','niveau bas'];
+const COTES={N:'avant',E:'droite',S:'arrière',O:'gauche'},NIVEAUX=['rangée haute','rangée basse'];
 const ORDRE={N:0,E:1,S:2,O:3};
 const trierEntrees=b=>b.entrees.sort((x,y)=>ORDRE[x.cote]-ORDRE[y.cote]||(x.niv||0)-(y.niv||0)||x.idx-y.idx);
 const CABLES=['3G1,5 (éclairage / volet)','3G2,5 (prises)','4G1,5 (volet 4 fils)','5G1,5','2×1,5 (commande)','3G6 (spécialisé)','Bus / commande BP','Autre'];
@@ -138,7 +138,7 @@ const DTYPES={disj:'Disjoncteur',diff:'Interrupteur différentiel',gen:'Généra
 const TABS={boites:['🧰','Boîtes'],tableau:['🗄️','Tableau'],plans:['🗺️','Plans'],schema:['🕸️','Schéma']};
 const CLE_LOCALE=()=>'elec_'+(window.ELEC_FB?.sid||'x');
 
-let S=null, ui={tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
+let S=null, ui={vue:'faces',tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
 let images={}; // id → dataURL (chargées à la demande)
 
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -220,7 +220,7 @@ function creerEntrees(m){
   const r=[];['N','E','S','O'].forEach(c=>{const nv=Array.isArray(m[c])?m[c]:[m[c],0];nv.forEach((n,niv)=>{for(let i=0;i<n;i++)r.push({id:uid(),cote:c,niv,idx:i,label:'',cable:'',repere:'',dest:{}});});});return r;
 }
 const nbEntrees=(b,c,niv)=>b.entrees.filter(e=>e.cote===c&&(e.niv||0)===niv).length;
-const placeTxt=e=>'côté '+COTES[e.cote]+' · '+NIVEAUX[e.niv||0];
+const placeTxt=e=>'face '+COTES[e.cote]+' · '+NIVEAUX[e.niv||0];
 /* Lien réciproque entre deux entrées de boîtes différentes */
 function lierBoites(b1,e1,b2id,e2id){
   delierBoite(b1,e1);
@@ -279,6 +279,36 @@ function svgBoite(b,{interactif=false,mini=false}={}){
   return g+'</svg>';
 }
 
+/* Vue des 4 faces de la boîte, déroulées, comme quand on la regarde de côté :
+   rangée du haut et rangée du bas, numéros identiques à la vue de dessus. */
+function svgFaces(b){
+  const P=b.h||102,larg=Math.max(b.l,b.L),ko=Math.max(10,Math.min(15,P/6.5));
+  const vw=larg+90,gap=40,fh=P;
+  let y=26,g='';
+  ['N','E','S','O'].forEach(c=>{
+    const len=(c==='N'||c==='S')?b.l:b.L,x0=60+(larg-len)/2;
+    g+=`<text x="${x0}" y="${y-8}" font-size="12" font-weight="700" fill="#cbd5e1">Face ${COTES[c]} <tspan fill="#64748b" font-weight="400">· ${len} mm</tspan></text>`;
+    g+=`<rect x="${x0}" y="${y}" width="${len}" height="${fh}" rx="6" fill="#1f2a44" stroke="#64748b" stroke-width="2"/>`;
+    g+=`<line x1="${x0}" y1="${y+fh/2}" x2="${x0+len}" y2="${y+fh/2}" stroke="#334155" stroke-dasharray="4 4"/>`;
+    [0,1].forEach(niv=>{
+      const ents=b.entrees.filter(e=>e.cote===c&&(e.niv||0)===niv).sort((p,q)=>p.idx-q.idx),n=ents.length;
+      const yy=y+(niv?fh*0.73:fh*0.3);
+      g+=`<text x="${x0-6}" y="${yy+4}" text-anchor="end" font-size="9" fill="#64748b">${niv?'basse':'haute'}</text>`;
+      if(!n)g+=`<text x="${x0+len/2}" y="${yy+4}" text-anchor="middle" font-size="10" fill="#475569">aucune entrée sur cette rangée</text>`;
+      ents.forEach((e,i)=>{const x=x0+len*(i+1)/(n+1),cn=connexionDe(b,e),us=estUtilisee(e),sel=ui.select===e.id;
+        const fill=cn?cn.couleur:(us?'#94a3b8':'#0b1222'),rr=ko+(sel?3:0);
+        g+=`<g class="ko" data-ent="${e.id}"><circle cx="${x}" cy="${yy}" r="${rr}" fill="${fill}" stroke="${sel?'#fff':(us?'#e2e8f0':'#64748b')}" stroke-width="${sel?3:2}" ${us?'':'stroke-dasharray="3 2"'}/><text x="${x}" y="${yy+4}" text-anchor="middle" font-size="11" font-weight="800" fill="${cn||us?'#0b1222':'#94a3b8'}">${b.entrees.indexOf(e)+1}</text>${e.dest?.type==='boite'?`<circle cx="${x+rr*.75}" cy="${yy-rr*.75}" r="4" fill="#a78bfa"/>`:''}</g>`;});
+    });
+    y+=fh+gap;
+  });
+  return `<svg viewBox="0 0 ${vw} ${y-gap+10}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+function ajouterNiveauBas(bid){
+  const b=boite(bid);
+  ['N','E','S','O'].forEach(c=>{const n=nbEntrees(b,c,0);for(let i=nbEntrees(b,c,1);i<n;i++)b.entrees.push({id:uid(),cote:c,niv:1,idx:i,label:'',cable:'',repere:'',dest:{}});});
+  trierEntrees(b);save();rendre();toast('Rangée basse ajoutée sur les 4 faces');
+}
+
 /* ── Navigation ─────────────────────────────────────────────────────────── */
 function rendre(){
   document.getElementById('tabs').innerHTML=Object.entries(TABS).map(([k,[i,l]])=>`<button class="${ui.tab===k?'on':''}" onclick="ui.tab='${k}';ui.boite=null;ui.plan=null;ui.ajout=false;ui.select=null;rendre()"><b>${i}</b>${l}</button>`).join('');
@@ -318,8 +348,10 @@ function vBoites(){
   return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.boite=null;rendre()">← Boîtes</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>
   <div class="editeur">
     <div>
-      <div class="svgwrap" id="svgb">${svgBoite(b,{interactif:true})}</div>
-      <div class="legende"><span>Touche une <b>entrée</b> pour la renseigner</span>${b.entrees.some(e=>e.niv===1)?'<span>● rond = niveau haut</span><span>■ carré = niveau bas</span>':''}<span><span class="dot" style="background:#a78bfa"></span> reliée à une autre boîte</span><span>W = borne Wago (connexion)</span></div>
+      ${b.entrees.some(e=>e.niv===1)?'':`<div class="card" style="border-color:rgba(245,169,91,.5);margin-bottom:10px"><b>Ta boîte n'a qu'une rangée d'entrées.</b><div class="mut" style="margin:4px 0 8px">Les boîtes de combles ont souvent une rangée en haut et une en bas sur chaque face.</div><button class="btn pri" onclick="ajouterNiveauBas('${b.id}')">+ Ajouter la rangée basse</button></div>`}
+      <div class="seg noprint" style="margin-bottom:8px"><button class="${ui.vue==='faces'?'on':''}" onclick="ui.vue='faces';rendre()">👁 Vue des 4 faces</button><button class="${ui.vue==='dessus'?'on':''}" onclick="ui.vue='dessus';rendre()">⬇ Vue de dessus + Wago</button></div>
+      <div class="svgwrap" id="svgb">${ui.vue==='faces'?svgFaces(b):svgBoite(b,{interactif:true})}</div>
+      <div class="legende"><span>Touche une <b>entrée</b> pour la renseigner</span>${ui.vue==='faces'?'<span>Chaque face est vue de côté, avec sa <b>rangée haute</b> et sa <b>rangée basse</b>. Les connexions Wago se voient en vue de dessus.</span>':(b.entrees.some(e=>e.niv===1)?'<span>● rond = rangée haute</span><span>■ carré = rangée basse</span>':'')}<span><span class="dot" style="background:#a78bfa"></span> reliée à une autre boîte</span><span>W = borne Wago (connexion)</span></div>
       <div class="row noprint" style="margin-top:10px"><button class="btn pri" onclick="editConnexion('${b.id}')">+ Connexion (Wago)</button><button class="btn" onclick="photoBoite('${b.id}')">📷 ${b.photoId?'Photo':'Ajouter une photo'}</button></div>
       <div id="photoB" style="margin-top:10px"></div>
     </div>
@@ -345,11 +377,11 @@ function editBoite(id){
     <label>Nom</label><input name="nom" value="${esc(b?.nom||'')}" placeholder="Boîte volets combles">
     <label>Emplacement</label><input name="emp" value="${esc(b?.emplacement||'')}" placeholder="Combles, au-dessus du couloir">
     ${b?'':`<label>Modèle</label><select name="mod">${Object.entries(MODELES).map(([k,m])=>`<option value="${k}">${esc(m.nom)}</option>`).join('')}</select>`}
-    <label>Dimensions intérieures (mm)</label><div class="row"><input name="l" type="number" value="${b?.l||290}" style="flex:1"><span>×</span><input name="L" type="number" value="${b?.L||225}" style="flex:1"></div>
-    <label>Entrées défonçables par côté et par niveau</label>
+    <label>Dimensions (mm) : longueur × largeur × profondeur</label><div class="row"><input name="l" type="number" value="${b?.l||290}" style="flex:1"><span>×</span><input name="L" type="number" value="${b?.L||225}" style="flex:1"><span>×</span><input name="h" type="number" value="${b?.h||102}" style="flex:1"></div>
+    <label>Entrées défonçables par face et par rangée</label>
     <div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center;font-size:12px">
-      <span></span><span class="mut" style="text-align:center">● niveau haut</span><span class="mut" style="text-align:center">■ niveau bas</span>
-      ${['N','E','S','O'].map(c=>`<span>Côté ${COTES[c]}</span>${[0,1].map(niv=>`<input name="n${c}${niv}" type="number" min="0" max="14" value="${b?nbEntrees(b,c,niv):MODELES.comble290[c][niv]}">`).join('')}`).join('')}
+      <span></span><span class="mut" style="text-align:center">rangée haute</span><span class="mut" style="text-align:center">rangée basse</span>
+      ${['N','E','S','O'].map(c=>`<span>Face ${COTES[c]}</span>${[0,1].map(niv=>`<input name="n${c}${niv}" type="number" min="0" max="14" value="${b?nbEntrees(b,c,niv):MODELES.comble290[c][niv]}">`).join('')}`).join('')}
     </div>
     ${b?'<div class="mut" style="margin-top:6px">Réduire un côté supprime ses dernières entrées (et leurs liens).</div>':''}
     <label>Couleur</label><div class="couleurs" id="cl">${COULEURS.map(c=>`<button type="button" style="background:${c}" class="${(b?.couleur||COULEURS[S.boites.length%COULEURS.length])===c?'on':''}" data-c="${c}"></button>`).join('')}</div>`,
@@ -357,19 +389,19 @@ function editBoite(id){
     const nb=Object.fromEntries(['N','E','S','O'].map(c=>[c,[0,1].map(niv=>Math.max(0,Math.min(14,+val(f,'n'+c+niv)||0)))]));
     const couleur=f.querySelector('#cl .on')?.dataset.c||COULEURS[0];
     if(b){
-      Object.assign(b,{nom:val(f,'nom')||b.nom,emplacement:val(f,'emp'),l:+val(f,'l')||b.l,L:+val(f,'L')||b.L,couleur});
+      Object.assign(b,{nom:val(f,'nom')||b.nom,emplacement:val(f,'emp'),l:+val(f,'l')||b.l,L:+val(f,'L')||b.L,h:+val(f,'h')||b.h||102,couleur});
       ['N','E','S','O'].forEach(c=>[0,1].forEach(niv=>{const cur=b.entrees.filter(e=>e.cote===c&&(e.niv||0)===niv).sort((x,y)=>x.idx-y.idx);
         if(nb[c][niv]<cur.length)cur.slice(nb[c][niv]).forEach(e=>{delierBoite(b,e);b.connexions.forEach(x=>x.entrees=x.entrees.filter(z=>z!==e.id));b.entrees=b.entrees.filter(z=>z!==e);});
         for(let i=cur.length;i<nb[c][niv];i++)b.entrees.push({id:uid(),cote:c,niv,idx:i,label:'',cable:'',repere:'',dest:{}});}));
       trierEntrees(b);
     } else {
-      const n={id:uid(),nom:val(f,'nom')||'Boîte '+(S.boites.length+1),emplacement:val(f,'emp'),l:+val(f,'l')||290,L:+val(f,'L')||225,couleur,entrees:creerEntrees(nb),connexions:[]};
+      const n={id:uid(),nom:val(f,'nom')||'Boîte '+(S.boites.length+1),emplacement:val(f,'emp'),l:+val(f,'l')||290,L:+val(f,'L')||225,h:+val(f,'h')||102,couleur,entrees:creerEntrees(nb),connexions:[]};
       S.boites.push(n);ui.boite=n.id;
     }
   },suppr:b?()=>{b.entrees.forEach(e=>delierBoite(b,e));imageSupprimer(b.photoId);S.boites=S.boites.filter(x=>x!==b);ui.boite=null;}:null});
   f.querySelectorAll('#cl button').forEach(x=>x.onclick=()=>{f.querySelectorAll('#cl button').forEach(y=>y.classList.remove('on'));x.classList.add('on');});
   const sel=f.querySelector('[name=mod]');
-  if(sel)sel.onchange=()=>{const m=MODELES[sel.value];f.querySelector('[name=l]').value=m.l;f.querySelector('[name=L]').value=m.L;['N','E','S','O'].forEach(c=>[0,1].forEach(niv=>f.querySelector('[name=n'+c+niv+']').value=m[c][niv]));};
+  if(sel)sel.onchange=()=>{const m=MODELES[sel.value];f.querySelector('[name=h]').value=m.h||102;f.querySelector('[name=l]').value=m.l;f.querySelector('[name=L]').value=m.L;['N','E','S','O'].forEach(c=>[0,1].forEach(niv=>f.querySelector('[name=n'+c+niv+']').value=m[c][niv]));};
 }
 function editEntree(bid,eid){
   const b=boite(bid),e=entree(b,eid);if(!e)return;
@@ -402,7 +434,7 @@ function editEntree(bid,eid){
     const dj=tousDisj(),pts=tousPoints();
     zone.innerHTML=t==='tableau'?(dj.length?`<label>Disjoncteur</label><select name="ddisj">${dj.map(x=>`<option value="${x.id}"${x.id===d.disjId?' selected':''}>${esc(disjTxt(x))}</option>`).join('')}</select>`:'<div class="mut" style="margin-top:8px">Crée d\'abord les disjoncteurs dans l\'onglet Tableau.</div>')
      :t==='point'?(pts.length?`<label>Point</label><select name="dpoint">${pts.map(x=>`<option value="${x.id}"${x.id===d.pointId?' selected':''}>${esc(x.plan+' · '+pointTxt(x))}</option>`).join('')}</select>`:'<div class="mut" style="margin-top:8px">Importe un plan et place des points dans l\'onglet Plans.</div>')
-     :t==='boite'?(autres.length?`<label>Boîte et entrée d'arrivée</label><select name="dboite"><option value="">—</option>${autres.map(x=>`<optgroup label="${esc(x.nom)}">${x.entrees.map((y,i)=>`<option value="${x.id}|${y.id}"${y.id===d.entreeId?' selected':''}>${esc(x.nom)} · entrée ${i+1} (${COTES[y.cote]}, ${(y.niv||0)?'bas':'haut'})${y.label?' — '+esc(y.label):(estUtilisee(y)?'':' (libre)')}</option>`).join('')}</optgroup>`).join('')}</select><div class="mut" style="margin-top:6px">Le lien est créé dans les deux boîtes.</div>`:'<div class="mut" style="margin-top:8px">Crée une deuxième boîte pour les relier.</div>')
+     :t==='boite'?(autres.length?`<label>Boîte et entrée d'arrivée</label><select name="dboite"><option value="">—</option>${autres.map(x=>`<optgroup label="${esc(x.nom)}">${x.entrees.map((y,i)=>`<option value="${x.id}|${y.id}"${y.id===d.entreeId?' selected':''}>${esc(x.nom)} · entrée ${i+1} (face ${COTES[y.cote]}, rangée ${(y.niv||0)?'basse':'haute'})${y.label?' — '+esc(y.label):(estUtilisee(y)?'':' (libre)')}</option>`).join('')}</optgroup>`).join('')}</select><div class="mut" style="margin-top:6px">Le lien est créé dans les deux boîtes.</div>`:'<div class="mut" style="margin-top:8px">Crée une deuxième boîte pour les relier.</div>')
      :'';
   };
   dessinerZone(d.type||'');
