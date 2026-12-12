@@ -119,6 +119,23 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .sans-cables #cxsvg,.sans-cables svg path{display:none}
 .ptit{font-weight:800;font-size:13px;color:var(--acc);margin:4px 0 -4px}
 .trou{background:none;border:1px solid var(--line);border-radius:6px;color:var(--mut);font-size:11px;padding:1px 6px;margin-left:4px}
+#export{position:fixed;inset:0;z-index:200;background:#e5e7eb;overflow:auto;color:#111}
+.exbar{position:sticky;top:0;display:flex;gap:8px;padding:10px;background:#0b1222;z-index:2}
+.exdoc{max-width:800px;margin:0 auto;padding:10px}
+.exti{font-size:12px;color:#555;margin:4px 0 8px}
+.pg{background:#fff;border-radius:8px;padding:14px;margin-bottom:14px}
+.pg h1{font-size:22px;margin:0 0 10px;border-bottom:3px solid #0ea5b7;padding-bottom:4px}
+.bx{border:1px solid #ccc;border-radius:8px;padding:10px;margin-bottom:12px;break-inside:avoid}
+.bx h2{font-size:16px;margin:0 0 8px}.bx h2 small{font-weight:400;color:#666}.bx h3{font-size:13px;margin:10px 0 4px}
+.bx .haut{display:flex;gap:8px;flex-wrap:wrap}.bx .haut img{max-width:38%;max-height:230px;object-fit:cover;border-radius:6px;flex:0 0 auto}
+.bx .sch{flex:1;min-width:240px;background:#0b1222;border-radius:6px;padding:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bx .sch svg{width:100%;height:auto}
+#export table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
+#export th,#export td{border:1px solid #ccc;padding:4px;text-align:left;vertical-align:top}#export th{background:#f1f5f9}
+#export tr.com td{background:#fff7ed}
+.pf{display:inline-block;width:10px;height:10px;border-radius:5px;border:1px solid #333;vertical-align:middle;margin-right:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.wg{font-size:12px;line-height:1.7}.wg .wt{color:#111;font-weight:800;border-radius:4px;padding:0 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.wg i{color:#777}
+@media print{body>*:not(#export){display:none!important}#export{position:static;background:#fff;overflow:visible}.exbar{display:none}.exdoc{max-width:none;padding:0}.pg{border-radius:0;padding:0;page-break-after:always;margin:0}}
 </style>
 </head>
 <body>
@@ -502,7 +519,7 @@ const opts=(o,sel)=>Object.entries(o).map(([k,v])=>`<option value="${k}"${k===se
 function vBoites(){
   const b=boite(ui.boite);
   if(!b){
-    let h=`<div class="row sb" style="margin-bottom:12px"><h2 style="margin:0">🧰 Boîtes de dérivation</h2><button class="btn pri" onclick="editBoite()">+ Boîte</button></div>`;
+    let h=`<div class="row sb" style="margin-bottom:12px"><h2 style="margin:0">🧰 Boîtes de dérivation</h2><button class="btn pri" onclick="editBoite()">+ Boîte</button></div>${S.boites.length?`<button class="btn" style="width:100%;padding:12px;margin-bottom:12px" onclick="exporterPieces()">📄 Export par pièce (PDF)</button>`:''}`;
     if(!S.boites.length)return h+`<div class="card vide">Crée tes boîtes (combles : volets, éclairage, prises…).<br>Pour chacune : une photo, puis la liste de ses sorties — ce que c'est et d'où vient le courant.</div>`;
     return h+'<div class="grid">'+S.boites.map(b=>{const us=b.entrees.filter(estUtilisee).length,nc=b.connexions.length,nl=b.entrees.filter(e=>e.dest?.type).length;
       return `<div class="card bcard" onclick="ui.boite='${b.id}';ui.select=null;rendre()"><div class="row sb"><b>${esc(b.nom)}</b><span class="dot" style="background:${b.couleur}"></span></div><div class="mut">${esc(b.emplacement||'')}</div>${svgBoite(b,{mini:true})}
@@ -1261,6 +1278,47 @@ function recalculerCablage(b,force){
 }
 
 
+
+/* ══ EXPORT PAR PIÈCE ═══════════════════════════════════════════════════════════
+   Une page par pièce : pour chaque boîte où la pièce passe → photo, vue câblée, entrées, Wago. */
+function boiteFiltree(b,garder){
+  const ids=new Set(b.entrees.filter(garder).map(e=>e.id));
+  return {...b,entrees:b.entrees.map(e=>ids.has(e.id)?e:{...e,label:'',cable:'',fonction:'',fils:[],dest:{}}),
+    bornes:(b.bornes||[]).map(bo=>({...bo,fils:bo.fils.filter(x=>ids.has(x.e))})).filter(bo=>bo.fils.length)};
+}
+async function exporterPieces(){
+  const pieces=[];const cle=n=>n.trim().toLowerCase();
+  S.boites.forEach(b=>{const lst=elementsTries(b);if(!lst.length)return;
+    (b.pieces||[]).forEach(pc=>{if(!lst.some(x=>x.e.piece===pc.id&&pieceDe(x.e)!==''))return;let P=pieces.find(x=>cle(x.nom)===cle(pc.nom));if(!P)pieces.push(P={nom:pc.nom,parts:[]});P.parts.push({b,pid:pc.id});});
+    const sans=lst.filter(x=>pieceDe(x.e)!==''&&!(b.pieces||[]).some(pc=>pc.id===x.e.piece));
+    if(sans.length){let P=pieces.find(x=>x.nom==='Sans pièce');if(!P)pieces.push(P={nom:'Sans pièce',parts:[]});P.parts.push({b,pid:null});}});
+  if(!pieces.length){toast('Rien à exporter : ajoute des éléments dans tes boîtes');return;}
+  toast('Préparation de l\'export…');
+  const photos={};for(const b of S.boites)if(b.photoId){try{photos[b.id]=await imageCharger(b.photoId);}catch(e){}}
+  const ligne=(b,e,autre)=>{const fn=devinerFonction(e);return `<tr${autre?' class="com"':''}><td><b>${numEntree(b,e)}</b></td><td>${COTES[e.cote]} ${e.niv?'bas':'haut'}</td><td>${FONCTIONS[fn]?.[0]||''} ${NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||''}</td><td><b>${esc(e.label||'')}</b></td><td>${texteLien(b,e).replace(/<[^>]+>/g,'')}</td><td>${filsDe(e).map(f=>`<span class="pf" style="${pastille(f.couleur)}"></span>${ROLES[f.role]?.[2]||''}`).join(' ')}</td></tr>`;};
+  const pages=pieces.map(P=>`<section class="pg"><h1>🏠 ${esc(P.nom)}</h1>${P.parts.map(({b,pid})=>{
+      const dans=e=>pid?e.piece===pid&&pieceDe(e)!=='':pieceDe(e)!==''&&!(b.pieces||[]).some(pc=>pc.id===e.piece);
+      const lst=elementsTries(b),siens=lst.filter(x=>dans(x.e)),ids=new Set(siens.map(x=>x.e.id));
+      const bos=(b.bornes||[]).filter(bo=>bo.fils.some(x=>ids.has(x.e)));
+      // alimentation : les arrivées qui partagent un Wago avec la pièce
+      const com=lst.filter(x=>pieceDe(x.e)===''&&bos.some(bo=>bo.fils.some(f=>f.e===x.e.id)));
+      const garde=new Set([...ids,...com.map(x=>x.e.id)]);
+      return `<div class="bx"><h2>📦 ${esc(b.nom)}${b.emplacement?' <small>· '+esc(b.emplacement)+'</small>':''}</h2>
+        <div class="haut">${photos[b.id]?`<img src="${photos[b.id]}">`:''}<div class="sch">${svgFils(boiteFiltree(b,e=>garde.has(e.id)),true)}</div></div>
+        <table><thead><tr><th>N°</th><th>Trou</th><th>Type</th><th>Nom</th><th>Lien</th><th>Fils</th></tr></thead><tbody>
+        ${com.map(x=>ligne(b,x.e,true)).join('')}${siens.map(x=>ligne(b,x.e)).join('')}</tbody></table>
+        <h3>Wago</h3><div class="wg">${bos.map(bo=>{const R=ROLES[bo.role]||ROLES.libre,k=(b.bornes||[]).indexOf(bo)+1,aut=bo.fils.filter(x=>!garde.has(x.e)).length;
+          return `<div><span class="wt" style="background:${R[1]}">W${k}</span> ${esc(bo.nom||R[0])} : ${bo.fils.filter(x=>garde.has(x.e)).map(x=>{const e=entree(b,x.e);return e?'n°'+numEntree(b,e)+' '+esc(tronq(e.label||'',18)):''}).join(' + ')}${aut?` <i>+ ${aut} fil${aut>1?'s':''} d'autres pièces</i>`:''}</div>`;}).join('')||'<i>Aucun fil branché</i>'}</div></div>`;}).join('')}</section>`).join('');
+  // Tableau
+  const ds=tousDisj(),tab=ds.length?`<section class="pg"><h1>🗄️ Tableau électrique</h1><table><thead><tr><th>Repère</th><th>Disjoncteur</th><th>Alimente</th></tr></thead><tbody>${ds.map(d=>{const u=usagesDisj(d.id);
+      return `<tr><td><b>${d.ref}</b></td><td>${esc(disjTxt(d).replace(d.ref+' · ',''))}</td><td>${u.map(({b,e})=>{const pc=[...new Set(b.entrees.filter(x=>estUtilisee(x)&&pieceDe(x)!==''&&(b.bornes||[]).some(bo=>bo.fils.some(f=>f.e===e.id)&&bo.fils.some(f=>f.e===x.id))).map(x=>(b.pieces||[]).find(p=>p.id===x.piece)?.nom).filter(Boolean))];return `📦 ${esc(b.nom)} (n°${numEntree(b,e)})${pc.length?' → '+pc.map(esc).join(', '):''}`;}).join('<br>')||'<i>—</i>'}</td></tr>`;}).join('')}</tbody></table></section>`:'';
+  let ov=document.getElementById('export');if(ov)ov.remove();
+  ov=document.createElement('div');ov.id='export';
+  ov.innerHTML=`<div class="exbar"><button class="btn" onclick="document.getElementById('export').remove()">✕ Fermer</button><span class="f1"></span><button class="btn pri" onclick="window.print()">🖨 Imprimer / PDF</button></div>
+    <div class="exdoc"><div class="exti">Plan électrique — ${esc(new Date().toLocaleDateString('fr-FR'))}</div>${pages}${tab}</div>`;
+  document.body.appendChild(ov);
+}
+
 /* ══ BOÎTE : 2 MODES ══════════════════════════════════════════════════════════════
    ✏️ Édition   : on ajoute les éléments (Arrivée, Interrupteur, Éclairage…) et on les nomme.
    🔗 Connexion : chaque élément montre ses fils en couleur ; on fait glisser un fil sur un
@@ -1542,7 +1600,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-12.14';
+const APP_VERSION='2026-12-12.15';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
