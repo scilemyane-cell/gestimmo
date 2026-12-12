@@ -115,6 +115,8 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .pchip.on{background:var(--acc);border-color:var(--acc);color:#04222a}
 .sect .sh{display:flex;align-items:center;gap:6px;padding:8px 12px;font-weight:800;font-size:14px;border-bottom:1px solid var(--line)}
 .sect.act{border-color:var(--acc)}
+/* Câbles masqués : on garde les éléments, les Wago et les trous, on enlève les traits */
+.sans-cables #cxsvg,.sans-cables svg path{display:none}
 .ptit{font-weight:800;font-size:13px;color:var(--acc);margin:4px 0 -4px}
 </style>
 </head>
@@ -239,7 +241,12 @@ const TABS={boites:['🧰','Boîtes'],tableau:['🗄️','Tableau'],plans:['🗺
 const CLE_LOCALE=()=>'elec_'+(window.ELEC_FB?.sid||'x');
 
 let S=null, ui={mode:'simple',guide:null,vue:'faces',tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
-let images={}; // id → dataURL (chargées à la demande)
+let images={};
+// Affichage des câbles (traits fil → Wago) : mémorisé sur l'appareil
+let cablesVisibles=true;try{cablesVisibles=localStorage.getItem('elec_cables')!=='0';}catch(e){}
+function basculerCables(){cablesVisibles=!cablesVisibles;try{localStorage.setItem('elec_cables',cablesVisibles?'1':'0');}catch(e){}rendre();}
+const btnCables=()=>`<button class="btn sm${cablesVisibles?'':' pri'}" onclick="basculerCables()">${cablesVisibles?'🙈 Masquer les câbles':'👁 Afficher les câbles'}</button>`;
+const clsCables=()=>cablesVisibles?'':' sans-cables'; // id → dataURL (chargées à la demande)
 
 const uid=()=>Math.random().toString(36).slice(2,10);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -493,8 +500,9 @@ function vBoites(){
       ${ui.guide?'':`<div class="card noprint" style="padding:10px 12px"><b style="font-size:13px">Relier en 3 touches :</b>
         <div class="row" style="margin-top:6px">${Object.entries(GUIDES).map(([k,g])=>`<button class="btn sm" onclick="demarrerGuide('${k}')">${g.t}</button>`).join('')}</div>
         <div class="mut" style="margin-top:6px">Touche le bouton, puis touche les entrées sur le dessin (ou choisis-les dans la liste).</div></div>`}
-      <div class="seg noprint" style="margin-bottom:8px"><button class="${ui.vue==='faces'?'on':''}" onclick="ui.vue='faces';rendre()">👁 Vue des 4 faces</button><button class="${ui.vue==='dessus'?'on':''}" onclick="ui.vue='dessus';rendre()">🔗 Circuits</button><button class="${ui.vue==='fils'?'on':''}" onclick="ui.vue='fils';rendre()">🔩 Fils & Wago</button><button class="${ui.vue==='schema'?'on':''}" onclick="ui.vue='schema';rendre()">📐 Schéma</button></div>
-      <div class="svgwrap" id="svgb" ${ui.vue==='schema'?'style="overflow-x:auto"':''}>${ui.vue==='faces'?svgFaces(b):ui.vue==='fils'?svgFils(b):ui.vue==='schema'?`<div style="min-width:560px">${svgSchemaBoite(b)}</div>`:svgBoite(b,{interactif:true})}</div>
+      <div class="seg noprint" style="margin-bottom:8px"><button class="${ui.vue==='faces'?'on':''}" onclick="ui.vue='faces';rendre()">👁 Vue des 4 faces</button><button class="${ui.vue==='dessus'?'on':''}" onclick="ui.vue='dessus';rendre()">🔗 Circuits</button><button class="${ui.vue==='fils'?'on':''}" onclick="ui.vue='fils';rendre()">🔩 Fils & Wago</button> <button class="${ui.vue==='schema'?'on':''}" onclick="ui.vue='schema';rendre()">📐 Schéma</button></div>
+      ${ui.vue==='dessus'||ui.vue==='fils'?`<div class="row noprint" style="justify-content:flex-end;margin-bottom:8px">${btnCables()}</div>`:''}
+      <div class="svgwrap${ui.vue==='dessus'||ui.vue==='fils'?clsCables():''}" id="svgb" ${ui.vue==='schema'?'style="overflow-x:auto"':''}>${ui.vue==='faces'?svgFaces(b):ui.vue==='fils'?svgFils(b):ui.vue==='schema'?`<div style="min-width:560px">${svgSchemaBoite(b)}</div>`:svgBoite(b,{interactif:true})}</div>
       ${ui.vue==='fils'?`<div class="legende">${Object.entries(ROLES).filter(([k])=>k!=='libre').map(([k,v])=>`<span><span class="dot" style="background:${v[1]}"></span> ${v[0]}</span>`).join('')}</div>`:''}
       <div class="legende"><span>Touche une <b>entrée</b> pour la renseigner</span>${ui.vue==='faces'?'<span>Chaque face est vue de côté, avec sa <b>rangée haute</b> et sa <b>rangée basse</b>. Les connexions Wago se voient en vue de dessus.</span>':(b.entrees.some(e=>e.niv===1)?'<span>● rond = rangée haute</span><span>■ carré = rangée basse</span>':'')}<span><span class="dot" style="background:#a78bfa"></span> reliée à une autre boîte</span><span>C = circuit (groupe de câbles)</span></div>
       <div class="row noprint" style="margin-top:10px"><button class="btn pri" onclick="editConnexion('${b.id}')">+ Circuit</button><button class="btn" onclick="editBorne('${b.id}')">+ Borne Wago</button><button class="btn" onclick="photoBoite('${b.id}')">📷 ${b.photoId?'Photo':'Ajouter une photo'}</button></div>
@@ -1261,8 +1269,8 @@ function vVueBoite(b){
   const lst=elementsTries(b),bs=b.bornes||[];
   if(!lst.length)return `<div class="card vide">Ajoute d'abord tes éléments en mode ✏️ Édition.</div>`;
   apres.push(()=>document.querySelectorAll('#vueb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne)));
-  return `<div class="card" style="padding:8px"><div class="mut" style="margin-bottom:6px">Vue de dessus : les câbles entrent par leur trou, chaque fil va dans son Wago.</div>
-    <div id="vueb" class="svgwrap">${svgFils(b,true)}</div></div>
+  return `<div class="card" style="padding:8px"><div class="row sb" style="margin-bottom:6px"><div class="mut f1">Vue de dessus : les câbles entrent par leur trou, chaque fil va dans son Wago.</div>${btnCables()}</div>
+    <div id="vueb" class="svgwrap${clsCables()}">${svgFils(b,true)}</div></div>
     <div class="card" style="padding:8px 10px"><b>Entrées</b>${lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div class="row" style="gap:8px;padding:5px 0;border-top:1px solid var(--line)"><span class="num" style="width:24px;height:24px;border-radius:12px;background:#94a3b8">${n}</span><span>${FONCTIONS[fn]?.[0]||'•'} ${esc(e.label||'')}</span><span class="f1"></span><span class="mut" style="font-size:11px">${COTES[e.cote]}${e.niv?' bas':''}</span></div>`;}).join('')}</div>
     ${bs.length?`<div class="card" style="padding:8px 10px"><b>Wago</b>${bs.map((bo,k)=>{const R=ROLES[bo.role]||ROLES.libre;return `<div style="padding:5px 0;border-top:1px solid var(--line);font-size:13px"><span style="background:${R[1]};color:#0b1222;font-weight:800;border-radius:5px;padding:1px 6px">W${k+1}</span> ${esc(bo.nom||R[0])} : ${bo.fils.map(x=>{const e=entree(b,x.e);return e?'n°'+numEntree(b,e):''}).join(' + ')}</div>`;}).join('')}</div>`:'<div class="card vide">Aucun fil branché : va dans 🔗 Connexion.</div>'}`;
 }
@@ -1343,8 +1351,8 @@ function vConnexion(b){
   const nomW=bo=>{const k=bs.indexOf(bo)+1;return 'W'+k;};
   return `<div class="aide">👆 <b>Fais glisser un fil</b> sur un autre fil ou sur un Wago.<br>Touche un fil dans un Wago pour l'enlever.</div>${filtre}
   <div class="row" style="margin:8px 0;gap:6px"><span class="chip" style="${libres?'color:var(--warn)':'color:var(--ok)'}">${libres?libres+' fil'+(libres>1?'s':'')+' libre'+(libres>1?'s':''):'✓ tout est raccordé'}</span><span class="f1"></span>
-    <button class="btn sm" onclick="preCabler('${b.id}')">⚡ Auto</button><button class="btn sm" onclick="toutDebrancher('${b.id}')">↺ Vider</button></div>
-  <div id="cx" class="cx">
+    ${btnCables()}<button class="btn sm" onclick="preCabler('${b.id}')">⚡ Auto</button><button class="btn sm" onclick="toutDebrancher('${b.id}')">↺ Vider</button></div>
+  <div id="cx" class="cx${clsCables()}">
     <svg id="cxsvg"></svg>
     <div class="cxg">${lst.map(({e,n},k)=>{const fn=devinerFonction(e),t=nomP(e),avant=k?nomP(lst[k-1].e):null;return `${t&&t!==avant?`<div class="ptit">${esc(t)}</div>`:''}<div class="elc">
       <div class="typ" onclick="changerType('${b.id}','${e.id}')" style="cursor:pointer"><b>${FONCTIONS[fn]?.[0]||'•'} ${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'').toUpperCase()}</b></div><div class="elt"><b>${esc(tronq(e.label||'',24))}</b></div>
