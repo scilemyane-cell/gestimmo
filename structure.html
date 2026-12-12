@@ -1452,6 +1452,13 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
       <div class="form-group"><label>Devis associé <span style="font-size:10px;color:var(--text3)">(optionnel)</span></label>
         <select id="f-devis" onchange="appliquerDevisSurFacture()"><option value="">— Aucun —</option></select>
       </div>
+      <div class="form-group" id="f-hc-box" style="grid-column:1/-1;display:none;background:rgba(185,142,212,.06);border:1px solid rgba(185,142,212,.3);border-radius:8px;padding:10px 12px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0">
+          <input type="checkbox" id="f-hors-compta" style="width:16px;height:16px">
+          <span>🔒 Dépense interne — hors comptabilité</span>
+        </label>
+        <div style="font-size:10px;color:var(--text3);margin-top:6px;padding-left:24px">Compte dans le coût de ton projet ici, mais n'est jamais transmise à la banque ni au comptable (aucun export). Ce n'est pas une facture et elle n'est pas déductible.</div>
+      </div>
       <div class="form-group" style="grid-column:1/-1;background:rgba(224,161,94,.06);border:1px solid rgba(224,161,94,.25);border-radius:8px;padding:10px 12px">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px">
           <input type="checkbox" id="f-est-acompte" style="width:16px;height:16px">
@@ -1831,6 +1838,13 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
       </div>
       <div class="form-group"><label>Devis associé <span style="font-size:10px;color:var(--text3)">(optionnel)</span></label>
         <select id="e-devis"><option value="">— Aucun —</option></select>
+      </div>
+      <div class="form-group" id="e-hc-box" style="grid-column:1/-1;display:none;background:rgba(185,142,212,.06);border:1px solid rgba(185,142,212,.3);border-radius:8px;padding:10px 12px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0">
+          <input type="checkbox" id="e-hors-compta" style="width:16px;height:16px">
+          <span>🔒 Dépense interne — hors comptabilité</span>
+        </label>
+        <div style="font-size:10px;color:var(--text3);margin-top:6px;padding-left:24px">Compte dans le coût de ton projet ici, mais n'est jamais transmise à la banque ni au comptable (aucun export). Ce n'est pas une facture et elle n'est pas déductible.</div>
       </div>
       <div class="form-group" style="grid-column:1/-1;background:rgba(224,161,94,.06);border:1px solid rgba(224,161,94,.25);border-radius:8px;padding:10px 12px">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px">
@@ -4687,6 +4701,7 @@ function echeancierAutorise(){ return ECHEANCIER_BETA_UIDS.includes(window._auth
 function majVisibiliteEcheancier(){
   const ok=echeancierAutorise();
   ['f','e'].forEach(p=>{const b=document.getElementById(p+'-ech-box');if(b)b.style.display=ok?'block':'none';});
+  ['f','e'].forEach(p=>{const b=document.getElementById(p+'-hc-box');if(b)b.style.display=ok?'block':'none';}); // dépense interne : même phase de test
 }
 window.majVisibiliteEcheancier=majVisibiliteEcheancier;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',majVisibiliteEcheancier);else setTimeout(majVisibiliteEcheancier,0);
@@ -5621,7 +5636,7 @@ function renderFactures(){
     return`<tr class="${alertClass}" style="${excluStyle}">
       <td class="hover-pdf-trigger" style="color:var(--accent);font-weight:500" onmouseenter="showHoverPreview(event,'facture',${ri})" onmouseleave="hideHoverPreview()" title="Survoler pour voir la facture">${f.num||'—'}${f.inclus===false&&!estCouverteParAcompte(f)?' <span style="font-size:9px;color:var(--red);border:1px solid #E0716B;border-radius:3px;padding:1px 4px">EXCLU</span>':''}${f.type==='acompte'?` <span style="font-size:9px;color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 4px" title="Facture d'acompte — c'est elle qui compte dans les totaux">🧾 ACOMPTE${Array.isArray(f.tirages)&&f.tirages.length?' → '+f.tirages.map(t=>t.factureNum).join(', '):''} · reste ${fmt(soldeRestantAcompte(f))}</span>`:''}${f.acompteFactureNum?` <span style="font-size:9px;color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 4px" title="Couverte par l'acompte ${f.acompteFactureNum}">↩ payée par acompte ${f.acompteFactureNum}</span>`:''}${isDup?` <span onclick="confirmerPasDoublon(${ri})" title="Cliquer pour confirmer que ce n'est PAS un doublon" style="cursor:pointer;font-size:9px;background:rgba(224,113,107,.25);color:var(--red);border:1px solid #E0716B;border-radius:3px;padding:1px 4px;font-weight:700">⚠ DOUBLON — ✓ Confirmer que non</span>`:''}${f.gmailId&&(!f.ttc||f.ttc==0)?' <span style="font-size:9px;color:var(--orange);border:1px solid #E0A15E;border-radius:3px;padding:1px 4px">📧 À compléter</span>':''}</td>
       <td style="color:var(--text2)">${f.date||'—'}</td>
-      <td style="font-weight:500">${f.four||'—'}${f.sourceCertifiee?' <span title="Facture électronique certifiée (Factur-X) — données garanties exactes, aucune lecture IA" style="font-size:9px;background:rgba(90,200,216,.15);color:#5AC8D8;border:1px solid rgba(90,200,216,.4);border-radius:3px;padding:1px 5px;font-weight:700">🔷 CERTIFIÉE</span>':''}${f.prelevementAuto?` <span title="Prélèvement automatique${f.dateprelevement?' le '+fmtDate(f.dateprelevement):''}" style="font-size:9px;background:rgba(224,161,94,.15);color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 5px;font-weight:700">🏦 PRÉLÈVEMENT</span>`:''}${badgeEcheancierHTML(f)}</td>
+      <td style="font-weight:500">${f.four||'—'}${f.sourceCertifiee?' <span title="Facture électronique certifiée (Factur-X) — données garanties exactes, aucune lecture IA" style="font-size:9px;background:rgba(90,200,216,.15);color:#5AC8D8;border:1px solid rgba(90,200,216,.4);border-radius:3px;padding:1px 5px;font-weight:700">🔷 CERTIFIÉE</span>':''}${f.prelevementAuto?` <span title="Prélèvement automatique${f.dateprelevement?' le '+fmtDate(f.dateprelevement):''}" style="font-size:9px;background:rgba(224,161,94,.15);color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 5px;font-weight:700">🏦 PRÉLÈVEMENT</span>`:''}${badgeEcheancierHTML(f)}${f.horsCompta?' <span title="Dépense interne hors comptabilité — jamais transmise à la banque ni au comptable" style="font-size:9px;background:rgba(185,142,212,.15);color:var(--purple);border:1px solid rgba(185,142,212,.4);border-radius:3px;padding:1px 5px;font-weight:700">🔒 INTERNE</span>':''}</td>
       <td style="color:var(--text2);font-size:11px">${getCatDisplayText(f)}</td>
       <td>${renderLogBadgeHTML(f)}</td>
       <td style="text-align:right;font-variant-numeric:tabular-nums">${f.acompteFactureNum?`<div>${fmt((+f.ttc||0)-(+f.acompteMontantDeduit||0))}</div><div style="font-size:10px;color:var(--text3);font-weight:400;white-space:normal">${fmt(f.ttc)} − ${fmt(f.acompteMontantDeduit||0)} d'acompte</div>`:fmt(f.ttc)}</td>
@@ -5717,6 +5732,7 @@ async function ajouterFacture(){
   const echF=lireEcheancier('f',ttcInput);
   if(echF.erreur){alert(echF.erreur);return;}
   appliquerEcheancier(factureObj,echF);
+  if(echeancierAutorise()&&document.getElementById('f-hors-compta')?.checked)factureObj.horsCompta=true;
   if(document.getElementById('f-est-acompte')?.checked)factureObj.type='acompte';
   const acompteAssocie=document.getElementById('f-acompte')?document.getElementById('f-acompte').value:'';
   if(acompteAssocie){
@@ -5770,6 +5786,7 @@ async function ajouterFacture(){
   remplirEcheancier('f',[]);
   if(document.getElementById('f-devis'))document.getElementById('f-devis').value='';
   if(document.getElementById('f-est-acompte'))document.getElementById('f-est-acompte').checked=false;
+  if(document.getElementById('f-hors-compta'))document.getElementById('f-hors-compta').checked=false;
   if(document.getElementById('f-acompte'))document.getElementById('f-acompte').value='';
   populateAcompteFactureSelects();
   // Nouveau numéro auto pour la prochaine facture
@@ -5811,6 +5828,9 @@ function toggleBanqueSelection(idx,checked){
 // acompte sont aussi en inclus:false, mais elles restent exclues des totaux pour ne pas
 // compter deux fois l'argent déjà versé via l'acompte.)
 function estHorsProjet(f){ return !!f&&f.inclus===false&&!f.acompteFactureNum&&f.type!=='acompte'; }
+// Dépense interne « hors comptabilité » (f.horsCompta) : coût suivi dans l'app uniquement,
+// JAMAIS transmis à la banque ni au comptable (onglet Banque, exports comptables, ZIP, 2072).
+function estHorsCompta(f){ return !!(f&&f.horsCompta); }
 function getBanqueFiltered(factures){
   const anneeF=document.getElementById('banque-filter-annee')?.value||'';
   const logF=document.getElementById('banque-filter-log')?.value||'';
@@ -5821,7 +5841,7 @@ function getBanqueFiltered(factures){
     const matchLog=!logF||(f.repartition&&f.repartition.length?f.repartition.some(r=>r.log===logF):f.log===logF);
     const matchSearch=!searchF||(f.four||'').toLowerCase().includes(searchF)||(f.num||'').toLowerCase().includes(searchF);
     const matchTransmis=showAll||!f.banque;
-    return matchAnnee&&matchLog&&matchSearch&&matchTransmis;
+    return matchAnnee&&matchLog&&matchSearch&&matchTransmis&&!estHorsCompta(f);
   }).sort((a,b)=>{
     const na=a.num||'';const nb=b.num||'';
     const ma=na.match(/FAC-(\d{4})-(\d+)/i);
@@ -6306,7 +6326,7 @@ async function exporterSelectionBanque(){
   const cfg=getCTXConfig();
   const ids=Array.from(banqueSelection).filter(idx=>factures[idx]);
   if(ids.length===0){alert('Sélectionne au moins une facture.');return;}
-  const filtered=ids.map(idx=>({...factures[idx],_idx:idx}));
+  const filtered=ids.map(idx=>({...factures[idx],_idx:idx})).filter(f=>!estHorsCompta(f));
 
   const aBesoinDrive=filtered.some(f=>!loadPdf(f._idx)&&f.driveLink);
   await ensureDriveConnected();
@@ -8000,6 +8020,7 @@ function openEdit(idx){
   document.getElementById('e-prelauto').checked=!!f.prelevementAuto;
   document.getElementById('e-dateprel').value=f.dateprelevement||'';
   document.getElementById('e-est-acompte').checked=f.type==='acompte';
+  if(document.getElementById('e-hors-compta'))document.getElementById('e-hors-compta').checked=!!f.horsCompta;
   toggleVerrouInclusAcompte(f.type==='acompte');
   populateAcompteFactureSelects();
   const eAcompteSel=document.getElementById('e-acompte');
@@ -8142,6 +8163,7 @@ function saveEdit(){
     hasPdf:editPdfB64?true:hadPdf
   };
   appliquerEcheancier(d.factures[editIdx],echE);
+  if(echeancierAutorise()){ if(document.getElementById('e-hors-compta')?.checked)d.factures[editIdx].horsCompta=true; else delete d.factures[editIdx].horsCompta; }
   if(document.getElementById('e-est-acompte')?.checked)d.factures[editIdx].type='acompte';
   else delete d.factures[editIdx].type;
   const eAcompteAssocie=document.getElementById('e-acompte')?document.getElementById('e-acompte').value:'';
@@ -8308,6 +8330,7 @@ function saveEditAsSplit(){
     repartition
   };
   appliquerEcheancier(d.factures[editIdx],echS);
+  if(echeancierAutorise()){ if(document.getElementById('e-hors-compta')?.checked)d.factures[editIdx].horsCompta=true; else delete d.factures[editIdx].horsCompta; }
   if(document.getElementById('e-est-acompte')?.checked)d.factures[editIdx].type='acompte';
   else delete d.factures[editIdx].type;
   const eAcompteAssocieSplit=document.getElementById('e-acompte')?document.getElementById('e-acompte').value:'';
@@ -8814,6 +8837,7 @@ function exportComptablePDF(){
   const year=document.getElementById('annuel-year')?.value||new Date().getFullYear();
   const type=document.getElementById('annuel-type')?.value||'reception';
   const filtered=factures.filter(f=>{
+    if(estHorsCompta(f))return false;
     const d=type==='paiement'?(f.datepay||f.date):f.date;
     return d&&d.slice(0,4)===year;
   });
@@ -9159,6 +9183,7 @@ async function exportZipFactures(){
   const year=yearEl?.value||new Date().getFullYear().toString();
 
   const filtered=factures.map((f,i)=>({...f,_idx:i})).filter(f=>{
+    if(estHorsCompta(f))return false;
     const d=f.date||f.datepay||'';
     return !yearEl||d.slice(0,4)===year;
   }).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -17681,7 +17706,7 @@ function calc2072(year){
   logs.forEach(lg=>{recettesParLog[lg.label]=(ld[lg.key]||{encaisse:0}).encaisse;});
   const recettesBrutes=Object.values(recettesParLog).reduce((s,v)=>s+v,0);
 
-  const fonctFactures=getReelTotalsByYearTyped(factures,year,'fonctionnement');
+  const fonctFactures=getReelTotalsByYearTyped(factures.filter(f=>!estHorsCompta(f)),year,'fonctionnement');
   const fonctRecurrentes=getChargesRecurrentesByLogYear(year);
   const chargesParLog={};
   let totalFonct=0;
@@ -17831,6 +17856,7 @@ function exportComptableAnnuel(){
 
   // Charges déductibles (factures de l'année)
   const factAnnee=factures.filter(f=>{
+    if(estHorsCompta(f))return false;
     if(f.inclus===false&&!estHorsProjet(f))return false;
     const y=+(f.date||f.dateFacture||'').slice(0,4);
     return y===annee;
