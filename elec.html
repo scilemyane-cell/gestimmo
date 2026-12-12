@@ -35,11 +35,15 @@ h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:100px;background:var(--bg3);border:1px solid var(--line)}
 .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
 /* Tableau */
-.rail{display:flex;gap:6px;overflow-x:auto;padding:4px 0 2px}
-.mod{min-width:76px;max-width:76px;background:#eef2f7;color:#0f172a;border-radius:8px;padding:6px 5px;text-align:center;border-top:6px solid #64748b;cursor:pointer;flex:none}
-.mod.diff{min-width:104px;max-width:104px;border-top-color:#eab308}.mod.gen{border-top-color:#ef4444}
-.mod .ref{font-size:10px;font-weight:800;color:#475569}.mod .cal{font-size:17px;font-weight:800}.mod .lab{font-size:10px;line-height:1.2;min-height:24px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.mod .use{font-size:9px;margin-top:3px;border-radius:5px;padding:1px 3px;background:#dcfce7;color:#166534}
+.rail{display:flex;gap:4px;overflow-x:auto;padding:14px 10px;margin-top:10px;border-radius:10px;background:linear-gradient(#0e1628 0 calc(50% - 9px),#9aa6b8 calc(50% - 9px) calc(50% + 9px),#0e1628 calc(50% + 9px));border:1px solid var(--line)}
+.mod{min-width:82px;max-width:82px;background:#ffffff;color:#0f172a;border-radius:6px;padding:0 0 7px;text-align:center;cursor:pointer;flex:none;box-shadow:0 2px 0 #cbd5e1,0 4px 10px rgba(0,0,0,.45);overflow:hidden;position:relative}
+.mod .bande{height:20px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;letter-spacing:.3px;background:#475569}
+.mod.disj .bande{background:#2563eb}.mod.diff{min-width:110px;max-width:110px}.mod.diff .bande{background:#ca8a04}.mod.gen .bande{background:#dc2626}.mod.tele .bande{background:#7c3aed}
+.mod .ref{font-size:11px;font-weight:800;color:#334155;margin-top:5px}.mod .cal{font-size:20px;font-weight:900;line-height:1.15}
+.mod .lab{font-size:11px;font-weight:600;line-height:1.2;min-height:27px;padding:0 4px;color:#1e293b;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mod .use{font-size:10px;font-weight:700;margin:4px 5px 0;border-radius:5px;padding:2px 3px;background:#dcfce7;color:#14532d}
+.mod .use.bp{background:#ede9fe;color:#4c1d95}.mod .use.vide{background:#fee2e2;color:#7f1d1d}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--txt);margin:2px 0 12px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 /* Boîtes */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .bcard{cursor:pointer;margin:0}
@@ -230,7 +234,7 @@ function alerteBorne(roles){
 }
 const COULEURS=['#5ac8d8','#f5a95b','#a78bfa','#4ade80','#f472b6','#facc15','#60a5fa','#fb7185','#2dd4bf','#c084fc'];
 const PTYPES={lumiere:['💡','Point lumineux'],volet:['🪟','Volet roulant'],inter:['🎚️','Interrupteur / BP'],prise:['🔌','Prise'],spec:['⚡','Circuit spécialisé'],autre:['•','Autre']};
-const DTYPES={disj:'Disjoncteur',diff:'Interrupteur différentiel',gen:'Général / autre'};
+const DTYPES={disj:'Disjoncteur',diff:'Interrupteur différentiel',tele:'Télérupteur',gen:'Général / autre'};
 const TABS={boites:['🧰','Boîtes'],tableau:['🗄️','Tableau'],plans:['🗺️','Plans'],schema:['🕸️','Schéma']};
 const CLE_LOCALE=()=>'elec_'+(window.ELEC_FB?.sid||'x');
 
@@ -335,7 +339,7 @@ function choisirImage(max=1500,{pdf=false}={}){
 /* ── Accès aux données ──────────────────────────────────────────────────── */
 function tousDisj(){const r=[];S.tableau.rangees.forEach((rg,ri)=>rg.disj.forEach((d,di)=>r.push({...d,ref:'R'+(ri+1)+'-D'+(di+1)})));return r;}
 const disj=id=>tousDisj().find(d=>d.id===id);
-const disjTxt=d=>d?d.ref+(d.calibre?' · '+d.calibre+(d.type==='diff'?'':' A'):'')+(d.label?' · '+d.label:''):'—';
+const disjTxt=d=>d?d.ref+(d.type==='tele'?' · TL':'')+(d.calibre?' · '+d.calibre+(d.type==='diff'?'':' A'):'')+(d.label?' · '+d.label:''):'—';
 function tousPoints(){const r=[];S.plans.forEach(p=>p.points.forEach(pt=>r.push({...pt,plan:p.nom,planId:p.id})));return r;}
 const point=id=>tousPoints().find(p=>p.id===id);
 const pointTxt=p=>p?(PTYPES[p.type]||PTYPES.autre)[0]+' '+(p.label||(PTYPES[p.type]||PTYPES.autre)[1]):'—';
@@ -812,25 +816,50 @@ function usagesDisj(id){const r=[];S.boites.forEach(b=>b.entrees.forEach(e=>{if(
 function vTableau(){
   const t=S.tableau;
   let h=`<div class="row sb" style="margin-bottom:12px"><h2 style="margin:0">🗄️ Tableau électrique</h2><button class="btn" onclick="S.tableau.rangees.push({id:uid(),disj:[]});save();rendre()">+ Rangée</button></div>`;
+  h+=`<div class="leg"><span><i style="background:#2563eb"></i>Disjoncteur</span><span><i style="background:#ca8a04"></i>Différentiel</span><span><i style="background:#7c3aed"></i>Télérupteur</span><span><i style="background:#dc2626"></i>Général / autre</span></div>`;
   t.rangees.forEach((rg,ri)=>{
     h+=`<div class="card"><div class="row sb"><b>Rangée ${ri+1}</b><div class="row"><button class="btn sm pri" onclick="editDisj('${rg.id}')">+ Module</button>${t.rangees.length>1?`<button class="btn sm dan" onclick="supprRangee('${rg.id}')">✕</button>`:''}</div></div><div class="rail">`;
     if(!rg.disj.length)h+='<div class="mut" style="padding:8px 0">Aucun module.</div>';
-    rg.disj.forEach((d,di)=>{const u=usagesDisj(d.id).length;
-      h+=`<div class="mod ${d.type==='diff'?'diff':d.type==='gen'?'gen':''}" onclick="editDisj('${rg.id}','${d.id}')"><div class="ref">D${di+1}</div><div class="cal">${esc(d.calibre||'?')}${d.type==='diff'?'':'A'}</div><div class="lab">${esc(d.label||'—')}</div>${u?`<div class="use">${u} départ${u>1?'s':''}</div>`:''}</div>`;});
+    rg.disj.forEach((d,di)=>{const u=usagesDisj(d.id).length,ty=DTYPES[d.type]?d.type:'disj';
+      const bande={disj:'DISJ.',diff:'DIFF.',tele:'TÉLÉRUPT.',gen:'GÉNÉRAL'}[ty];
+      const cal=ty==='tele'?(d.calibre?esc(d.calibre)+'A':'TL'):esc(d.calibre||'?')+(ty==='diff'?'':'A');
+      const nbBp=ty==='tele'?nbPoussoirs(d):0;
+      h+=`<div class="mod ${ty}" onclick="editDisj('${rg.id}','${d.id}')"><div class="bande">${bande}</div><div class="ref">R${ri+1}-D${di+1}</div><div class="cal"${(d.calibre||'').length>5?' style="font-size:14px;padding-top:4px"':''}>${cal}</div><div class="lab">${esc(d.label||'—')}</div>`
+        +(ty==='tele'?`<div class="use bp">🔘 ${nbBp} poussoir${nbBp>1?'s':''}</div>`+(d.protId&&disj(d.protId)?`<div class="use">⚡ via ${disj(d.protId).ref}</div>`:'<div class="use vide">protection ?</div>'):'')
+        +(u?`<div class="use">${u} départ${u>1?'s':''}</div>`:'')+`</div>`;});
     h+='</div></div>';
   });
   return h+`<div class="mut">Repère automatique : <b>R1-D5</b> = 5e module de la 1re rangée. Relie ensuite les arrivées de tes boîtes à ces disjoncteurs.</div>`;
 }
+/* Télérupteur : module du tableau, protégé par un disjoncteur, commandé par des boutons
+   poussoirs (points « Interrupteur / BP » du plan, et/ou un nombre libre de BP non placés).
+   Sa sortie se choisit comme un disjoncteur pour l'arrivée des boîtes (circuit lumière). */
+const nbPoussoirs=d=>(d.bp||[]).filter(id=>point(id)).length+(+d.bpLibres||0);
+function teleDuPoint(ptid){return tousDisj().find(d=>d.type==='tele'&&(d.bp||[]).includes(ptid));}
 function editDisj(rid,did){
   const rg=S.tableau.rangees.find(r=>r.id===rid),d=did?rg.disj.find(x=>x.id===did):null;
   const u=d?usagesDisj(d.id):[];
-  feuille(d?'Module':'Nouveau module',`
-    <label>Type</label><select name="type">${opts(DTYPES,d?.type||'disj')}</select>
-    <label>Calibre</label><input name="cal" inputmode="decimal" value="${esc(d?.calibre||'')}" placeholder="16 (A) ou 40A/30mA">
+  const prots=tousDisj().filter(x=>x.type!=='tele'&&x.type!=='diff'&&x.id!==d?.id);
+  const bps=tousPoints().filter(p=>p.type==='inter');
+  const f=feuille(d?'Module':'Nouveau module',`
+    <label>Type</label><select name="type" id="dtype">${opts(DTYPES,d?.type||'disj')}</select>
+    <label id="lcal">Calibre</label><input name="cal" inputmode="decimal" value="${esc(d?.calibre||'')}" placeholder="16 (A) ou 40A/30mA">
     <label>Circuit</label><input name="lab" value="${esc(d?.label||'')}" placeholder="Volets RDC">
+    <div id="ztele">
+      <label>Protégé par</label><select name="prot"><option value="">— Choisir le disjoncteur —</option>${prots.map(x=>`<option value="${x.id}"${x.id===d?.protId?' selected':''}>${esc(disjTxt(x))}</option>`).join('')}</select>
+      <label>Boutons poussoirs qui le commandent</label>
+      ${bps.length?bps.map(p=>{const autre=teleDuPoint(p.id);const pris=autre&&autre.id!==d?.id;return `<label class="coche" style="text-transform:none;letter-spacing:0;margin:0 0 6px;color:var(--txt)"><input type="checkbox" data-bp="${p.id}"${(d?.bp||[]).includes(p.id)?' checked':''}${pris?' disabled':''}> 🔘 ${esc(p.label||'Poussoir')} <span class="mut">· ${esc(p.plan)}${pris?' · déjà sur '+esc(autre.ref):''}</span></label>`;}).join(''):'<div class="mut">Aucun point « Interrupteur / BP » sur tes plans. Place-les dans l\'onglet Plans pour les cocher ici, ou indique juste leur nombre :</div>'}
+      <label>Poussoirs non placés sur un plan</label><input name="bplib" type="number" min="0" inputmode="numeric" value="${esc(d?.bpLibres||'')}" placeholder="0">
+      <div class="mut" style="margin-top:6px">Pour l'éclairage commandé, choisis ensuite ce télérupteur comme arrivée dans la boîte du point lumineux.</div>
+    </div>
     ${u.length?`<div class="card" style="margin-top:12px"><b>Alimente</b>${u.map(({b,e})=>`<div class="chain">🧰 ${esc(b.nom)} · entrée ${numEntree(b,e)}${e.label?' — '+esc(e.label):''}</div>`).join('')}</div>`:''}`,
-  {ok:f=>{const x={type:val(f,'type'),calibre:val(f,'cal'),label:val(f,'lab')};if(d)Object.assign(d,x);else rg.disj.push({id:uid(),...x});},
-   suppr:d?()=>{rg.disj=rg.disj.filter(x=>x!==d);S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.disjId===d.id)e.dest={};}));}:null});
+  {ok:f=>{const x={type:val(f,'type'),calibre:val(f,'cal'),label:val(f,'lab')};
+     if(x.type==='tele'){x.protId=val(f,'prot');x.bp=[...f.querySelectorAll('[data-bp]:checked')].map(c=>c.dataset.bp);x.bpLibres=+val(f,'bplib')||0;}
+     else{x.protId='';x.bp=[];x.bpLibres=0;}
+     if(d)Object.assign(d,x);else rg.disj.push({id:uid(),...x});},
+   suppr:d?()=>{rg.disj=rg.disj.filter(x=>x!==d);S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.disjId===d.id)e.dest={};}));tousDisj().forEach(x=>{if(x.protId===d.id){const o=S.tableau.rangees.flatMap(r=>r.disj).find(y=>y.id===x.id);if(o)o.protId='';}});}:null});
+  const maj=()=>{const t=f.querySelector('#dtype').value;f.querySelector('#ztele').style.display=t==='tele'?'block':'none';f.querySelector('#lcal').textContent=t==='tele'?'Calibre (facultatif)':'Calibre';};
+  f.querySelector('#dtype').onchange=maj;maj();
 }
 function supprRangee(id){const rg=S.tableau.rangees.find(r=>r.id===id);if(!confirm('Supprimer la rangée et ses '+rg.disj.length+' module(s) ?'))return;
   const ids=rg.disj.map(d=>d.id);S.boites.forEach(b=>b.entrees.forEach(e=>{if(ids.includes(e.dest?.disjId))e.dest={};}));S.tableau.rangees=S.tableau.rangees.filter(r=>r!==rg);save();rendre();}
@@ -878,7 +907,9 @@ function editPlan(id){const p=S.plans.find(x=>x.id===id);
   f.querySelector('#rimg').onclick=async()=>{const d=await choisirImage(2200,{pdf:true});if(!d)return;await imageSupprimer(p.imgId);p.imgId=await imageEnregistrer(d);save();document.getElementById('voile').classList.remove('on');rendre();};}
 function editPoint(pid,ptid,nouveau){
   const p=S.plans.find(x=>x.id===pid),pt=p.points.find(x=>x.id===ptid),u=usagesPoint(ptid);
+  const tl=pt.type==='inter'?teleDuPoint(pt.id):null;
   feuille(nouveau?'Nouveau point':'Point',`<label>Type</label><select name="type">${opts(PTYPES,pt.type)}</select><label>Désignation</label><input name="lab" value="${esc(pt.label)}" placeholder="Volet baie séjour">
+   ${tl?`<div class="card" style="margin-top:12px"><b>🔘 Commande le télérupteur</b><div class="chain">🗄️ ${esc(disjTxt(tl))}</div></div>`:''}
    <div class="card" style="margin-top:12px"><b>Alimenté par</b>${u.length?u.map(({b,e})=>{const c=connexionDe(b,e);const arr=c?c.entrees.map(id=>entree(b,id)).find(x=>x?.dest?.type==='tableau'):null;return `<div class="chain">🧰 ${esc(b.nom)} · entrée ${numEntree(b,e)}${c?' · '+esc(c.nom):''}${arr?' ← 🗄️ '+esc(disjTxt(disj(arr.dest.disjId))):''}</div>`;}).join(''):'<div class="mut">Pas encore relié : ouvre la boîte, touche l\'entrée concernée et choisis « Point du plan ».</div>'}</div>`,
   {ok:f=>{pt.type=val(f,'type');pt.label=val(f,'lab');},suppr:()=>{p.points=p.points.filter(x=>x!==pt);S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.pointId===pt.id)e.dest={};}));},okTxt:nouveau?'Ajouter':'Enregistrer'});
 }
