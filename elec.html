@@ -1012,7 +1012,9 @@ function guideChoisir(eid){
 }
 // Donne une fonction à une entrée en gardant les couleurs de son câble si possible
 // Un fil bleu ne peut être que le neutre (ex : un interrupteur n'a pas de neutre)
-const filBleuFaux=e=>(e.fils||[]).some(x=>x.couleur==='bleu'&&!['neutre','libre'].includes(x.role));
+// Couleurs impossibles (norme NF C 15-100) : bleu ailleurs qu'au neutre, neutre pas bleu, terre pas vert/jaune.
+// Arrive quand un élément change de type et garde le câble de l'ancien (ex : câble d'inter réutilisé pour un éclairage → neutre noir).
+const filBleuFaux=e=>(e.fils||[]).some(x=>(x.couleur==='bleu'&&!['neutre','libre'].includes(x.role))||(x.role==='neutre'&&x.couleur!=='bleu')||(x.role==='terre'&&x.couleur!=='vert/jaune'));
 function fixerFonction(e,fn){
   if(e.fonction===fn&&e.fils&&e.fils.length)return;
   const cable=e.cable&&CABLES_FILS[e.cable]&&CABLES_FILS[e.cable].length===CABLES_FILS[FONCTIONS[fn][3]].length?e.cable:FONCTIONS[fn][3];
@@ -1485,7 +1487,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-12.8';
+const APP_VERSION='2026-12-12.9';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
