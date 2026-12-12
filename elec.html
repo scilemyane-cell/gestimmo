@@ -669,20 +669,41 @@ function svgFils(b,phys){
   const pos=e=>{const niv=e.niv||0,n=nbEntrees(b,e.cote,niv),t0=(e.idx+1)/(n+1),t=niv&&nbEntrees(b,e.cote,0)===n?t0+0.5/(n+1):t0,o=niv?off:0;
     if(e.cote==='N')return niv?{x:m+W*t,y:m-o}:{x:m+W*t,y:m+ko*1.6};if(e.cote==='S')return niv?{x:m+W*t,y:m+H+o}:{x:m+W*t,y:m+H-ko*1.6};
     if(e.cote==='O')return niv?{x:m-o,y:m+H*t}:{x:m+ko*1.6,y:m+H*t};return niv?{x:m+W+o,y:m+H*t}:{x:m+W-ko*1.6,y:m+H*t};};
-  const cols=Math.min(bs.length,4),rows=Math.ceil(bs.length/cols);
-  const pb=i=>({x:m+W*((i%cols)+1)/(cols+1),y:m+H*(Math.floor(i/cols)+1)/(rows+1)});
-  let traits='',blocs='';
-  bs.forEach((bo,i)=>{const p=pb(i),R=ROLES[bo.role]||ROLES.libre;
-    bo.fils.forEach((x,k)=>{const e=entree(b,x.e);if(!e)return;const q=pos(e),fl=filsDe(e)[x.i]||{};const dx=(k-(bo.fils.length-1)/2)*3;
-      const dd=`M${q.x} ${q.y} Q ${(q.x+p.x)/2+dx*4} ${(q.y+p.y)/2} ${p.x+dx} ${p.y}`;
+  // Point où le câble (gaine) s'arrête dans la boîte : les fils partent de là
+  const cx=m+W/2,cy=m+H/2;
+  const gaine=e=>{const q=pos(e),L=ko*1.3;const d={N:[0,1],S:[0,-1],O:[1,0],E:[-1,0]}[e.cote];const y0=e.cote==='N'?Math.max(q.y,m):e.cote==='S'?Math.min(q.y,m+H):q.y,x0=e.cote==='O'?Math.max(q.x,m):e.cote==='E'?Math.min(q.x,m+W):q.x;return{q,x0,y0,x:x0+d[0]*L,y:y0+d[1]*L};};
+  // Placement des Wago : rangées au centre de la boîte, triées de gauche à droite selon la
+  // position moyenne de leurs câbles (moins de croisements), fils branchés sur le bord
+  // tourné vers le câble, en « harpe ».
+  const BW=46,BH=26,gap=14,mx=m+ko*3.2,iw=Math.max(BW,W-2*ko*3.2);
+  const nc=Math.max(1,Math.min(bs.length,Math.floor((iw+gap)/(BW+gap)))),nr=Math.ceil(bs.length/nc);
+  const moyX=bo=>{const ps=bo.fils.map(x=>entree(b,x.e)).filter(Boolean).map(e=>gaine(e));return ps.length?ps.reduce((s0,q)=>s0+q.x,0)/ps.length:cx;};
+  const ordre=[...bs].sort((u,v)=>moyX(u)-moyX(v));
+  const gs=b.entrees.filter(e=>bs.some(bo=>bo.fils.some(x=>x.e===e.id))).map(gaine),gy=gs.length?gs.reduce((s0,q)=>s0+q.y,0)/gs.length:cy;
+  const hRang=BH+34,bloc=(nr-1)*hRang,yc=Math.max(m+BH,Math.min(m+H-BH-bloc,cy-(gy-cy)*.6-bloc/2)),y0=yc;
+  let place={};
+  for(let r=0;r<nr;r++){const ligne=ordre.slice(r*nc,(r+1)*nc),lw=ligne.length*BW+(ligne.length-1)*gap;
+    ligne.forEach((bo,k)=>place[bo.id]={x:cx-lw/2+BW/2+k*(BW+gap),y:y0+r*hRang});}
+  // Mise en évidence (vue Boîte) : un Wago ou une entrée touchée → ses fils seuls en clair
+  const f=phys?ui.vueFocus:null,fb=f&&bs.find(x=>x.id===f),fe=f&&!fb?f:null;
+  const actif=(bo,eid)=>!f||(fb?bo.id===fb.id:eid===fe||bo.fils.some(x=>x.e===fe));
+  const filActif=(bo,eid)=>!f||(fb?bo.id===fb.id:eid===fe);
+  let gaines='',traits='',blocs='';
+  // Gaines : un trait gris épais du trou jusqu'à l'ouverture du câble
+  b.entrees.filter(e=>estUtilisee(e)&&bs.some(bo=>bo.fils.some(x=>x.e===e.id))).forEach(e=>{const g=gaine(e),on=!f||(fb?fb.fils.some(x=>x.e===e.id):e.id===fe);
+    gaines+=`<path d="M${g.x0} ${g.y0} L${g.x} ${g.y}" stroke="#94a3b8" stroke-width="9" stroke-linecap="round" opacity="${on?1:.15}"/>`;});
+  bs.forEach((bo,i)=>{const p=place[bo.id],R=ROLES[bo.role]||ROLES.libre;
+    bo.fils.forEach((x,k)=>{const e=entree(b,x.e);if(!e)return;const g=gaine(e),fl=filsDe(e)[x.i]||{};const on=filActif(bo,e.id);
+      const nF=bo.fils.length,px=p.x-BW/2+11+(k+.5)*(BW-14)/nF,haut=g.y<p.y,py=p.y+(haut?-BH/2:BH/2),dy=(py-g.y)*.55;
+      const dd=`M${g.x} ${g.y} C ${g.x+(g.x-g.x0)*.8} ${g.y+dy} ${px} ${py-dy} ${px} ${py}`;
+      const op=on?1:.1,lg=on&&f?1.4:1;
       if(phys){const c=teinteFil(fl.couleur),vj=fl.couleur==='vert/jaune',sb=['noir','marron'].includes(fl.couleur);
-        traits+=`<path d="${dd}" stroke="${sb?'#cbd5e1':'#0b1222'}" stroke-width="5" fill="none"/><path d="${dd}" stroke="${c}" stroke-width="3" fill="none"/>${vj?`<path d="${dd}" stroke="#facc15" stroke-width="3" fill="none" stroke-dasharray="5 5"/>`:''}`;}
-      else traits+=`<path d="${dd}" stroke="${ROLES[fl.role]?.[1]||R[1]}" stroke-width="2.6" fill="none" opacity=".95"/>`;});
-    const a=alerteBorne(rolesBorne(b,bo));
-    blocs+=`<g class="ko" data-borne="${bo.id}"><rect x="${p.x-17}" y="${p.y-11}" width="34" height="22" rx="5" fill="#f8fafc" stroke="${a?'#f87171':R[1]}" stroke-width="${a?3:2.5}"/><rect x="${p.x-17}" y="${p.y-11}" width="9" height="22" rx="3" fill="${R[1]}"/><text x="${p.x+4}" y="${p.y+4}" text-anchor="middle" font-size="10" font-weight="800" fill="#0b1222">${R[2]}</text>${a?`<text x="${p.x}" y="${p.y-15}" text-anchor="middle" font-size="12" fill="#f87171">⚠</text>`:''}</g>`;});
-  return base.replace('</svg>',traits+blocs+'</svg>');
+        traits+=`<g opacity="${op}"><path d="${dd}" stroke="${sb?'#cbd5e1':'#0b1222'}" stroke-width="${5*lg}" fill="none"/><path d="${dd}" stroke="${c}" stroke-width="${3*lg}" fill="none"/>${vj?`<path d="${dd}" stroke="#facc15" stroke-width="${3*lg}" fill="none" stroke-dasharray="5 5"/>`:''}</g>`;}
+      else traits+=`<path d="${dd}" stroke="${ROLES[fl.role]?.[1]||R[1]}" stroke-width="2.6" fill="none" opacity="${.95*op}"/>`;});
+    const a=alerteBorne(rolesBorne(b,bo)),on=actif(bo);
+    blocs+=`<g class="ko" data-borne="${bo.id}" opacity="${on?1:.25}"><rect x="${p.x-BW/2}" y="${p.y-BH/2}" width="${BW}" height="${BH}" rx="5" fill="#f8fafc" stroke="${a?'#f87171':(fb&&fb.id===bo.id?'#fff':R[1])}" stroke-width="${a||(fb&&fb.id===bo.id)?3.5:2.5}"/><rect x="${p.x-BW/2}" y="${p.y-BH/2}" width="9" height="${BH}" rx="3" fill="${R[1]}"/><text x="${p.x+5}" y="${p.y-1}" text-anchor="middle" font-size="10" font-weight="900" fill="#0b1222">W${i+1}</text><text x="${p.x+5}" y="${p.y+9}" text-anchor="middle" font-size="8" font-weight="700" fill="#334155">${R[2]}·${bo.fils.length}</text>${a?`<text x="${p.x}" y="${p.y-BH/2-4}" text-anchor="middle" font-size="12" fill="#f87171">⚠</text>`:''}</g>`;});
+  return base.replace('</svg>',gaines+traits+blocs+'</svg>');
 }
-
 function resumeConnexion(b,c){
   const src=[],dst=[];
   c.entrees.forEach(id=>{const e=entree(b,id);if(!e)return;const d=e.dest||{};if(d.type==='tableau')src.push('🗄️ '+(disj(d.disjId)?.ref||'?'));else if(d.type==='point')dst.push(pointTxt(point(d.pointId)));else if(d.type==='boite')dst.push('🧰 '+(boite(d.boiteId)?.nom||'?'));});
@@ -1284,8 +1305,19 @@ function choisirCmdLigne(bid,eid,v){const b=boite(bid),e=entree(b,eid);e.cmd=v;r
 function vVueBoite(b){
   const lst=elementsTries(b),bs=b.bornes||[];
   if(!lst.length)return `<div class="card vide">Ajoute d'abord tes éléments en mode ✏️ Édition.</div>`;
-  apres.push(()=>document.querySelectorAll('#vueb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne)));
-  return `<div class="card" style="padding:8px"><div class="row sb" style="margin-bottom:6px"><div class="mut f1">Vue de dessus : les câbles entrent par leur trou, chaque fil va dans son Wago.</div>${btnCables()}</div>
+  if(ui.vueFocus&&!bs.some(x=>x.id===ui.vueFocus)&&!entree(b,ui.vueFocus))ui.vueFocus=null;
+  apres.push(()=>{const w=document.getElementById('vueb');if(!w)return;
+    w.onclick=ev=>{const bo=ev.target.closest('[data-borne]'),en=ev.target.closest('[data-ent]');
+      if(bo){if(ui.vueFocus===bo.dataset.borne){editBorne(b.id,bo.dataset.borne);return;}ui.vueFocus=bo.dataset.borne;}
+      else if(en)ui.vueFocus=ui.vueFocus===en.dataset.ent?null:en.dataset.ent;
+      else ui.vueFocus=null;rendre();};});
+  const f=ui.vueFocus,fb=f&&bs.find(x=>x.id===f),fe=f&&!fb?entree(b,f):null;
+  const nE=id=>{const e=entree(b,id);return e?'n°'+numEntree(b,e)+(e.label?' '+esc(tronq(e.label,16)):''):'';};
+  const legende=fb?(()=>{const R=ROLES[fb.role]||ROLES.libre,k=bs.indexOf(fb)+1;return `<b style="background:${R[1]};color:#0b1222;border-radius:5px;padding:1px 6px">W${k}</b> ${esc(fb.nom||R[0])} relie : ${fb.fils.map(x=>nE(x.e)).join(' · ')} <span class="mut">— touche encore pour le modifier</span>`;})()
+    :fe?`<b>Entrée n°${numEntree(b,fe)}</b> ${esc(fe.label||'')} : ${filsDe(fe).map((fl,i)=>{const bo=borneDuFil(b,fe.id,i);return `<span style="white-space:nowrap"><span class="dot" style="${pastille(fl.couleur)}"></span> ${(ROLES[fl.role]||ROLES.libre)[2]} → ${bo?'W'+(bs.indexOf(bo)+1):'<span class="warn">libre</span>'}</span>`;}).join(' · ')}`
+    :'👆 Touche un <b>Wago</b> ou un <b>trou</b> pour ne voir que ses fils.';
+  return `<div class="card" style="padding:8px"><div class="row sb" style="margin-bottom:6px"><div class="mut f1" style="min-width:160px">Vue de dessus : chaque câble entre par son trou (gaine grise), puis chaque fil va dans son Wago.</div>${btnCables()}</div>
+    <div class="aide" style="margin-bottom:8px">${legende}${f?` <button class="btn sm" style="margin-left:6px" onclick="ui.vueFocus=null;rendre()">Tout voir</button>`:''}</div>
     <div id="vueb" class="svgwrap${clsCables()}">${svgFils(b,true)}</div></div>
     <div class="card" style="padding:8px 10px"><b>Entrées</b>${lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div class="row" style="gap:8px;padding:5px 0;border-top:1px solid var(--line)"><span class="num" style="width:24px;height:24px;border-radius:12px;background:#94a3b8">${n}</span><span>${FONCTIONS[fn]?.[0]||'•'} ${esc(e.label||'')}</span><span class="f1"></span><span class="mut" style="font-size:11px">${COTES[e.cote]}${e.niv?' bas':''}</span></div>`;}).join('')}</div>
     ${bs.length?`<div class="card" style="padding:8px 10px"><b>Wago</b>${bs.map((bo,k)=>{const R=ROLES[bo.role]||ROLES.libre;return `<div style="padding:5px 0;border-top:1px solid var(--line);font-size:13px"><span style="background:${R[1]};color:#0b1222;font-weight:800;border-radius:5px;padding:1px 6px">W${k+1}</span> ${esc(bo.nom||R[0])} : ${bo.fils.map(x=>{const e=entree(b,x.e);return e?'n°'+numEntree(b,e):''}).join(' + ')}</div>`;}).join('')}</div>`:'<div class="card vide">Aucun fil branché : va dans 🔗 Connexion.</div>'}`;
