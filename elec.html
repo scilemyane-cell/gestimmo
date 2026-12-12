@@ -81,6 +81,31 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 #toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#1e293b;border:1px solid var(--line);padding:10px 14px;border-radius:10px;z-index:60;display:none;max-width:90vw;font-size:13px}
 .vide{color:var(--mut);text-align:center;padding:26px 10px}
 @media print{header,nav.tabs,.noprint,#voile{display:none!important}body{background:#fff;color:#000}.card{background:#fff;border-color:#ccc}main{padding:0}}
+.seg{display:flex;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:10px}
+.seg button{flex:1;border:none;background:none;color:var(--mut);font-weight:700;font-size:15px;padding:11px;border-radius:9px}
+.seg button.on{background:var(--acc);color:#04222a}
+.ajouts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ajouts .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px;font-size:12px}
+.lig{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}.lig:first-child{border-top:none}
+.lig .ico{font-size:24px;width:30px;text-align:center}
+.lig input{width:100%;font-size:15px;font-weight:700;padding:7px 9px}
+.aide{background:rgba(90,200,216,.1);border:1px solid rgba(90,200,216,.35);border-radius:10px;padding:8px 10px;font-size:13px}
+.cx{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,118px);gap:34px}
+#cxsvg{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+.cxg,.cxd{display:flex;flex-direction:column;gap:10px;position:relative;z-index:2}
+.cxd{z-index:0}
+.elc{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.elt{display:flex;gap:6px;align-items:center;font-size:14px;margin-bottom:6px}
+.fils{display:flex;gap:10px;flex-wrap:wrap}
+.filw{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:800;color:var(--mut)}
+.fil{width:34px;height:34px;border-radius:17px;border:3px dashed #fff8;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.fil.pris{border:3px solid #fff}
+.fil.actif{transform:scale(1.2);box-shadow:0 0 0 4px rgba(90,200,216,.6)}
+.fil.vise,.wago.vise{box-shadow:0 0 0 4px #facc15!important;transform:scale(1.08)}
+.wago{background:var(--bg3);border:2px solid;border-radius:10px;overflow:hidden;font-size:11px;transition:transform .1s}
+.wago .wt{color:#0b1222;font-weight:800;padding:4px 6px;cursor:pointer}
+.slot{display:flex;gap:5px;align-items:center;padding:5px 6px;border-top:1px solid var(--line);cursor:pointer;white-space:nowrap;overflow:hidden}
+.wago.neuf{border:2px dashed var(--mut);color:var(--mut);text-align:center;padding:14px 4px;font-weight:700}.wago.neuf span{font-weight:400;font-size:10px}
 </style>
 </head>
 <body>
@@ -443,7 +468,7 @@ function vBoites(){
       return `<div class="card bcard" onclick="ui.boite='${b.id}';ui.select=null;rendre()"><div class="row sb"><b>${esc(b.nom)}</b><span class="dot" style="background:${b.couleur}"></span></div><div class="mut">${esc(b.emplacement||'')}</div>${svgBoite(b,{mini:true})}
       <div class="bstat"><span class="chip">${us}/${b.entrees.length} entrées</span><span class="chip">${nc} connexion${nc>1?'s':''}</span><span class="chip">${nl} reliée${nl>1?'s':''}</span></div></div>`;}).join('')+'</div>';
   }
-  if(ui.mode!=='avance')return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.boite=null;rendre()">← Boîtes</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>`+vBoiteSimple(b);
+  if(ui.mode!=='avance')return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.boite=null;rendre()">← Boîtes</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>`+vBoiteDeux(b);
   apres.push(()=>{brancherGestes(b);document.querySelectorAll('#svgb [data-con]').forEach(el=>el.onclick=()=>editConnexion(b.id,el.dataset.con));document.querySelectorAll('#svgb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne));});
   const lst=b.entrees.map((e,i)=>({e,i})).filter(x=>estUtilisee(x.e));
   return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.mode='simple';rendre()">← Vue simple</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>
@@ -1116,7 +1141,8 @@ function editSortie(bid,eid){
   ctx();
 }
 // Circuits et Wago recalculés à partir de la liste : un circuit par arrivée
-function recalculerCablage(b){
+function recalculerCablage(b,force){
+  if(b.manuel&&!force)return;
   const us=b.entrees.filter(estUtilisee),fn=e=>devinerFonction(e);
   const arr=us.filter(e=>fn(e)==='arrivee');
   if(!arr.length){b.connexions=[];b.bornes=[];return;}
@@ -1133,6 +1159,155 @@ function recalculerCablage(b){
   });
 }
 
+
+/* ══ BOÎTE : 2 MODES ══════════════════════════════════════════════════════════════
+   ✏️ Édition   : on ajoute les éléments (Arrivée, Interrupteur, Éclairage…) et on les nomme.
+   🔗 Connexion : chaque élément montre ses fils en couleur ; on fait glisser un fil sur un
+                  autre fil (ou sur un Wago) et la connexion se fait. */
+const ORDRE_FN=['arrivee','inter','vv1','vv2','lampe','intervolet','volet','prise','depart','autre',''];
+const AJOUTS=[['arrivee','Arrivée'],['inter','Interrupteur'],['lampe','Éclairage'],['prise','Prise'],['intervolet','Inter volet'],['volet','Volet'],['vv1','Va-et-vient 1'],['vv2','Va-et-vient 2'],['depart','Départ boîte']];
+const teinteFil=c=>c==='vert/jaune'?'#84cc16':(TEINTES[c]||'#64748b');
+function elementsTries(b){return sortiesUtiles(b).sort((x,y)=>ORDRE_FN.indexOf(devinerFonction(x.e))-ORDRE_FN.indexOf(devinerFonction(y.e))||x.n-y.n);}
+function vBoiteDeux(b){
+  const m=ui.bmode||'edit';
+  return `<div class="seg"><button class="${m==='edit'?'on':''}" onclick="ui.bmode='edit';rendre()">✏️ Édition</button><button class="${m==='conn'?'on':''}" onclick="ui.bmode='conn';rendre()">🔗 Connexion</button></div>`
+    +(m==='conn'?vConnexion(b):vEdition(b))
+    +`<div class="row" style="justify-content:center;margin-top:14px"><button class="btn sm" onclick="ui.mode='avance';rendre()">🔧 Mode avancé</button></div>`;
+}
+/* ── Édition ── */
+function vEdition(b){
+  const lst=elementsTries(b);
+  apres.push(async()=>{if(b.photoId){const im=await imageCharger(b.photoId);const el=document.getElementById('photoSimple');if(el&&im)el.src=im;}});
+  return `${b.photoId?`<img id="photoSimple" onclick="photoBoite('${b.id}')" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;background:#000;cursor:pointer;margin-bottom:10px">`:`<button class="btn" style="width:100%;padding:12px;margin-bottom:10px" onclick="photoBoite('${b.id}')">📷 Photo de la boîte</button>`}
+    <div class="card" style="padding:10px">
+      <div class="mut" style="margin-bottom:8px">Ajoute ce qui arrive dans la boîte :</div>
+      <div class="ajouts">${AJOUTS.map(([k,l])=>`<button class="btn" onclick="ajouterElement('${b.id}','${k}')"><span style="font-size:20px">${FONCTIONS[k][0]}</span><span>${l}</span></button>`).join('')}</div>
+    </div>
+    <div class="card" style="padding:4px 0">
+      ${lst.length?lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div class="lig">
+        <span class="ico">${FONCTIONS[fn]?.[0]||'•'}</span>
+        <div style="flex:1;min-width:0"><div class="mut" style="font-size:11px">${FONCTIONS[fn]?.[1]||'Élément'} · entrée n°${n}</div>
+          <input value="${esc(e.label)}" placeholder="Nom (ex : Porche)" onchange="renommer('${b.id}','${e.id}',this.value)">
+          <div class="chain" style="font-size:12px;margin-top:3px">${texteLien(b,e)}</div></div>
+        <button class="btn sm" onclick="editSortie('${b.id}','${e.id}')">⋯</button></div>`;}).join(''):'<div class="vide">Commence par <b>⚡ Arrivée</b>, puis <b>🎚️ Interrupteur</b>, puis <b>💡 Éclairage</b>.</div>'}
+    </div>
+    ${lst.length?`<button class="btn pri" style="width:100%;padding:13px;margin-top:4px" onclick="ui.bmode='conn';rendre()">Passer aux connexions 🔗</button>`:''}`;
+}
+function renommer(bid,eid,v){const e=entree(boite(bid),eid);if(!e)return;e.label=v.trim()||FONCTIONS[devinerFonction(e)]?.[1]||'';save();}
+function ajouterElement(bid,fn){
+  const b=boite(bid),e=b.entrees.find(x=>!estUtilisee(x));
+  if(!e){toast('Toutes les entrées de la boîte sont utilisées (⚙︎ pour en ajouter)');return;}
+  const nb=b.entrees.filter(x=>estUtilisee(x)&&devinerFonction(x)===fn).length;
+  e.label='';fixerFonction(e,fn);e.label=(AJOUTS.find(x=>x[0]===fn)||[,FONCTIONS[fn][1]])[1]+(nb?' '+(nb+1):'');
+  // Par défaut : rattaché à la seule arrivée / au seul interrupteur
+  const arr=b.entrees.filter(x=>x!==e&&estUtilisee(x)&&devinerFonction(x)==='arrivee');
+  if(alimentes(fn)&&arr.length===1)e.alim=arr[0].id;
+  if(fn==='lampe'){const it=b.entrees.filter(x=>x!==e&&estUtilisee(x)&&['inter','vv2'].includes(devinerFonction(x)));if(it.length===1)e.cmd=it[0].id;}
+  if(fn==='volet'){const it=b.entrees.filter(x=>x!==e&&estUtilisee(x)&&devinerFonction(x)==='intervolet');if(it.length===1)e.cmd=it[0].id;}
+  if(fn==='inter'){const ls=b.entrees.filter(x=>x!==e&&devinerFonction(x)==='lampe'&&!x.cmd);ls.forEach(l=>l.cmd=e.id);}
+  if(fn==='intervolet'){const vs=b.entrees.filter(x=>x!==e&&devinerFonction(x)==='volet'&&!x.cmd);vs.forEach(v=>v.cmd=e.id);}
+  recalculerCablage(b);save();rendre();
+  setTimeout(()=>{const ins=document.querySelectorAll('.lig input');const i=elementsTries(b).findIndex(x=>x.e===e);if(ins[i]){ins[i].focus();ins[i].select();}},60);
+}
+/* ── Connexion ── */
+function vConnexion(b){
+  const lst=elementsTries(b);
+  if(!lst.length)return `<div class="card vide">Rien à connecter : ajoute d'abord tes éléments en mode ✏️ Édition.</div>`;
+  const bs=b.bornes||[];
+  let libres=0;lst.forEach(({e})=>filsDe(e).forEach((fl,i)=>{if(fl.role!=='libre'&&!borneDuFil(b,e.id,i))libres++;}));
+  apres.push(()=>{tracerLiens();brancherGlisser(b);});
+  const nomW=bo=>{const k=bs.indexOf(bo)+1;return 'W'+k;};
+  return `<div class="aide">👆 <b>Fais glisser un fil</b> sur un autre fil ou sur un Wago.<br>Touche un fil dans un Wago pour l'enlever.</div>
+  <div class="row" style="margin:8px 0;gap:6px"><span class="chip" style="${libres?'color:var(--warn)':'color:var(--ok)'}">${libres?libres+' fil'+(libres>1?'s':'')+' libre'+(libres>1?'s':''):'✓ tout est raccordé'}</span><span class="f1"></span>
+    <button class="btn sm" onclick="preCabler('${b.id}')">⚡ Auto</button><button class="btn sm" onclick="toutDebrancher('${b.id}')">↺ Vider</button></div>
+  <div id="cx" class="cx">
+    <svg id="cxsvg"></svg>
+    <div class="cxg">${lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div class="elc">
+      <div class="elt"><span>${FONCTIONS[fn]?.[0]||'•'}</span><b>${esc(tronq(e.label||FONCTIONS[fn]?.[1]||'',20))}</b></div>
+      <div class="fils">${filsDe(e).map((fl,i)=>{const R=ROLES[fl.role]||ROLES.libre,bo=borneDuFil(b,e.id,i);return `<div class="filw"><div class="fil ${bo?'pris':''}" data-dot="${e.id}|${i}" style="${pastille(fl.couleur)}"></div><span>${R[2]}</span></div>`;}).join('')}</div></div>`;}).join('')}</div>
+    <div class="cxd">${bs.map(bo=>{const R=ROLES[bo.role]||ROLES.libre,a=alerteBorne(rolesBorne(b,bo));return `<div class="wago" data-wago="${bo.id}" style="border-color:${a?'var(--err)':R[1]}">
+      <div class="wt" style="background:${R[1]}" onclick="editBorne('${b.id}','${bo.id}')">${nomW(bo)} · ${esc(tronq(bo.nom||R[0],14))}</div>
+      ${bo.fils.map(x=>{const e=entree(b,x.e);if(!e)return '';const fl=filsDe(e)[x.i]||{};return `<div class="slot" data-slot="${x.e}|${x.i}" onclick="retirerFil('${b.id}','${x.e}',${x.i})"><span class="dot" style="width:10px;height:10px;${pastille(fl.couleur)}"></span>${esc(tronq(e.label||'n°'+numEntree(b,e),12))}</div>`;}).join('')}
+      ${a?`<div style="color:var(--err);font-size:10px;font-weight:700;padding:2px 5px">⚠ ${a}</div>`:''}</div>`;}).join('')}
+      <div class="wago neuf" data-wago="__new">＋ Nouveau Wago<br><span>dépose un fil ici</span></div></div>
+  </div>`;
+}
+// Lignes entre chaque fil et sa place dans le Wago
+function tracerLiens(){
+  const cx=document.getElementById('cx'),svg=document.getElementById('cxsvg');if(!cx||!svg)return;
+  const r0=cx.getBoundingClientRect();svg.setAttribute('width',r0.width);svg.setAttribute('height',r0.height);
+  let h='';
+  cx.querySelectorAll('[data-slot]').forEach(s=>{
+    const d=cx.querySelector(`[data-dot="${s.dataset.slot}"]`);if(!d)return;
+    const a=d.getBoundingClientRect(),z=s.getBoundingClientRect();
+    const x1=a.left+a.width/2-r0.left,y1=a.top+a.height/2-r0.top,x2=z.left-r0.left+2,y2=z.top+z.height/2-r0.top;
+    const c=getComputedStyle(d).backgroundColor,vj=d.style.background.includes('gradient');
+    const p=`M${x1},${y1} C${x1+40},${y1} ${x2-40},${y2} ${x2},${y2}`;
+    const sombre=(c.match(/\d+/g)||[]).slice(0,3).reduce((a,v)=>a+ +v,0)<150;
+    h+=`<path d="${p}" stroke="${sombre?'#cbd5e1':'#0b1222'}" stroke-width="6" fill="none"/><path d="${p}" stroke="${vj?'#84cc16':c}" stroke-width="3" fill="none"${vj?' stroke-dasharray="7 5"':''}/>${vj?`<path d="${p}" stroke="#facc15" stroke-width="3" fill="none" stroke-dasharray="5 7" stroke-dashoffset="-7"/>`:''}`;
+  });
+  svg.innerHTML=h;
+}
+window.addEventListener('resize',()=>{if(ui.bmode==='conn')tracerLiens();});
+function brancherGlisser(b){
+  const cx=document.getElementById('cx');if(!cx)return;
+  cx.querySelectorAll('[data-dot]').forEach(d=>{
+    d.addEventListener('pointerdown',ev=>{
+      ev.preventDefault();d.setPointerCapture(ev.pointerId);
+      const [eid,i]=d.dataset.dot.split('|');const r0=d.getBoundingClientRect();
+      const x0=r0.left+r0.width/2,y0=r0.top+r0.height/2;let bouge=false,lx=ev.clientX,ly=ev.clientY,cible=null,raf=0;
+      const coul=d.style.background.includes('gradient')?'#84cc16':getComputedStyle(d).backgroundColor;
+      const ov=document.createElementNS('http://www.w3.org/2000/svg','svg');ov.setAttribute('style','position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:80');document.body.appendChild(ov);
+      d.classList.add('actif');
+      const marquer=el=>{if(cible===el)return;if(cible)cible.classList.remove('vise');cible=el;if(el)el.classList.add('vise');};
+      const dessiner=()=>{const R=d.getBoundingClientRect(),X=R.left+R.width/2,Y=R.top+R.height/2;ov.innerHTML=`<line x1="${X}" y1="${Y}" x2="${lx}" y2="${ly}" stroke="#0b1222" stroke-width="8" stroke-linecap="round"/><line x1="${X}" y1="${Y}" x2="${lx}" y2="${ly}" stroke="${coul}" stroke-width="4" stroke-linecap="round"/><circle cx="${lx}" cy="${ly}" r="14" fill="${coul}" stroke="#fff" stroke-width="2"/>`;};
+      const defile=()=>{const m=70;let dy=0;if(ly<m)dy=-12;else if(ly>innerHeight-m)dy=12;if(dy&&bouge){scrollBy(0,dy);tracerLiens();dessiner();}raf=requestAnimationFrame(defile);};raf=requestAnimationFrame(defile);
+      const mv=e2=>{lx=e2.clientX;ly=e2.clientY;if(Math.hypot(lx-x0,ly-y0)>12)bouge=true;if(!bouge)return;dessiner();
+        const el=document.elementFromPoint(lx,ly);let t=el&&(el.closest('[data-dot]')||el.closest('[data-wago]'));if(t===d)t=null;marquer(t);};
+      const fin=()=>{d.removeEventListener('pointermove',mv);d.removeEventListener('pointerup',fin);d.removeEventListener('pointercancel',fin);cancelAnimationFrame(raf);ov.remove();d.classList.remove('actif');
+        const t=cible;marquer(null);
+        if(!bouge){reglerFil(b.id,eid,+i);return;}
+        if(!t)return;
+        if(t.dataset.wago)relierFil(b,eid,+i,t.dataset.wago);
+        else{const [e2,i2]=t.dataset.dot.split('|');relierDeuxFils(b,eid,+i,e2,+i2);}};
+      d.addEventListener('pointermove',mv);d.addEventListener('pointerup',fin);d.addEventListener('pointercancel',fin);
+    });
+  });
+}
+function oterFil(b,eid,i){b.bornes.forEach(x=>x.fils=x.fils.filter(y=>!(y.e===eid&&y.i===i)));}
+function apresConnexion(b,bo){
+  b.bornes=b.bornes.filter(x=>x.fils.length);b.manuel=true;save();rendre();
+  if(bo){const a=alerteBorne(rolesBorne(b,bo));if(a)toast('⚠ '+a);else if(bo.fils.length>1)toast('✓ Connecté ('+bo.fils.length+' fils dans le Wago)');}
+}
+function relierFil(b,eid,i,wid){
+  if(!b.bornes)b.bornes=[];const fl=filsDe(entree(b,eid))[i],R=ROLES[fl.role]||ROLES.libre;
+  oterFil(b,eid,i);let bo;
+  if(wid==='__new'){bo={id:uid(),role:fl.role,nom:R[0],fils:[{e:eid,i}]};b.bornes.push(bo);}
+  else{bo=b.bornes.find(x=>x.id===wid);if(!bo)return;bo.fils.push({e:eid,i});}
+  apresConnexion(b,bo);
+}
+function relierDeuxFils(b,e1,i1,e2,i2){
+  if(!b.bornes)b.bornes=[];
+  const cible=borneDuFil(b,e2,i2),src=borneDuFil(b,e1,i1);
+  if(cible){if(cible===src)return;oterFil(b,e1,i1);cible.fils.push({e:e1,i:i1});apresConnexion(b,cible);return;}
+  if(src){src.fils.push({e:e2,i:i2});apresConnexion(b,src);return;}
+  const fl=filsDe(entree(b,e1))[i1],R=ROLES[fl.role]||ROLES.libre;
+  const bo={id:uid(),role:fl.role,nom:R[0],fils:[{e:e1,i:i1},{e:e2,i:i2}]};b.bornes.push(bo);apresConnexion(b,bo);
+}
+function retirerFil(bid,eid,i){const b=boite(bid);oterFil(b,eid,i);apresConnexion(b,null);toast('Fil retiré du Wago');}
+// Toucher un fil (sans glisser) : couleur / rôle du fil
+function reglerFil(bid,eid,i){
+  const b=boite(bid),e=entree(b,eid);if(!e.fils||!e.fils.length)e.fils=filsDe(e).map(x=>({...x}));const fl=e.fils[i];
+  const f=feuille(`Fil de « ${esc(e.label||'')} »`,`
+    <label>Couleur du fil</label><select name="c">${Object.keys(TEINTES).map(c=>`<option${c===fl.couleur?' selected':''}>${c}</option>`).join('')}</select>
+    <label>Rôle</label><select name="r">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}"${k===fl.role?' selected':''}>${v[2]} · ${v[0]}</option>`).join('')}</select>
+    <div class="mut" style="margin-top:8px">Pour le brancher : fais-le glisser sur un autre fil ou sur un Wago.</div>`,
+    {ok:f=>{fl.couleur=val(f,'c');fl.role=val(f,'r');},suppr:borneDuFil(b,eid,i)?()=>oterFil(b,eid,i):null,okTxt:'OK'});
+  const s=f.querySelector('[data-s]');if(s){s.textContent='Retirer du Wago';s.onclick=()=>{oterFil(b,eid,i);b.bornes=b.bornes.filter(x=>x.fils.length);document.getElementById('voile').classList.remove('on');save();rendre();};}
+}
+function preCabler(bid){const b=boite(bid);if((b.bornes||[]).length&&!confirm('Refaire tout le câblage automatiquement ? Tes connexions à la main seront remplacées.'))return;b.manuel=false;recalculerCablage(b,true);save();rendre();toast('⚡ Câblage automatique fait — vérifie et corrige en glissant');}
+function toutDebrancher(bid){const b=boite(bid);if(!confirm('Débrancher tous les fils de cette boîte ?'))return;b.bornes=[];b.manuel=true;save();rendre();}
+
 /* ── Démarrage ──────────────────────────────────────────────────────────── */
 window.addEventListener('elec-auth',async()=>{
   const F=window.ELEC_FB;
@@ -1146,7 +1321,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-11.11';
+const APP_VERSION='2026-12-11.12';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
