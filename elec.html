@@ -118,6 +118,7 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 /* Câbles masqués : on garde les éléments, les Wago et les trous, on enlève les traits */
 .sans-cables #cxsvg,.sans-cables svg path{display:none}
 .ptit{font-weight:800;font-size:13px;color:var(--acc);margin:4px 0 -4px}
+.trou{background:none;border:1px solid var(--line);border-radius:6px;color:var(--mut);font-size:11px;padding:1px 6px;margin-left:4px}
 </style>
 </head>
 <body>
@@ -1357,7 +1358,7 @@ function ligneEdition(b,e,n){
   const fn=devinerFonction(e),ps=b.pieces||[];
   return `<div class="lig">
     <button class="ico" onclick="changerType('${b.id}','${e.id}')" title="Changer le type">${FONCTIONS[fn]?.[0]||'•'}<small>changer</small></button>
-    <div style="flex:1;min-width:0"><div class="typ"><b>${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'Élément').toUpperCase()}</b> <span class="mut">· entrée n°${n}</span></div>
+    <div style="flex:1;min-width:0"><div class="typ"><b>${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'Élément').toUpperCase()}</b> <button class="trou" onclick="choisirTrou('${b.id}','${e.id}')">📍 n°${n} · ${COTES[e.cote]} ${e.niv?'bas':'haut'} ▸</button></div>
       <input value="${esc(e.label)}" placeholder="Nom (ex : Porche)" onchange="renommer('${b.id}','${e.id}',this.value)">
       ${['lampe','volet'].includes(fn)?(()=>{const types=fn==='volet'?['intervolet']:['inter','vv2','vvp','rettl'],its=elementsTries(b).filter(x=>types.includes(devinerFonction(x.e)));
         return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">allumé par</span><select style="flex:1;padding:5px" onchange="choisirCmdLigne('${b.id}','${e.id}',this.value)"><option value="">— ${its.length||(fn==='lampe'&&aPoussoirs(b))?'choisir':'aucun interrupteur'} —</option>${its.map(x=>{const rt=devinerFonction(x.e)==='rettl';return `<option value="${x.e.id}"${x.e.id===e.cmd?' selected':''}>${rt?'🔘 Les poussoirs (télérupteur)':FONCTIONS[devinerFonction(x.e)][0]+' '+esc(x.e.label||'')+' (n°'+x.n+')'}</option>`;}).join('')}${fn==='lampe'&&aPoussoirs(b)&&!its.some(x=>devinerFonction(x.e)==='rettl')?'<option value="__tl">🔘 Les poussoirs (télérupteur)</option>':''}</select></div>`;})():`<div class="chain" style="font-size:12px;margin-top:3px">${texteLien(b,e)}</div>`}
@@ -1383,6 +1384,18 @@ function vEdition(b){
     ${ps.map(x=>section(`🏠 ${esc(x.nom)}<span class="f1"></span><button class="btn sm" onclick="editPiece('${b.id}','${x.id}')">✎</button>`,lst.filter(y=>y.e.piece===x.id&&pieceDe(y.e)!==''),x.id,'Choisis cette pièce en haut puis ajoute 🎚️ Interrupteur, 💡 Éclairage…')).join('')}
     ${sans.length||!ps.length?section(ps.length?'Sans pièce':'Éléments',sans,ps.length?'':'_','Ajoute 🎚️ Interrupteur puis 💡 Éclairage.'):''}
     ${lst.length?`<button class="btn pri" style="width:100%;padding:13px;margin-top:4px" onclick="ui.bmode='conn';rendre()">Passer aux connexions 🔗</button>`:''}`;
+}
+// Choisir le trou (entrée défonçable) d'un élément : on touche un rond sur les faces
+function choisirTrou(bid,eid){
+  const b=boite(bid),e=entree(b,eid),av=ui.select;ui.select=eid;
+  const f=feuille('Par quel trou entre ce câble ?',`<div class="mut" style="margin-bottom:6px">« ${esc(e.label||'')} » est sur le trou entouré en blanc. Touche le trou que tu veux. S'il est déjà pris, les deux câbles sont échangés.</div><div class="svgwrap">${svgFaces(b)}</div>`,{});
+  ui.select=av;
+  f.querySelectorAll('[data-ent]').forEach(g=>{g.style.cursor='pointer';g.onclick=()=>{
+    const t=entree(b,g.dataset.ent);document.getElementById('voile').classList.remove('on');if(!t||t===e)return;
+    const pos=x=>({cote:x.cote,niv:x.niv||0,idx:x.idx}),pe=pos(e),pt=pos(t);Object.assign(e,pt);Object.assign(t,pe);
+    trierEntrees(b);save();rendre();
+    toast('📍 '+(e.label||'')+' → n°'+numEntree(b,e)+' ('+COTES[e.cote]+', rangée '+(e.niv?'basse':'haute')+')'+(estUtilisee(t)?' · échangé avec '+(t.label||'n°'+numEntree(b,t)):''));
+  };});
 }
 function nouvellePiece(bid){
   const b=boite(bid);const f=feuille('Nouvelle pièce',`<label>Nom</label><input name="n" placeholder="Porche, Séjour, Chambre 1…">`,{ok:f=>{const n=val(f,'n');if(!n)return false;
@@ -1529,7 +1542,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-12.13';
+const APP_VERSION='2026-12-12.14';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
