@@ -291,7 +291,16 @@ async function charger(){
     // anciens noms de câbles
     if(e.cable&&!CABLES_FILS[e.cable]){const m=CABLES.find(x=>x.split(' ')[0]===e.cable.split(' ')[0]);if(m)e.cable=m;}
     if(e.cable&&!(e.fils&&e.fils.length))e.fils=filsDefaut(e.cable);
-    if(e.fonction&&FONCTIONS[e.fonction]&&filBleuFaux(e)){e.cable=FONCTIONS[e.fonction][3];e.fils=filsFonction(e.fonction,e.cable);}});});
+    // Fils incohérents avec le type de l'élément (couleurs hors norme, rôles qui ne correspondent pas,
+    // ou fils jamais fixés) → on remet le câble type de l'élément. Vaut aussi pour les anciens éléments
+    // sans type enregistré (type deviné).
+    const fn0=e.fonction||(estUtilisee(e)?devinerFonction(e):'');
+    if(fn0&&FONCTIONS[fn0]&&fn0!=='autre'){
+      const att=filsFonction(fn0,FONCTIONS[fn0][3]).map(x=>x.role).join(),act=(e.fils||[]).map(x=>x.role).join();
+      if(!(e.fils&&e.fils.length)||act!==att||filBleuFaux(e)){e.fonction=fn0;e.cable=FONCTIONS[fn0][3];e.fils=filsFonction(fn0,e.cable);b._recabler=true;}
+    }});
+    // Si des fils ont été remis d'aplomb et que la boîte est en câblage auto, on recâble pour que chaque Wago reçoive le bon fil
+    if(b._recabler){delete b._recabler;if(!b.manuel)recalculerCablage(b,true);}});
   if(!cloud&&local)saveCloud();
 }
 async function imageEnregistrer(dataUrl){
