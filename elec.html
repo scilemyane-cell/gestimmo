@@ -82,7 +82,7 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .vide{color:var(--mut);text-align:center;padding:26px 10px}
 @media print{header,nav.tabs,.noprint,#voile{display:none!important}body{background:#fff;color:#000}.card{background:#fff;border-color:#ccc}main{padding:0}}
 .seg{display:flex;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:10px}
-.seg button{flex:1;border:none;background:none;color:var(--mut);font-weight:700;font-size:15px;padding:11px;border-radius:9px}
+.seg button{flex:1;border:none;background:none;color:var(--mut);font-weight:700;font-size:14px;padding:11px 4px;border-radius:9px}
 .seg button.on{background:var(--acc);color:#04222a}
 .ajouts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .ajouts .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px;font-size:12px}
@@ -261,7 +261,8 @@ async function charger(){
   S.boites.forEach(b=>{if(!b.bornes)b.bornes=[];b.entrees.forEach(e=>{if(e.niv==null)e.niv=0;
     // anciens noms de câbles
     if(e.cable&&!CABLES_FILS[e.cable]){const m=CABLES.find(x=>x.split(' ')[0]===e.cable.split(' ')[0]);if(m)e.cable=m;}
-    if(e.cable&&!(e.fils&&e.fils.length))e.fils=filsDefaut(e.cable);});});
+    if(e.cable&&!(e.fils&&e.fils.length))e.fils=filsDefaut(e.cable);
+    if(e.fonction&&FONCTIONS[e.fonction]&&filBleuFaux(e)){e.cable=FONCTIONS[e.fonction][3];e.fils=filsFonction(e.fonction,e.cable);}});});
   if(!cloud&&local)saveCloud();
 }
 async function imageEnregistrer(dataUrl){
@@ -623,7 +624,7 @@ function deplacerFil(bid,eid,i){
   });
 }
 // Vue des fils : chaque borne Wago au centre, chaque fil tracé depuis son entrée, à la couleur de son rôle
-function svgFils(b){
+function svgFils(b,phys){
   const bs=b.bornes||[];
   const base=svgBoite({...b,connexions:[]},{interactif:true});
   if(!bs.length)return base;
@@ -636,7 +637,10 @@ function svgFils(b){
   let traits='',blocs='';
   bs.forEach((bo,i)=>{const p=pb(i),R=ROLES[bo.role]||ROLES.libre;
     bo.fils.forEach((x,k)=>{const e=entree(b,x.e);if(!e)return;const q=pos(e),fl=filsDe(e)[x.i]||{};const dx=(k-(bo.fils.length-1)/2)*3;
-      traits+=`<path d="M${q.x} ${q.y} Q ${(q.x+p.x)/2+dx*4} ${(q.y+p.y)/2} ${p.x+dx} ${p.y}" stroke="${ROLES[fl.role]?.[1]||R[1]}" stroke-width="2.6" fill="none" opacity=".95"/>`;});
+      const dd=`M${q.x} ${q.y} Q ${(q.x+p.x)/2+dx*4} ${(q.y+p.y)/2} ${p.x+dx} ${p.y}`;
+      if(phys){const c=teinteFil(fl.couleur),vj=fl.couleur==='vert/jaune',sb=['noir','marron'].includes(fl.couleur);
+        traits+=`<path d="${dd}" stroke="${sb?'#cbd5e1':'#0b1222'}" stroke-width="5" fill="none"/><path d="${dd}" stroke="${c}" stroke-width="3" fill="none"/>${vj?`<path d="${dd}" stroke="#facc15" stroke-width="3" fill="none" stroke-dasharray="5 5"/>`:''}`;}
+      else traits+=`<path d="${dd}" stroke="${ROLES[fl.role]?.[1]||R[1]}" stroke-width="2.6" fill="none" opacity=".95"/>`;});
     const a=alerteBorne(rolesBorne(b,bo));
     blocs+=`<g class="ko" data-borne="${bo.id}"><rect x="${p.x-17}" y="${p.y-11}" width="34" height="22" rx="5" fill="#f8fafc" stroke="${a?'#f87171':R[1]}" stroke-width="${a?3:2.5}"/><rect x="${p.x-17}" y="${p.y-11}" width="9" height="22" rx="3" fill="${R[1]}"/><text x="${p.x+4}" y="${p.y+4}" text-anchor="middle" font-size="10" font-weight="800" fill="#0b1222">${R[2]}</text>${a?`<text x="${p.x}" y="${p.y-15}" text-anchor="middle" font-size="12" fill="#f87171">⚠</text>`:''}</g>`;});
   return base.replace('</svg>',traits+blocs+'</svg>');
@@ -943,10 +947,13 @@ function guideChoisir(eid){
   appliquerLiaison(b,roles);
 }
 // Donne une fonction à une entrée en gardant les couleurs de son câble si possible
+// Un fil bleu ne peut être que le neutre (ex : un interrupteur n'a pas de neutre)
+const filBleuFaux=e=>(e.fils||[]).some(x=>x.couleur==='bleu'&&!['neutre','libre'].includes(x.role));
 function fixerFonction(e,fn){
   if(e.fonction===fn&&e.fils&&e.fils.length)return;
   const cable=e.cable&&CABLES_FILS[e.cable]&&CABLES_FILS[e.cable].length===CABLES_FILS[FONCTIONS[fn][3]].length?e.cable:FONCTIONS[fn][3];
   e.fonction=fn;e.cable=cable;e.fils=filsFonction(fn,cable);
+  if(filBleuFaux(e)){e.cable=FONCTIONS[fn][3];e.fils=filsFonction(fn,e.cable);}
   if(!e.label)e.label=FONCTIONS[fn][1];
 }
 // Applique une liaison fonctionnelle : fonctions, « commandé par », même circuit, câblage auto
@@ -1170,9 +1177,19 @@ const teinteFil=c=>c==='vert/jaune'?'#84cc16':(TEINTES[c]||'#64748b');
 function elementsTries(b){return sortiesUtiles(b).sort((x,y)=>ORDRE_FN.indexOf(devinerFonction(x.e))-ORDRE_FN.indexOf(devinerFonction(y.e))||x.n-y.n);}
 function vBoiteDeux(b){
   const m=ui.bmode||'edit';
-  return `<div class="seg"><button class="${m==='edit'?'on':''}" onclick="ui.bmode='edit';rendre()">✏️ Édition</button><button class="${m==='conn'?'on':''}" onclick="ui.bmode='conn';rendre()">🔗 Connexion</button></div>`
-    +(m==='conn'?vConnexion(b):vEdition(b))
+  return `<div class="seg"><button class="${m==='edit'?'on':''}" onclick="ui.bmode='edit';rendre()">✏️ Édition</button><button class="${m==='conn'?'on':''}" onclick="ui.bmode='conn';rendre()">🔗 Connexion</button><button class="${m==='vue'?'on':''}" onclick="ui.bmode='vue';rendre()">📦 Boîte</button></div>`
+    +(m==='conn'?vConnexion(b):m==='vue'?vVueBoite(b):vEdition(b))
     +`<div class="row" style="justify-content:center;margin-top:14px"><button class="btn sm" onclick="ui.mode='avance';rendre()">🔧 Mode avancé</button></div>`;
+}
+/* ── Vue de la boîte câblée ── */
+function vVueBoite(b){
+  const lst=elementsTries(b),bs=b.bornes||[];
+  if(!lst.length)return `<div class="card vide">Ajoute d'abord tes éléments en mode ✏️ Édition.</div>`;
+  apres.push(()=>document.querySelectorAll('#vueb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne)));
+  return `<div class="card" style="padding:8px"><div class="mut" style="margin-bottom:6px">Vue de dessus : les câbles entrent par leur trou, chaque fil va dans son Wago.</div>
+    <div id="vueb" class="svgwrap">${svgFils(b,true)}</div></div>
+    <div class="card" style="padding:8px 10px"><b>Entrées</b>${lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div class="row" style="gap:8px;padding:5px 0;border-top:1px solid var(--line)"><span class="num" style="width:24px;height:24px;border-radius:12px;background:#94a3b8">${n}</span><span>${FONCTIONS[fn]?.[0]||'•'} ${esc(e.label||'')}</span><span class="f1"></span><span class="mut" style="font-size:11px">${COTES[e.cote]}${e.niv?' bas':''}</span></div>`;}).join('')}</div>
+    ${bs.length?`<div class="card" style="padding:8px 10px"><b>Wago</b>${bs.map((bo,k)=>{const R=ROLES[bo.role]||ROLES.libre;return `<div style="padding:5px 0;border-top:1px solid var(--line);font-size:13px"><span style="background:${R[1]};color:#0b1222;font-weight:800;border-radius:5px;padding:1px 6px">W${k+1}</span> ${esc(bo.nom||R[0])} : ${bo.fils.map(x=>{const e=entree(b,x.e);return e?'n°'+numEntree(b,e):''}).join(' + ')}</div>`;}).join('')}</div>`:'<div class="card vide">Aucun fil branché : va dans 🔗 Connexion.</div>'}`;
 }
 /* ── Édition ── */
 function vEdition(b){
@@ -1321,7 +1338,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-11.12';
+const APP_VERSION='2026-12-12.1';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
