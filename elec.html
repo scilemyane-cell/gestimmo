@@ -87,7 +87,8 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .ajouts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .ajouts .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px;font-size:12px}
 .lig{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}.lig:first-child{border-top:none}
-.lig .ico{font-size:24px;width:30px;text-align:center}
+.lig .ico{font-size:24px;width:48px;text-align:center;background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:4px 0;color:var(--txt);display:flex;flex-direction:column;align-items:center}.lig .ico small{font-size:9px;color:var(--mut)}
+.typ{font-size:12px;letter-spacing:.5px;color:var(--acc);margin-bottom:3px}
 .lig input{width:100%;font-size:15px;font-weight:700;padding:7px 9px}
 .aide{background:rgba(90,200,216,.1);border:1px solid rgba(90,200,216,.35);border-radius:10px;padding:8px 10px;font-size:13px}
 .cx{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,118px);gap:34px}
@@ -1174,12 +1175,31 @@ function recalculerCablage(b,force){
 const ORDRE_FN=['arrivee','inter','vv1','vv2','lampe','intervolet','volet','prise','depart','autre',''];
 const AJOUTS=[['arrivee','Arrivée'],['inter','Interrupteur'],['lampe','Éclairage'],['prise','Prise'],['intervolet','Inter volet'],['volet','Volet'],['vv1','Va-et-vient 1'],['vv2','Va-et-vient 2'],['depart','Départ boîte']];
 const teinteFil=c=>c==='vert/jaune'?'#84cc16':(TEINTES[c]||'#64748b');
-function elementsTries(b){return sortiesUtiles(b).sort((x,y)=>ORDRE_FN.indexOf(devinerFonction(x.e))-ORDRE_FN.indexOf(devinerFonction(y.e))||x.n-y.n);}
+function elementsTries(b){return sortiesUtiles(b).sort((x,y)=>(x.e.ajout||x.n)-(y.e.ajout||y.n));}
 function vBoiteDeux(b){
   const m=ui.bmode||'edit';
   return `<div class="seg"><button class="${m==='edit'?'on':''}" onclick="ui.bmode='edit';rendre()">✏️ Édition</button><button class="${m==='conn'?'on':''}" onclick="ui.bmode='conn';rendre()">🔗 Connexion</button><button class="${m==='vue'?'on':''}" onclick="ui.bmode='vue';rendre()">📦 Boîte</button></div>`
     +(m==='conn'?vConnexion(b):m==='vue'?vVueBoite(b):vEdition(b))
     +`<div class="row" style="justify-content:center;margin-top:14px"><button class="btn sm" onclick="ui.mode='avance';rendre()">🔧 Mode avancé</button></div>`;
+}
+const NOM_TYPE={arrivee:'Arrivée',inter:'Interrupteur',lampe:'Éclairage',prise:'Prise',intervolet:'Inter volet',volet:'Volet',vv1:'Va-et-vient 1',vv2:'Va-et-vient 2',depart:'Départ boîte',autre:'Autre'};
+function changerType(bid,eid){
+  const b=boite(bid),e=entree(b,eid),act=devinerFonction(e);
+  const f=feuille('Changer le type',`<div class="mut" style="margin-bottom:8px">« ${esc(e.label||'')} » est un(e) <b>${NOM_TYPE[act]||'?'}</b>. Les fils seront remis aux bonnes couleurs et débranchés de leurs Wago.</div>
+    <div class="ajouts">${AJOUTS.map(([k,l])=>`<button class="btn" data-t="${k}" style="${k===act?'border-color:var(--acc);background:rgba(90,200,216,.18)':''}"><span style="font-size:20px">${FONCTIONS[k][0]}</span><span>${l}</span></button>`).join('')}</div>`,{});
+  f.querySelectorAll('[data-t]').forEach(bt=>bt.onclick=()=>{
+    const fn=bt.dataset.t;document.getElementById('voile').classList.remove('on');if(fn===act)return;
+    const ancienNom=Object.values(NOM_TYPE).some(n=>(e.label||'').startsWith(n))||e.label===FONCTIONS[act]?.[1];
+    (b.bornes||[]).forEach(x=>x.fils=x.fils.filter(y=>y.e!==e.id));b.bornes=(b.bornes||[]).filter(x=>x.fils.length);
+    b.entrees.forEach(x=>{if(x.cmd===e.id)x.cmd='';if(x.alim===e.id)x.alim='';});e.cmd='';
+    e.fonction='';e.cable='';fixerFonction(e,fn);if(ancienNom)e.label=NOM_TYPE[fn];
+    if(alimentes(fn)){const arr=b.entrees.filter(x=>x!==e&&estUtilisee(x)&&devinerFonction(x)==='arrivee');if(arr.length===1)e.alim=arr[0].id;}
+    if(fn==='lampe'){const it=b.entrees.filter(x=>x!==e&&estUtilisee(x)&&['inter','vv2'].includes(devinerFonction(x)));if(it.length===1)e.cmd=it[0].id;}
+    if(fn==='inter'||fn==='vv2'){b.entrees.filter(x=>x!==e&&devinerFonction(x)==='lampe'&&!x.cmd).forEach(l=>l.cmd=e.id);}
+    if(fn==='volet'){const it=b.entrees.filter(x=>x!==e&&estUtilisee(x)&&devinerFonction(x)==='intervolet');if(it.length===1)e.cmd=it[0].id;}
+    if(fn==='intervolet'){b.entrees.filter(x=>x!==e&&devinerFonction(x)==='volet'&&!x.cmd).forEach(v=>v.cmd=e.id);}
+    recalculerCablage(b);save();rendre();toast(FONCTIONS[fn][0]+' C\'est maintenant : '+NOM_TYPE[fn]);
+  });
 }
 /* ── Vue de la boîte câblée ── */
 function vVueBoite(b){
@@ -1202,8 +1222,8 @@ function vEdition(b){
     </div>
     <div class="card" style="padding:4px 0">
       ${lst.length?lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div class="lig">
-        <span class="ico">${FONCTIONS[fn]?.[0]||'•'}</span>
-        <div style="flex:1;min-width:0"><div class="mut" style="font-size:11px">${FONCTIONS[fn]?.[1]||'Élément'} · entrée n°${n}</div>
+        <button class="ico" onclick="changerType('${b.id}','${e.id}')" title="Changer le type">${FONCTIONS[fn]?.[0]||'•'}<small>changer</small></button>
+        <div style="flex:1;min-width:0"><div class="typ"><b>${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'Élément').toUpperCase()}</b> <span class="mut">· entrée n°${n}</span></div>
           <input value="${esc(e.label)}" placeholder="Nom (ex : Porche)" onchange="renommer('${b.id}','${e.id}',this.value)">
           <div class="chain" style="font-size:12px;margin-top:3px">${texteLien(b,e)}</div></div>
         <button class="btn sm" onclick="editSortie('${b.id}','${e.id}')">⋯</button></div>`;}).join(''):'<div class="vide">Commence par <b>⚡ Arrivée</b>, puis <b>🎚️ Interrupteur</b>, puis <b>💡 Éclairage</b>.</div>'}
@@ -1215,7 +1235,7 @@ function ajouterElement(bid,fn){
   const b=boite(bid),e=b.entrees.find(x=>!estUtilisee(x));
   if(!e){toast('Toutes les entrées de la boîte sont utilisées (⚙︎ pour en ajouter)');return;}
   const nb=b.entrees.filter(x=>estUtilisee(x)&&devinerFonction(x)===fn).length;
-  e.label='';fixerFonction(e,fn);e.label=(AJOUTS.find(x=>x[0]===fn)||[,FONCTIONS[fn][1]])[1]+(nb?' '+(nb+1):'');
+  e.label='';e.ajout=Date.now();fixerFonction(e,fn);e.label=(AJOUTS.find(x=>x[0]===fn)||[,FONCTIONS[fn][1]])[1]+(nb?' '+(nb+1):'');
   // Par défaut : rattaché à la seule arrivée / au seul interrupteur
   const arr=b.entrees.filter(x=>x!==e&&estUtilisee(x)&&devinerFonction(x)==='arrivee');
   if(alimentes(fn)&&arr.length===1)e.alim=arr[0].id;
@@ -1240,7 +1260,7 @@ function vConnexion(b){
   <div id="cx" class="cx">
     <svg id="cxsvg"></svg>
     <div class="cxg">${lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div class="elc">
-      <div class="elt"><span>${FONCTIONS[fn]?.[0]||'•'}</span><b>${esc(tronq(e.label||FONCTIONS[fn]?.[1]||'',20))}</b></div>
+      <div class="typ" onclick="changerType('${b.id}','${e.id}')" style="cursor:pointer"><b>${FONCTIONS[fn]?.[0]||'•'} ${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'').toUpperCase()}</b></div><div class="elt"><b>${esc(tronq(e.label||'',24))}</b></div>
       <div class="fils">${filsDe(e).map((fl,i)=>{const R=ROLES[fl.role]||ROLES.libre,bo=borneDuFil(b,e.id,i);return `<div class="filw"><div class="fil ${bo?'pris':''}" data-dot="${e.id}|${i}" style="${pastille(fl.couleur)}"></div><span>${R[2]}</span></div>`;}).join('')}</div></div>`;}).join('')}</div>
     <div class="cxd">${bs.map(bo=>{const R=ROLES[bo.role]||ROLES.libre,a=alerteBorne(rolesBorne(b,bo));return `<div class="wago" data-wago="${bo.id}" style="border-color:${a?'var(--err)':R[1]}">
       <div class="wt" style="background:${R[1]}" onclick="editBorne('${b.id}','${bo.id}')">${nomW(bo)} · ${esc(tronq(bo.nom||R[0],14))}</div>
@@ -1338,7 +1358,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-12.1';
+const APP_VERSION='2026-12-12.2';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
