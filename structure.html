@@ -1452,6 +1452,13 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
       <div class="form-group"><label>Devis associé <span style="font-size:10px;color:var(--text3)">(optionnel)</span></label>
         <select id="f-devis" onchange="appliquerDevisSurFacture()"><option value="">— Aucun —</option></select>
       </div>
+      <div class="form-group" id="f-hp-box" style="grid-column:1/-1;display:none;background:rgba(90,200,216,.05);border:1px solid rgba(90,200,216,.25);border-radius:8px;padding:10px 12px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0">
+          <input type="checkbox" id="f-hors-prev" style="width:16px;height:16px">
+          <span>📌 Hors prévisionnel (dépense non prévue au budget)</span>
+        </label>
+        <div style="font-size:10px;color:var(--text3);margin-top:6px;padding-left:24px">Compte dans les dépenses réelles et dans la comptabilité, mais n'entame pas le budget prévisionnel : l'écart prévu / réel reste juste.</div>
+      </div>
       <div class="form-group" id="f-hc-box" style="grid-column:1/-1;display:none;background:rgba(185,142,212,.06);border:1px solid rgba(185,142,212,.3);border-radius:8px;padding:10px 12px">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0">
           <input type="checkbox" id="f-hors-compta" style="width:16px;height:16px">
@@ -1838,6 +1845,13 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
       </div>
       <div class="form-group"><label>Devis associé <span style="font-size:10px;color:var(--text3)">(optionnel)</span></label>
         <select id="e-devis"><option value="">— Aucun —</option></select>
+      </div>
+      <div class="form-group" id="e-hp-box" style="grid-column:1/-1;display:none;background:rgba(90,200,216,.05);border:1px solid rgba(90,200,216,.25);border-radius:8px;padding:10px 12px">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0">
+          <input type="checkbox" id="e-hors-prev" style="width:16px;height:16px">
+          <span>📌 Hors prévisionnel (dépense non prévue au budget)</span>
+        </label>
+        <div style="font-size:10px;color:var(--text3);margin-top:6px;padding-left:24px">Compte dans les dépenses réelles et dans la comptabilité, mais n'entame pas le budget prévisionnel : l'écart prévu / réel reste juste.</div>
       </div>
       <div class="form-group" id="e-hc-box" style="grid-column:1/-1;display:none;background:rgba(185,142,212,.06);border:1px solid rgba(185,142,212,.3);border-radius:8px;padding:10px 12px">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:0">
@@ -4701,6 +4715,7 @@ function echeancierAutorise(){ return ECHEANCIER_BETA_UIDS.includes(window._auth
 function majVisibiliteEcheancier(){
   const ok=echeancierAutorise();
   ['f','e'].forEach(p=>{const b=document.getElementById(p+'-ech-box');if(b)b.style.display=ok?'block':'none';});
+  ['f','e'].forEach(p=>{const b=document.getElementById(p+'-hp-box');if(b)b.style.display=ok?'block':'none';}); // hors prévisionnel : même phase de test
   ['f','e'].forEach(p=>{const b=document.getElementById(p+'-hc-box');if(b)b.style.display=ok?'block':'none';}); // dépense interne : même phase de test
 }
 window.majVisibiliteEcheancier=majVisibiliteEcheancier;
@@ -4969,7 +4984,10 @@ function renderSynthese(){
   const{budget,factures}=loadData();
   const devisAll=loadDevis();
   const{byCat:prev,byLog:bPrev}=getBudgetTotals(budget);
-  const{byCat:reel,byLog:bReel}=getReelTotals(factures);
+  // Les factures « hors prévisionnel » sont des dépenses réelles, mais elles ne doivent pas
+  // entamer le budget : toutes les comparaisons prévu / réel se font sans elles.
+  const{byCat:reel,byLog:bReel}=getReelTotals(factures.filter(f=>!f.horsPrev));
+  const tHorsPrev=factures.filter(f=>f.horsPrev&&f.inclus!==false).reduce((s,f)=>s+(+f.ttc||0),0);
   const{byCat:engage,byLog:bEngage}=getEngageTotals(devisAll);
   let tPrev=0,tReel=0,tEngage=0;
   CATEGORIES.forEach(c=>{tPrev+=prev[c.name]||0;tReel+=reel[c.name]||0;tEngage+=engage[c.name]||0;});
@@ -4985,7 +5003,7 @@ function renderSynthese(){
   // KPI
   document.getElementById('kpi-grid').innerHTML=`
     <div class="kpi" style="--kpi-color:var(--accent)"><div class="kpi-label">Budget total prévu TTC</div><div class="kpi-val">${fmt(tPrev)}</div><div class="kpi-sub">${CATEGORIES.filter(c=>(prev[c.name]||0)>0).length} catégories budgétées</div></div>
-    <div class="kpi" style="--kpi-color:#4fd1c5"><div class="kpi-label">Dépenses réelles TTC</div><div class="kpi-val">${fmt(tReel)}</div><div class="kpi-sub">${factures.filter(f=>f.inclus!==false).length} factures · ${Math.round(pct)}% du budget${tEngage>0?` · <span style="color:var(--purple)">+${fmt(tEngage)} engagés</span>`:''}</div></div>
+    <div class="kpi" style="--kpi-color:#4fd1c5"><div class="kpi-label">Dépenses réelles TTC</div><div class="kpi-val">${fmt(tReel+tHorsPrev)}</div><div class="kpi-sub">${factures.filter(f=>f.inclus!==false).length} factures · ${Math.round(pct)}% du budget${tHorsPrev>0?` · <span style="color:var(--accent)">dont ${fmt(tHorsPrev)} hors prévisionnel</span>`:''}${tEngage>0?` · <span style="color:var(--purple)">+${fmt(tEngage)} engagés</span>`:''}</div></div>
     <div class="kpi" style="--kpi-color:${ecart>=0?'#7FBF9E':'#E0716B'}"><div class="kpi-label">Reste disponible</div><div class="kpi-val" style="color:${ecart>=0?'#7FBF9E':'#E0716B'}">${fmt(ecart)}</div><div class="kpi-sub">${ecart>=0?'✓ Sous budget':'⚠ Dépassement'}${tEngage>0?` · <span style="color:${ecartApresEngagement>=0?'var(--text3)':'#E0A15E'}">${fmt(ecartApresEngagement)} après engagements</span>`:''}</div></div>
     <div class="kpi" style="--kpi-color:var(--purple)"><div class="kpi-label">En attente paiement</div><div class="kpi-val">${fmt(attente)}</div><div class="kpi-sub">Payées : ${fmt(payees)}</div></div>`;
 
@@ -5154,7 +5172,8 @@ function renderSynthese(){
     <div class="td" style="justify-content:flex-end">${fmt(tPrev)}</div>
     <div class="td" style="justify-content:flex-end">${fmt(tReel)}</div>
     <div class="td" style="justify-content:flex-end;color:${te>=0?'#7FBF9E':'#E0716B'};font-weight:700">${fmtE(te)}</div>
-    <div class="td"></div>`;
+    <div class="td"></div>`
+    +(tHorsPrev>0?`<div style="grid-column:1/-1;font-size:11px;color:var(--text2);padding:8px 4px 0">📌 + ${fmt(tHorsPrev)} de dépenses hors prévisionnel (comptées dans le réel, hors budget) — coût total : <b>${fmt(tReel+tHorsPrev)}</b></div>`:'');
 }
 
 // ── LOGEMENTS ─────────────────────────────────────────────────────────────
@@ -5197,9 +5216,9 @@ function _budgetRing(pct,color){
 function renderBudget(){
   const{budget,factures}=loadData();
   const devisAll=loadDevis();
-  const reelParPosteLog=sumByPosteLog(factures,f=>f.inclus!==false);
+  const reelParPosteLog=sumByPosteLog(factures,f=>f.inclus!==false&&!f.horsPrev);
   const engageParPosteLog=sumByPosteLog(devisAll,d=>d.statut==='Accepté');
-  const reelMatrix=getReelMatrix(factures);
+  const reelMatrix=getReelMatrix(factures.filter(f=>!f.horsPrev));
 
   const catSelect=document.getElementById('budget-add-cat-select');
   if(catSelect){
@@ -5636,7 +5655,7 @@ function renderFactures(){
     return`<tr class="${alertClass}" style="${excluStyle}">
       <td class="hover-pdf-trigger" style="color:var(--accent);font-weight:500" onmouseenter="showHoverPreview(event,'facture',${ri})" onmouseleave="hideHoverPreview()" title="Survoler pour voir la facture">${f.num||'—'}${f.inclus===false&&!estCouverteParAcompte(f)?' <span style="font-size:9px;color:var(--red);border:1px solid #E0716B;border-radius:3px;padding:1px 4px">EXCLU</span>':''}${f.type==='acompte'?` <span style="font-size:9px;color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 4px" title="Facture d'acompte — c'est elle qui compte dans les totaux">🧾 ACOMPTE${Array.isArray(f.tirages)&&f.tirages.length?' → '+f.tirages.map(t=>t.factureNum).join(', '):''} · reste ${fmt(soldeRestantAcompte(f))}</span>`:''}${f.acompteFactureNum?` <span style="font-size:9px;color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 4px" title="Couverte par l'acompte ${f.acompteFactureNum}">↩ payée par acompte ${f.acompteFactureNum}</span>`:''}${isDup?` <span onclick="confirmerPasDoublon(${ri})" title="Cliquer pour confirmer que ce n'est PAS un doublon" style="cursor:pointer;font-size:9px;background:rgba(224,113,107,.25);color:var(--red);border:1px solid #E0716B;border-radius:3px;padding:1px 4px;font-weight:700">⚠ DOUBLON — ✓ Confirmer que non</span>`:''}${f.gmailId&&(!f.ttc||f.ttc==0)?' <span style="font-size:9px;color:var(--orange);border:1px solid #E0A15E;border-radius:3px;padding:1px 4px">📧 À compléter</span>':''}</td>
       <td style="color:var(--text2)">${f.date||'—'}</td>
-      <td style="font-weight:500">${f.four||'—'}${f.sourceCertifiee?' <span title="Facture électronique certifiée (Factur-X) — données garanties exactes, aucune lecture IA" style="font-size:9px;background:rgba(90,200,216,.15);color:#5AC8D8;border:1px solid rgba(90,200,216,.4);border-radius:3px;padding:1px 5px;font-weight:700">🔷 CERTIFIÉE</span>':''}${f.prelevementAuto?` <span title="Prélèvement automatique${f.dateprelevement?' le '+fmtDate(f.dateprelevement):''}" style="font-size:9px;background:rgba(224,161,94,.15);color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 5px;font-weight:700">🏦 PRÉLÈVEMENT</span>`:''}${badgeEcheancierHTML(f)}${f.horsCompta?' <span title="Dépense interne hors comptabilité — jamais transmise à la banque ni au comptable" style="font-size:9px;background:rgba(185,142,212,.15);color:var(--purple);border:1px solid rgba(185,142,212,.4);border-radius:3px;padding:1px 5px;font-weight:700">🔒 INTERNE</span>':''}</td>
+      <td style="font-weight:500">${f.four||'—'}${f.sourceCertifiee?' <span title="Facture électronique certifiée (Factur-X) — données garanties exactes, aucune lecture IA" style="font-size:9px;background:rgba(90,200,216,.15);color:#5AC8D8;border:1px solid rgba(90,200,216,.4);border-radius:3px;padding:1px 5px;font-weight:700">🔷 CERTIFIÉE</span>':''}${f.prelevementAuto?` <span title="Prélèvement automatique${f.dateprelevement?' le '+fmtDate(f.dateprelevement):''}" style="font-size:9px;background:rgba(224,161,94,.15);color:var(--orange);border:1px solid rgba(224,161,94,.4);border-radius:3px;padding:1px 5px;font-weight:700">🏦 PRÉLÈVEMENT</span>`:''}${badgeEcheancierHTML(f)}${f.horsCompta?' <span title="Dépense interne hors comptabilité — jamais transmise à la banque ni au comptable" style="font-size:9px;background:rgba(185,142,212,.15);color:var(--purple);border:1px solid rgba(185,142,212,.4);border-radius:3px;padding:1px 5px;font-weight:700">🔒 INTERNE</span>':''}${f.horsPrev?' <span title="Hors prévisionnel — compte dans le réel mais pas dans le budget" style="font-size:9px;background:rgba(90,200,216,.12);color:var(--accent);border:1px solid rgba(90,200,216,.4);border-radius:3px;padding:1px 5px;font-weight:700">📌 HORS PRÉV.</span>':''}</td>
       <td style="color:var(--text2);font-size:11px">${getCatDisplayText(f)}</td>
       <td>${renderLogBadgeHTML(f)}</td>
       <td style="text-align:right;font-variant-numeric:tabular-nums">${f.acompteFactureNum?`<div>${fmt((+f.ttc||0)-(+f.acompteMontantDeduit||0))}</div><div style="font-size:10px;color:var(--text3);font-weight:400;white-space:normal">${fmt(f.ttc)} − ${fmt(f.acompteMontantDeduit||0)} d'acompte</div>`:fmt(f.ttc)}</td>
@@ -5733,6 +5752,7 @@ async function ajouterFacture(){
   if(echF.erreur){alert(echF.erreur);return;}
   appliquerEcheancier(factureObj,echF);
   if(echeancierAutorise()&&document.getElementById('f-hors-compta')?.checked)factureObj.horsCompta=true;
+  if(echeancierAutorise()&&document.getElementById('f-hors-prev')?.checked)factureObj.horsPrev=true;
   if(document.getElementById('f-est-acompte')?.checked)factureObj.type='acompte';
   const acompteAssocie=document.getElementById('f-acompte')?document.getElementById('f-acompte').value:'';
   if(acompteAssocie){
@@ -5787,6 +5807,7 @@ async function ajouterFacture(){
   if(document.getElementById('f-devis'))document.getElementById('f-devis').value='';
   if(document.getElementById('f-est-acompte'))document.getElementById('f-est-acompte').checked=false;
   if(document.getElementById('f-hors-compta'))document.getElementById('f-hors-compta').checked=false;
+  if(document.getElementById('f-hors-prev'))document.getElementById('f-hors-prev').checked=false;
   if(document.getElementById('f-acompte'))document.getElementById('f-acompte').value='';
   populateAcompteFactureSelects();
   // Nouveau numéro auto pour la prochaine facture
@@ -8021,6 +8042,7 @@ function openEdit(idx){
   document.getElementById('e-dateprel').value=f.dateprelevement||'';
   document.getElementById('e-est-acompte').checked=f.type==='acompte';
   if(document.getElementById('e-hors-compta'))document.getElementById('e-hors-compta').checked=!!f.horsCompta;
+  if(document.getElementById('e-hors-prev'))document.getElementById('e-hors-prev').checked=!!f.horsPrev;
   toggleVerrouInclusAcompte(f.type==='acompte');
   populateAcompteFactureSelects();
   const eAcompteSel=document.getElementById('e-acompte');
@@ -8163,7 +8185,7 @@ function saveEdit(){
     hasPdf:editPdfB64?true:hadPdf
   };
   appliquerEcheancier(d.factures[editIdx],echE);
-  if(echeancierAutorise()){ if(document.getElementById('e-hors-compta')?.checked)d.factures[editIdx].horsCompta=true; else delete d.factures[editIdx].horsCompta; }
+  if(echeancierAutorise()){ if(document.getElementById('e-hors-compta')?.checked)d.factures[editIdx].horsCompta=true; else delete d.factures[editIdx].horsCompta; if(document.getElementById('e-hors-prev')?.checked)d.factures[editIdx].horsPrev=true; else delete d.factures[editIdx].horsPrev; }
   if(document.getElementById('e-est-acompte')?.checked)d.factures[editIdx].type='acompte';
   else delete d.factures[editIdx].type;
   const eAcompteAssocie=document.getElementById('e-acompte')?document.getElementById('e-acompte').value:'';
@@ -8330,7 +8352,7 @@ function saveEditAsSplit(){
     repartition
   };
   appliquerEcheancier(d.factures[editIdx],echS);
-  if(echeancierAutorise()){ if(document.getElementById('e-hors-compta')?.checked)d.factures[editIdx].horsCompta=true; else delete d.factures[editIdx].horsCompta; }
+  if(echeancierAutorise()){ if(document.getElementById('e-hors-compta')?.checked)d.factures[editIdx].horsCompta=true; else delete d.factures[editIdx].horsCompta; if(document.getElementById('e-hors-prev')?.checked)d.factures[editIdx].horsPrev=true; else delete d.factures[editIdx].horsPrev; }
   if(document.getElementById('e-est-acompte')?.checked)d.factures[editIdx].type='acompte';
   else delete d.factures[editIdx].type;
   const eAcompteAssocieSplit=document.getElementById('e-acompte')?document.getElementById('e-acompte').value:'';
