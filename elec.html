@@ -2300,7 +2300,7 @@ function toutDebrancher(bid){const b=boite(bid);if(!confirm('Débrancher tous le
 window.addEventListener('elec-auth',async()=>{
   const F=window.ELEC_FB;
   if(!F.sid){location.href='dashboard.html';return;}
-  document.getElementById('retour').onclick=()=>{location.href='structure.html?id='+encodeURIComponent(F.sid)+(F.ownerParam?'&owner='+encodeURIComponent(F.ownerParam):'');};
+  document.getElementById('retour').onclick=()=>{location.href='structure.html?id='+encodeURIComponent(F.sid)+(F.ownerParam?'&owner='+encodeURIComponent(F.ownerParam):'')+'&v='+encodeURIComponent(window.vNav?window.vNav():'');};
   try{const sn=await F.getDoc(F.doc(F.db,'users',F.owner,'structures',F.sid));document.getElementById('sousTitre').textContent=sn.exists()?(sn.data().nom||''):'';}catch(e){document.getElementById('sousTitre').textContent='';}
   await charger();
   navRestaurer();
@@ -2313,11 +2313,13 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.23';
+const APP_VERSION='2026-12-13.24';
+window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
     try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();
+      try{if(j&&j.v)localStorage.setItem('nov_vmax',j.v);}catch(e){}
       if(j&&j.v&&plusRecente(j.v,APP_VERSION)&&!document.getElementById('maj-b')){
         const b=document.createElement('div');b.id='maj-b';
         b.style.cssText='position:fixed;left:12px;right:12px;bottom:84px;z-index:70;max-width:520px;margin:auto;background:#12324a;border:1px solid #5ac8d8;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;font-size:13px;box-shadow:0 8px 24px #0008';

@@ -21486,7 +21486,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-13.23';
+const APP_VERSION='2026-12-13.24';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
@@ -21534,19 +21534,22 @@ const APP_VERSION='2026-12-13.23';
     try{
       const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
       const j=await r.json();
+      try{if(j&&j.v)localStorage.setItem('nov_vmax',j.v);}catch(e){}
       if(j&&j.v&&plusRecente(j.v,APP_VERSION))bandeau(j);
       else if(manuel)info('✓ Tu as la dernière version ('+libelle(APP_VERSION)+')'+(j&&j.note?' — '+j.note:''));
     }catch(e){if(manuel)info('Impossible de vérifier la mise à jour (hors ligne ?)');}
     finally{enCours=false;}
   }
   window.verifierMaj=verifierMaj;
+  // version à mettre dans les liens entre pages : une URL par version = jamais l'ancienne page du cache
+  window.vNav=function(){let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&plusRecente(l,v))v=l;}catch(e){}return v;};
   // Module « Plan électrique » (page dédiée elec.html, mêmes identifiants de structure)
   window.ouvrirPlanElectrique=function(){
     const p=new URLSearchParams(location.search);
     // on mémorise l'onglet et la position pour y revenir au retour du plan électrique
     try{const a=document.querySelector('#tabs-sub .tab.active'),m=a&&/showTab\('([^']+)'\)/.exec(a.getAttribute('onclick')||'');
       sessionStorage.setItem('nov_retour_'+(p.get('id')||''),JSON.stringify({tab:m?m[1]:'synthese',y:window.scrollY,t:Date.now()}));}catch(e){}
-    location.href='elec.html?id='+encodeURIComponent(p.get('id')||'')+(p.get('owner')?'&owner='+encodeURIComponent(p.get('owner')):'');
+    location.href='elec.html?id='+encodeURIComponent(p.get('id')||'')+(p.get('owner')?'&owner='+encodeURIComponent(p.get('owner')):'')+'&v='+encodeURIComponent(window.vNav());
   };
   // Retour depuis le plan électrique : même onglet, même endroit
   window.restaurerRetour=function(){
