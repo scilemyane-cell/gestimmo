@@ -1662,9 +1662,14 @@ function chipsGroupes(b,pa){const bid=b.id;
     ${groupesPiece(b,pa).length?'':'<div class="mut" style="margin-top:8px;font-size:12px">Ce qui est déjà dans la pièce va dans ce premier circuit.</div>'}`;
 }
 function editGroupe(bid,gid){
-  const b=boite(bid),g=b.groupes.find(x=>x.id===gid);
-  feuille('Circuit',`<label>Nom</label><input name="n" value="${esc(g.nom)}"><div class="mut" style="margin-top:6px">Supprimer le circuit ne supprime pas ses éléments : ils restent dans la pièce.</div>`,
-    {ok:f=>{g.nom=val(f,'n')||g.nom;},suppr:()=>{b.groupes=b.groupes.filter(x=>x!==g);b.entrees.forEach(e=>{if(e.groupe===gid)e.groupe='';});}});
+  const b=boite(bid),g=b.groupes.find(x=>x.id===gid),els=b.entrees.filter(e=>estUtilisee(e)&&e.groupe===gid);
+  const f=feuille('Circuit',`<label>Nom</label><input name="n" value="${esc(g.nom)}">
+    <button type="button" class="btn dan" style="width:100%;margin-top:14px" data-tout>🗑 Supprimer le circuit ET ses ${els.length} élément${els.length>1?'s':''}</button>
+    ${els.length?'<button type="button" class="btn" style="width:100%;margin-top:6px" data-seule>Supprimer le circuit seulement (garder ses éléments)</button>':''}`,
+    {ok:f=>{g.nom=val(f,'n')||g.nom;}});
+  const fin=()=>{b.groupes=b.groupes.filter(x=>x!==g);fermerFeuille();save();rendre();};
+  f.querySelector('[data-tout]').onclick=()=>{if(els.length&&!confirm('Supprimer « '+g.nom+' » et ses '+els.length+' éléments ?'))return;els.forEach(e=>supprimerElement(b,e));fin();toast('🗑 Circuit et éléments supprimés');};
+  const sl=f.querySelector('[data-seule]');if(sl)sl.onclick=()=>{b.entrees.forEach(e=>{if(e.groupe===gid)e.groupe='';});fin();};
 }
 function deplacerGroupe(bid,eid,gid){const b=boite(bid),e=entree(b,eid);e.groupe=gid;
   // les éléments qu'il commande / qui le commandent suivent s'ils étaient dans la même pièce sans circuit
@@ -1762,9 +1767,14 @@ function chipsPieces(b){const conn=piecesConnues(b),mes=new Set((b.pieces||[]).m
     <div class="row" style="gap:6px;margin-top:8px"><input id="pcAutre" placeholder="Autre nom…" style="flex:1"><button class="btn pri" onclick="choisirPiece('${b.id}',document.getElementById('pcAutre').value)">Créer</button></div>`;}
 function nouvellePiece(bid){feuille('Quelle pièce ?',chipsPieces(boite(bid)),{});}
 function editPiece(bid,pid){
-  const b=boite(bid),pc=b.pieces.find(x=>x.id===pid);
-  feuille('Pièce',`<label>Nom</label><input name="n" value="${esc(pc.nom)}"><div class="mut" style="margin-top:6px">Supprimer la pièce ne supprime pas ses éléments : ils passent dans « Sans pièce ».</div>`,
-    {ok:f=>{pc.nom=val(f,'n')||pc.nom;},suppr:()=>{b.pieces=b.pieces.filter(x=>x!==pc);b.entrees.forEach(e=>{if(e.piece===pid)e.piece='';});}});
+  const b=boite(bid),pc=b.pieces.find(x=>x.id===pid),els=b.entrees.filter(e=>estUtilisee(e)&&e.piece===pid&&pieceDe(e)!=='');
+  const f=feuille('Pièce',`<label>Nom</label><input name="n" value="${esc(pc.nom)}">
+    <button type="button" class="btn dan" style="width:100%;margin-top:14px" data-tout>🗑 Supprimer la pièce ET ses ${els.length} élément${els.length>1?'s':''}</button>
+    ${els.length?'<button type="button" class="btn" style="width:100%;margin-top:6px" data-seule>Supprimer la pièce seulement (garder ses éléments)</button>':''}`,
+    {ok:f=>{pc.nom=val(f,'n')||pc.nom;}});
+  const fin=()=>{b.pieces=b.pieces.filter(x=>x!==pc);(b.groupes||[]).forEach(g=>{if(g.piece===pid)g.piece='__x';});b.groupes=(b.groupes||[]).filter(g=>g.piece!=='__x');fermerFeuille();save();rendre();};
+  f.querySelector('[data-tout]').onclick=()=>{if(!confirm('Supprimer « '+pc.nom+' » et ses '+els.length+' éléments ?'))return;els.forEach(e=>supprimerElement(b,e));fin();toast('🗑 Pièce et éléments supprimés');};
+  const sl=f.querySelector('[data-seule]');if(sl)sl.onclick=()=>{b.entrees.forEach(e=>{if(e.piece===pid){e.piece='';e.groupe='';}});fin();toast('Pièce supprimée, éléments gardés dans « Sans pièce »');};
 }
 function deplacerPiece(bid,eid,pid){const b=boite(bid);entree(b,eid).piece=pid;entree(b,eid).groupe='';save();rendre();}
 function renommer(bid,eid,v){const e=entree(boite(bid),eid);if(!e)return;e.label=v.trim()||FONCTIONS[devinerFonction(e)]?.[1]||'';save();}
@@ -1904,7 +1914,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.12';
+const APP_VERSION='2026-12-13.13';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
