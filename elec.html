@@ -144,7 +144,7 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .cadd button{background:var(--bg3);border:1px solid var(--line);border-radius:8px;color:var(--txt);font-size:12px;font-weight:600;padding:7px 9px}
 .etwrap{overflow:auto;padding:8px}
 .etp{background:#fff;box-sizing:border-box;margin:0 auto 12px;box-shadow:0 2px 10px rgba(0,0,0,.4);transform-origin:top left}
-.et{box-sizing:border-box;overflow:hidden;padding:1mm 1.5mm;border:0.2mm dashed #bbb;color:#000;line-height:1.15;display:flex;flex-direction:column;justify-content:center}
+.et{box-sizing:border-box;overflow:hidden;padding:2.5mm 3mm;border:0.2mm dashed #bbb;color:#000;line-height:1.15;display:flex;flex-direction:column;justify-content:center}
 .etg{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .et>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media screen and (max-width:820px){.etp{zoom:.45}}
@@ -1774,9 +1774,10 @@ async function qrBoite(bid){
    Planches A4 (formats courants ou sur mesure) : une étiquette par câble (bout boîte, + bout opposé),
    par fil (sauf terres), et par disjoncteur. « Commencer à l'étiquette n° » pour finir une planche entamée. */
 const PLANCHES={
+  m40:{nom:'⭐ Tes planches : 40 par planche · 52,5 × 29,7 mm (réf. 64623)',c:4,r:10,w:52.5,h:29.7,mx:0,my:0,gx:0,gy:0},
   l7651:{nom:'65 par planche · 38,1 × 21,2 mm (Avery L7651)',c:5,r:13,w:38.1,h:21.2,mx:4.7,my:10.7,gx:2.5,gy:0},
   l7656:{nom:'84 par planche · 46 × 11,1 mm (Avery L7656)',c:4,r:21,w:46,h:11.1,mx:6,my:31,gx:5.9,gy:0},
-  m40:{nom:'40 par planche · 52,5 × 29,7 mm',c:4,r:10,w:52.5,h:29.7,mx:0,my:0,gx:0,gy:0},
+
   l7159:{nom:'24 par planche · 63,5 × 33,9 mm (Avery L7159)',c:3,r:8,w:63.5,h:33.9,mx:6.5,my:13,gx:2.5,gy:0},
   m24:{nom:'24 par planche · 70 × 37 mm',c:3,r:8,w:70,h:37,mx:0,my:0.5,gx:0,gy:0},
   l7160:{nom:'21 par planche · 63,5 × 38,1 mm (Avery L7160)',c:3,r:7,w:63.5,h:38.1,mx:7,my:15.1,gx:2.5,gy:0},
@@ -1797,7 +1798,7 @@ function etiqContenu(o){
   return L;
 }
 function etiquettes(){
-  const o=ui.etiq||(ui.etiq={fmt:'l7651',cables:true,deux:false,fils:false,disj:true,boite:'',dep:1,...PLANCHES.libre});
+  const o=ui.etiq||(ui.etiq={fmt:'m40',cables:true,deux:false,fils:false,disj:true,boite:'',dep:1,...PLANCHES.libre});
   const f=feuille('🏷️ Étiquettes',`
     <label>Format de la planche (A4)</label><select name="fmt">${Object.entries(PLANCHES).map(([k,p])=>`<option value="${k}"${k===o.fmt?' selected':''}>${p.nom}</option>`).join('')}</select>
     <div id="surm" style="display:${o.fmt==='libre'?'grid':'none'};grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;font-size:12px">
@@ -2313,7 +2314,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.24';
+const APP_VERSION='2026-12-13.25';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
