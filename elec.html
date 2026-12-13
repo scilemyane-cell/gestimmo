@@ -184,7 +184,8 @@ onAuthStateChanged(auth,u=>{
    ════════════════════════════════════════════════════════════════════════════ */
 // Entrées défonçables par côté, sur deux niveaux : [niveau haut, niveau bas]
 const MODELES={
-  comble290:{nom:'Boîte de combles Brico Dépôt 290 × 225 × 102 (44 entrées)',l:290,L:225,h:102,N:[6,6],E:[5,5],S:[6,6],O:[5,5]},
+  comble290:{nom:'💡 Boîte éclairage / prises : combles 290 × 225 (44 sorties)',l:290,L:225,h:102,N:[6,6],E:[5,5],S:[6,6],O:[5,5]},
+  volets200:{nom:'🪟 Boîte volets 200 × 200 (4 sorties par côté)',l:200,L:200,h:100,N:[4,0],E:[4,0],S:[4,0],O:[4,0]},
   comble200:{nom:'Boîte de combles 200 × 160 (2 rangées)',l:200,L:160,N:[4,4],E:[3,3],S:[4,4],O:[3,3]},
   derivation100:{nom:'Boîte de dérivation 100 × 100',l:100,L:100,N:[2,0],E:[2,0],S:[2,0],O:[2,0]},
   libre:{nom:'Dimensions libres',l:250,L:180,N:[5,0],E:[4,0],S:[5,0],O:[4,0]}
@@ -1853,7 +1854,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.8';
+const APP_VERSION='2026-12-13.9';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
