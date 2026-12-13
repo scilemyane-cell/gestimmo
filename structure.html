@@ -722,6 +722,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px">
     <div style="font-size:13px;color:var(--text2)">Vue d'ensemble du projet</div>
   </div>
+  <div id="tuile-elec"></div>
 
   <!-- Alertes prélèvements automatiques à venir -->
   <div id="alertes-prelevements"></div>
@@ -4641,7 +4642,9 @@ let activeGroup=getTabGroups()[0].id;
 
 function renderNavigation(activeTabId){
   const groups=getTabGroups(),labels=getTabLabels();
+  const estMicro=window._structureInfo&&window._structureInfo.type==='MICRO';
   document.getElementById('tabs-main').innerHTML=groups.map(g=>
+    (g.id==='parametres'&&!estMicro?`<div class="tab" onclick="ouvrirPlanElectrique()" style="color:#facc15">⚡ Électricité</div>`:'')+
     `<div class="tab ${g.id===activeGroup?'active':''}" onclick="showGroup('${g.id}')">${g.label}</div>`
   ).join('');
   const group=groups.find(g=>g.id===activeGroup)||groups[0];
@@ -21360,10 +21363,10 @@ window._authReady.then(async () => {
   reparerFacturesAcompteRetroactif();
   // Charger depuis le cloud puis afficher
   if(window._dbReady){
-    loadFromCloud().then(()=>{reparerFacturesAcompteRetroactif();renderSynthese();if(typeof renderFactures==='function')renderFactures();});
+    loadFromCloud().then(()=>{reparerFacturesAcompteRetroactif();renderSynthese();if(typeof renderFactures==='function')renderFactures();if(window.majTuileElec)window.majTuileElec();if(window.restaurerRetour)window.restaurerRetour();});
   } else {
     setTimeout(()=>{
-      if(window._dbReady) loadFromCloud().then(()=>renderSynthese());
+      if(window._dbReady) loadFromCloud().then(()=>{renderSynthese();if(window.majTuileElec)window.majTuileElec();if(window.restaurerRetour)window.restaurerRetour();});
       else renderSynthese();
     },1500);
   }
@@ -21483,7 +21486,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-13.22';
+const APP_VERSION='2026-12-13.23';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
@@ -21540,7 +21543,29 @@ const APP_VERSION='2026-12-13.22';
   // Module « Plan électrique » (page dédiée elec.html, mêmes identifiants de structure)
   window.ouvrirPlanElectrique=function(){
     const p=new URLSearchParams(location.search);
+    // on mémorise l'onglet et la position pour y revenir au retour du plan électrique
+    try{const a=document.querySelector('#tabs-sub .tab.active'),m=a&&/showTab\('([^']+)'\)/.exec(a.getAttribute('onclick')||'');
+      sessionStorage.setItem('nov_retour_'+(p.get('id')||''),JSON.stringify({tab:m?m[1]:'synthese',y:window.scrollY,t:Date.now()}));}catch(e){}
     location.href='elec.html?id='+encodeURIComponent(p.get('id')||'')+(p.get('owner')?'&owner='+encodeURIComponent(p.get('owner')):'');
+  };
+  // Retour depuis le plan électrique : même onglet, même endroit
+  window.restaurerRetour=function(){
+    try{const k='nov_retour_'+(new URLSearchParams(location.search).get('id')||''),j=JSON.parse(sessionStorage.getItem(k)||'null');if(!j)return;sessionStorage.removeItem(k);
+      if(Date.now()-j.t>6*3600e3)return;if(j.tab&&j.tab!=='synthese'&&typeof window.showTab==='function')window.showTab(j.tab);setTimeout(()=>window.scrollTo(0,j.y||0),120);}catch(e){}
+  };
+  // Tuile « Plan électrique » de la Synthèse (résumé lu dans les données du module)
+  window.majTuileElec=async function(){
+    const z=document.getElementById('tuile-elec');if(!z)return;
+    if(window._structureInfo&&window._structureInfo.type==='MICRO'){z.innerHTML='';return;}
+    let S=null;try{const sn=await window._getDoc(window._doc(window._db,'users',window._currentUid,'structures',window._structureId,'appdata','elec'));if(sn.exists())S=JSON.parse(sn.data().json||'null');}catch(e){}
+    const bx=S?.boites||[],els=bx.reduce((a,b)=>a+(b.entrees||[]).filter(e=>e.label||e.cable).length,0),mods=(S?.tableau?.rangees||[]).reduce((a,r)=>a+(r.disj||[]).length,0);
+    const pcs=new Set();bx.forEach(b=>(b.pieces||[]).forEach(p=>pcs.add(p.nom)));
+    const st=(v,l)=>`<div style="background:rgba(255,255,255,.06);border-radius:10px;padding:8px 10px;text-align:center"><div style="font-size:20px;font-weight:800;color:#fde68a">${v}</div><div style="font-size:11px;color:#cbd5e1">${l}</div></div>`;
+    z.innerHTML=`<div onclick="ouvrirPlanElectrique()" style="cursor:pointer;margin-bottom:20px;border-radius:16px;padding:16px;background:radial-gradient(120% 140% at 100% 0%,rgba(250,204,21,.22),transparent 55%),linear-gradient(135deg,#0f172a,#1e293b);border:1px solid rgba(250,204,21,.35);box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <div style="width:54px;height:54px;border-radius:14px;background:linear-gradient(135deg,#facc15,#f59e0b);display:flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 0 18px rgba(250,204,21,.45)">⚡</div>
+      <div style="flex:1;min-width:170px"><div style="font-size:17px;font-weight:800;color:#f8fafc">Plan électrique</div><div style="font-size:12px;color:#cbd5e1">Tableau, boîtes de dérivation, Wago, conformité, dossier Consuel</div></div>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:1 1 100%">${st(bx.length,'boîte'+(bx.length>1?'s':''))}${st(els,'câbles')}${st(mods,'modules')}${st(pcs.size,'pièces')}</div>
+      <div style="background:#facc15;color:#1e1b0b;font-weight:800;border-radius:10px;padding:10px 16px;flex:1 1 100%;text-align:center">Ouvrir le plan électrique →</div></div>`;
   };
   function init(){poserBadge();setTimeout(()=>verifierMaj(false),2500);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
