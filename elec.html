@@ -1428,10 +1428,10 @@ function recalculerCablage(b,force){
 
 /* ══ EXPORT PAR PIÈCE ═══════════════════════════════════════════════════════════
    Une page par pièce : pour chaque boîte où la pièce passe → photo, vue câblée, entrées, Wago. */
-function boiteFiltree(b,garder){
+function boiteFiltree(b,garder,bornesOk){
   const ids=new Set(b.entrees.filter(garder).map(e=>e.id));
   return {...b,entrees:b.entrees.map(e=>ids.has(e.id)?e:{...e,label:'',cable:'',fonction:'',fils:[],dest:{}}),
-    bornes:(b.bornes||[]).map(bo=>({...bo,fils:bo.fils.filter(x=>ids.has(x.e))})).filter(bo=>bo.fils.length)};
+    bornes:(b.bornes||[]).filter(bo=>!bornesOk||bornesOk.includes(bo)).map(bo=>({...bo,fils:bo.fils.filter(x=>ids.has(x.e))})).filter(bo=>bo.fils.length)};
 }
 async function exporterPieces(){
   const pieces=[];const cle=n=>n.trim().toLowerCase();
@@ -1451,7 +1451,7 @@ async function exporterPieces(){
       const com=lst.filter(x=>pieceDe(x.e)===''&&bos.some(bo=>bo.fils.some(f=>f.e===x.e.id)));
       const garde=new Set([...ids,...com.map(x=>x.e.id)]);
       return `<div class="bx"><h2>📦 ${esc(b.nom)}${b.emplacement?' <small>· '+esc(b.emplacement)+'</small>':''}</h2>
-        <div class="haut">${photos[b.id]?`<img src="${photos[b.id]}">`:''}<div class="sch">${svgFils(boiteFiltree(b,e=>garde.has(e.id)),true)}</div></div>
+        <div class="haut">${photos[b.id]?`<img src="${photos[b.id]}">`:''}<div class="sch">${svgFils(boiteFiltree(b,e=>garde.has(e.id),bos),true)}</div></div>
         <table><thead><tr><th>N°</th><th>Trou</th><th>Type</th><th>Nom</th><th>Lien</th><th>Fils</th></tr></thead><tbody>
         ${com.map(x=>ligne(b,x.e,true)).join('')}${siens.map(x=>ligne(b,x.e)).join('')}</tbody></table>
         <h3>Wago</h3><div class="wg">${bos.map(bo=>{const R=ROLES[bo.role]||ROLES.libre,k=(b.bornes||[]).indexOf(bo)+1,aut=bo.fils.filter(x=>!garde.has(x.e)).length;
@@ -2003,7 +2003,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.16';
+const APP_VERSION='2026-12-13.17';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
