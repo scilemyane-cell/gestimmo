@@ -180,6 +180,8 @@ details.conf summary{display:flex;align-items:center;gap:6px;cursor:pointer;list
   .pieces .bx{break-inside:avoid;page-break-inside:avoid;margin-bottom:5mm;padding:3mm}.pieces h1{font-size:16pt;margin:2mm 0}
   #export table{font-size:7.5pt;margin-top:2mm}#export th,#export td{padding:0.6mm 1mm}.wg{font-size:7.5pt;line-height:1.35;columns:2}.pieces .bx h2{font-size:11pt;margin:0 0 2mm}.pieces .bx h3{margin:2mm 0 1mm;font-size:9pt}
   @page{size:A4;margin:10mm}}
+.maisons{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.cadd .assist{background:linear-gradient(135deg,#facc15,#f59e0b);color:#1e1b0b;border:none;font-weight:800}
 </style>
 </head>
 <body>
@@ -314,7 +316,9 @@ const COULEURS=['#5ac8d8','#f5a95b','#a78bfa','#4ade80','#f472b6','#facc15','#60
 const PTYPES={lumiere:['💡','Point lumineux'],volet:['🪟','Volet roulant'],inter:['🎚️','Interrupteur / BP'],prise:['🔌','Prise'],spec:['⚡','Circuit spécialisé'],autre:['•','Autre']};
 const DTYPES={disj:'Disjoncteur',diff:'Interrupteur différentiel',tele:'Télérupteur',gen:'Général / autre'};
 const TABS={boites:['🧰','Boîtes'],tableau:['🗄️','Tableau'],plans:['🗺️','Plans'],schema:['🕸️','Schéma']};
-const CLE_LOCALE=()=>'elec_'+(window.ELEC_FB?.sid||'x');
+// ── Plusieurs maisons dans une même structure : chacune a son propre document (« elec », « elec<id> »)
+let MAISON='',MAISONS=[{id:'',nom:'Maison A'}];
+const CLE_LOCALE=()=>'elec_'+(window.ELEC_FB?.sid||'x')+MAISON;
 
 let S=null, ui={mode:'simple',guide:null,vue:'faces',tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
 let images={};
@@ -368,19 +372,35 @@ function save(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&_tSave){clearTimeout(_tSave);_tSave=null;saveCloud();}});
 window.addEventListener('pagehide',()=>{if(_tSave){clearTimeout(_tSave);_tSave=null;saveCloud();}});
+// ── Mode hors ligne : tout reste enregistré sur le téléphone ; dès que le réseau revient, on envoie
+window.addEventListener('offline',()=>{etat('loc','📴 Hors ligne · tu peux continuer');toast('📴 Plus de réseau : tes modifications sont gardées sur le téléphone');});
+window.addEventListener('online',()=>{toast('📶 Réseau retrouvé : synchronisation…');envoyerEnAttente();});
+async function envoyerEnAttente(){
+  if(!S||!navigator.onLine)return;
+  let att=false;try{att=!!localStorage.getItem(CLE_LOCALE()+'_attente');}catch(e){}
+  if(att||!_cloudOk)await saveCloud();
+  let q=[];try{q=JSON.parse(localStorage.getItem('elec_imgq')||'[]');}catch(e){}
+  const reste=[];for(const id of q){const d=images[id]||(()=>{try{return localStorage.getItem('elecimg_'+id);}catch(e){return null;}})();
+    if(!d)continue;try{await window.ELEC_FB.setDoc(ref('elecimg_'+id),{data:d});}catch(e){reste.push(id);}}
+  try{localStorage.setItem('elec_imgq',JSON.stringify(reste));}catch(e){}
+  if(q.length&&!reste.length)toast('☁ Photos envoyées');
+}
+setInterval(()=>{if(navigator.onLine)envoyerEnAttente();},60000);
 async function saveCloud(){
   _tSave=null;
   try{
-    await window.ELEC_FB.setDoc(ref('elec'),{json:JSON.stringify(S),maj:new Date().toISOString()});
-    _cloudOk=true;etat('ok','☁ Enregistré');
+    if(!navigator.onLine)throw new Error('hors ligne');
+    await Promise.race([window.ELEC_FB.setDoc(ref('elec'+MAISON),{json:JSON.stringify(S),maj:new Date().toISOString()}),new Promise((_,ko)=>setTimeout(()=>ko(new Error('délai')),12000))]);
+    _cloudOk=true;etat('ok','☁ Enregistré');try{localStorage.removeItem(CLE_LOCALE()+'_attente');}catch(e){}
   }catch(e){
-    _cloudOk=false;etat('loc','⚠ Sur cet appareil seulement');
+    _cloudOk=false;try{localStorage.setItem(CLE_LOCALE()+'_attente','1');}catch(x){}
+    etat('loc',navigator.onLine?'⚠ Sur cet appareil seulement':'📴 Hors ligne · gardé sur le téléphone');
     console.warn('Sauvegarde cloud refusée',e);
   }
 }
 async function charger(){
   let cloud=null;
-  try{const sn=await window.ELEC_FB.getDoc(ref('elec'));if(sn.exists())cloud=JSON.parse(sn.data().json||'null');etat('ok','☁ Synchronisé');}
+  try{if(!navigator.onLine)throw new Error('hors ligne');const sn=await Promise.race([window.ELEC_FB.getDoc(ref('elec'+MAISON)),new Promise((_,ko)=>setTimeout(()=>ko(new Error('délai')),9000))]);if(sn.exists())cloud=JSON.parse(sn.data().json||'null');etat('ok','☁ Synchronisé');}
   catch(e){etat('loc','⚠ Hors ligne');console.warn(e);}
   let local=null;try{local=JSON.parse(localStorage.getItem(CLE_LOCALE())||'null');}catch(e){}
   // on garde la version la plus récente (une modif faite juste avant de quitter l'appli n'est pas perdue)
@@ -436,7 +456,9 @@ async function imageEnregistrer(dataUrl){
   const id='img'+uid();images[id]=dataUrl;
   try{localStorage.setItem('elecimg_'+id,dataUrl);}catch(e){}
   // Envoi au cloud sans bloquer l'écran (une image peut prendre quelques secondes en 4G)
-  window.ELEC_FB.setDoc(ref('elecimg_'+id),{data:dataUrl}).then(()=>toast('☁ Image enregistrée'),e=>{console.warn('Image non envoyée au cloud',e);toast('⚠ Image gardée sur cet appareil seulement');});
+  const enFile=()=>{try{const q=JSON.parse(localStorage.getItem('elec_imgq')||'[]');q.push(id);localStorage.setItem('elec_imgq',JSON.stringify(q));}catch(e){}};
+  if(!navigator.onLine){enFile();toast('📴 Photo gardée sur le téléphone, envoi au retour du réseau');}
+  else window.ELEC_FB.setDoc(ref('elecimg_'+id),{data:dataUrl}).then(()=>toast('☁ Image enregistrée'),e=>{console.warn('Image non envoyée au cloud',e);enFile();toast('⚠ Image gardée sur le téléphone, nouvel essai plus tard');});
   return id;
 }
 async function imageCharger(id){
@@ -628,7 +650,7 @@ let _tY=null;window.addEventListener('scroll',()=>{clearTimeout(_tY);_tY=setTime
 function rendre(){
   document.getElementById('tabs').innerHTML=Object.entries(TABS).map(([k,[i,l]])=>`<button class="${ui.tab===k?'on':''}" onclick="ui.tab='${k}';ui.boite=null;ui.plan=null;ui.ajout=false;ui.select=null;rendre()"><b>${i}</b>${l}</button>`).join('');
   const v={tableau:vTableau,boites:vBoites,plans:vPlans,schema:vSchema}[ui.tab];
-  document.getElementById('main').innerHTML=v();
+  document.getElementById('main').innerHTML=barreMaisons()+v();
   apres.forEach(f=>f());apres=[];
   if(S)navSuivre();
   if(ui.fiche){const v=document.getElementById('voile');if(v.classList.contains('on'))majFiche();else ficheElement(ui.fiche.b,ui.fiche.e);}
@@ -1565,6 +1587,63 @@ async function exporterPieces(){
 
 
 
+
+
+/* ══ MAISONS : choisir, dupliquer une installation complète, renommer ══════════════ */
+function barreMaisons(){
+  const cur=MAISONS.find(m=>m.id===MAISON)||MAISONS[0];
+  return `<div class="maisons">${MAISONS.map(m=>`<button class="pchip${m.id===MAISON?' on':''}" onclick="${m.id===MAISON?`gererMaison()`:`changerMaison('${m.id}')`}">🏠 ${esc(m.nom)}${m.id===MAISON?' ✎':''}</button>`).join('')}<button class="pchip" style="border-style:dashed" onclick="dupliquerMaison()">📋 Copier vers une autre maison</button></div>`;
+}
+async function enregistrerMaisons(){try{localStorage.setItem('elec_maisons_'+window.ELEC_FB.sid,JSON.stringify(MAISONS));}catch(e){}try{await window.ELEC_FB.setDoc(ref('elecmaisons'),{list:MAISONS});}catch(e){toast('⚠ Liste des maisons non enregistrée');}}
+async function changerMaison(id){
+  if(_tSave){clearTimeout(_tSave);_tSave=null;await saveCloud();}
+  MAISON=id;try{localStorage.setItem('elec_maison_'+window.ELEC_FB.sid,id);}catch(e){}
+  ANNUL.length=0;_dernierEtat=null;ui.boite=null;ui.plan=null;ui.fiche=null;
+  document.getElementById('main').innerHTML='<div class="vide">Chargement…</div>';
+  await charger();_dernierEtat=etatCourant();majAnnuler();rendre();
+  toast('🏠 '+(MAISONS.find(m=>m.id===id)?.nom||''));
+}
+function gererMaison(){
+  const m=MAISONS.find(x=>x.id===MAISON)||MAISONS[0];
+  feuille('🏠 '+esc(m.nom),`<label>Nom de la maison</label><input name="n" value="${esc(m.nom)}">
+    ${MAISONS.length>1&&MAISON?'<button type="button" class="btn dan" style="width:100%;margin-top:14px" data-del>🗑 Supprimer cette maison et toute son installation</button>':''}`,
+    {ok:f=>{m.nom=val(f,'n')||m.nom;enregistrerMaisons();}});
+  const d=document.querySelector('#feuille [data-del]');if(d)d.onclick=async()=>{
+    if(!confirm('Supprimer « '+m.nom+' » (boîtes, tableau, plans de cette maison) ?\nUne sauvegarde est gardée sur ce téléphone.'))return;
+    prendreVersion(true,'avant suppression de la maison');
+    try{await window.ELEC_FB.deleteDoc(ref('elec'+MAISON));}catch(e){}
+    MAISONS=MAISONS.filter(x=>x!==m);await enregistrerMaisons();fermerFeuille();changerMaison('');};
+}
+function dupliquerMaison(){
+  const src=MAISONS.find(x=>x.id===MAISON)||MAISONS[0];
+  const lettre=String.fromCharCode(65+MAISONS.length);
+  const f=feuille('📋 Copier « '+esc(src.nom)+' »',`<div class="mut" style="font-size:12px">Crée une nouvelle maison avec la même installation. Tu n'as plus qu'à ajuster ce qui change. La maison d'origine n'est pas modifiée.</div>
+    <label>Nom de la nouvelle maison</label><input name="n" value="Maison ${lettre}">
+    <label>Que copier ?</label>
+    <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" name="bx" checked style="width:auto"> Les boîtes (pièces, circuits, éléments, Wago, longueurs)</label>
+    <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" name="tab" checked style="width:auto"> Le tableau électrique (et les liens arrivées → disjoncteurs)</label>
+    <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" name="pl" style="width:auto"> Les plans (à ne cocher que si c'est le même plan)</label>
+    <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" name="ph" style="width:auto"> Les photos (en général non : chaque maison a les siennes)</label>`,
+    {okTxt:'Copier',ok:f=>{const nom=val(f,'n').trim();if(!nom)return false;
+      const o={bx:f.querySelector('[name=bx]').checked,tab:f.querySelector('[name=tab]').checked,pl:f.querySelector('[name=pl]').checked,ph:f.querySelector('[name=ph]').checked};
+      setTimeout(()=>faireCopieMaison(nom,o),30);}});
+}
+async function faireCopieMaison(nom,o){
+  const C=JSON.parse(JSON.stringify(S));delete C._maj;C.indice='A';
+  if(!o.bx)C.boites=[];
+  if(!o.tab){C.tableau={rangees:[{id:uid(),disj:[]}]};C.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.type==='tableau')e.dest={};}));}
+  if(!o.pl){const pts=new Set((C.plans||[]).flatMap(p=>p.points.map(x=>x.id)));C.plans=[];C.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.type==='point'&&pts.has(e.dest.pointId))e.dest={};}));}
+  if(!o.ph)C.boites.forEach(b=>{delete b.photoId;b.entrees.forEach(e=>delete e.photoId);});
+  // les plans copiés gardent leur image : on la duplique pour qu'une suppression dans une maison n'efface pas l'autre
+  if(o.pl)for(const p of C.plans||[]){if(p.imgId){const im=await imageCharger(p.imgId);p.imgId=im?await imageEnregistrer(im):'';}}
+  if(o.ph)for(const b of C.boites){if(b.photoId){const im=await imageCharger(b.photoId);b.photoId=im?await imageEnregistrer(im):undefined;}for(const e of b.entrees)if(e.photoId){const im=await imageCharger(e.photoId);e.photoId=im?await imageEnregistrer(im):undefined;}}
+  const id='m'+uid();C._maj=Date.now();
+  try{await window.ELEC_FB.setDoc(ref('elec'+id),{json:JSON.stringify(C),maj:new Date().toISOString()});}catch(e){toast('⚠ Copie non envoyée au cloud');}
+  try{localStorage.setItem('elec_'+window.ELEC_FB.sid+id,JSON.stringify(C));}catch(e){}
+  MAISONS.push({id,nom});await enregistrerMaisons();
+  await changerMaison(id);toast('📋 '+nom+' créée : '+C.boites.length+' boîte'+(C.boites.length>1?'s':'')+' copiée'+(C.boites.length>1?'s':''));
+}
+
 /* ══ SAUVEGARDES : annuler + versions (téléphone et cloud) ═══════════════════════
    - « ↶ Annuler » : retour à l'état d'avant la dernière modification (30 pas, mémoire).
    - Versions : une copie au plus toutes les 5 min sur le téléphone (20 gardées) et toutes les
@@ -1579,7 +1658,7 @@ function annuler(){
   const prec=ANNUL.pop();S=JSON.parse(prec);_dernierEtat=prec;_saveSansHist=true;save();_saveSansHist=false;rendre();majAnnuler();toast('↶ Modification annulée');
 }
 let _saveSansHist=false;
-const CLE_VERS=()=>'elec_versions_'+(window.ELEC_FB?.sid||'');
+const CLE_VERS=()=>'elec_versions_'+(window.ELEC_FB?.sid||'')+MAISON;
 function versionsLocales(){try{return JSON.parse(localStorage.getItem(CLE_VERS())||'[]');}catch(e){return [];}}
 let _tVersLoc=0,_tVersCloud=0;
 function prendreVersion(force,motif){
@@ -1589,7 +1668,7 @@ function prendreVersion(force,motif){
       for(;;){try{localStorage.setItem(CLE_VERS(),JSON.stringify(v));break;}catch(e){if(v.length<=2)break;v=v.slice(0,v.length-3);}}}}catch(e){}}
   if(force||now-_tVersCloud>10*60e3){_tVersCloud=now;
     const k=Math.floor(now/600e3)%10;
-    try{window.ELEC_FB.setDoc(ref('elecv'+k),{t:now,motif:motif||'',json}).catch(e=>console.warn('version cloud',e));}catch(e){}}
+    try{window.ELEC_FB.setDoc(ref('elecv'+MAISON+k),{t:now,motif:motif||'',json}).catch(e=>console.warn('version cloud',e));}catch(e){}}
 }
 function resumeVersion(json){try{const o=JSON.parse(json);const n=o.boites.reduce((a,b)=>a+b.entrees.filter(e=>e.label||e.cable).length,0);return o.boites.length+' boîte'+(o.boites.length>1?'s':'')+' · '+n+' éléments · '+tousDisjDe(o).length+' modules';}catch(e){return '';}}
 function tousDisjDe(o){const r=[];(o.tableau?.rangees||[]).forEach(rg=>(rg.disj||[]).forEach(d=>r.push(d)));return r;}
@@ -1600,7 +1679,7 @@ async function sauvegardes(){
   f.querySelector('[data-maint]').onclick=()=>{prendreVersion(true,'manuelle');toast('💾 Sauvegarde faite');sauvegardes();};
   f.querySelector('[data-annul]').onclick=()=>{fermerFeuille();annuler();};
   const loc=versionsLocales().map(v=>({...v,ou:'📱'}));let cl=[];
-  await Promise.all([...Array(10).keys()].map(async k=>{try{const sn=await window.ELEC_FB.getDoc(ref('elecv'+k));if(sn.exists())cl.push({...sn.data(),ou:'☁',k});}catch(e){}}));
+  await Promise.all([...Array(10).keys()].map(async k=>{try{const sn=await window.ELEC_FB.getDoc(ref('elecv'+MAISON+k));if(sn.exists())cl.push({...sn.data(),ou:'☁',k});}catch(e){}}));
   const tout=[...loc,...cl].sort((a,b)=>b.t-a.t);
   const z=f.querySelector('[data-liste]');if(!z)return;
   z.innerHTML=tout.length?tout.map((v,i)=>`<div class="row" style="gap:8px;padding:7px 0;border-top:1px solid var(--line)"><span>${v.ou}</span><div class="f1"><b>${new Date(v.t).toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</b>${v.motif?' <span class="mut">· '+esc(v.motif)+'</span>':''}<div class="mut" style="font-size:11px">${resumeVersion(v.json)}</div></div><button class="btn sm" data-i="${i}">Restaurer</button></div>`).join(''):'Aucune sauvegarde pour le moment.';
@@ -1773,7 +1852,7 @@ async function photoElement(bid,eid){
 }
 
 /* ══ QR CODES DES BOÎTES ════════════════════════════════════════════════════════ */
-function lienBoite(bid){const F=window.ELEC_FB;return location.origin+location.pathname+'?id='+encodeURIComponent(F.sid)+(F.ownerParam?'&owner='+encodeURIComponent(F.ownerParam):'')+'&boite='+encodeURIComponent(bid);}
+function lienBoite(bid){const F=window.ELEC_FB;return location.origin+location.pathname+'?id='+encodeURIComponent(F.sid)+(F.ownerParam?'&owner='+encodeURIComponent(F.ownerParam):'')+(MAISON?'&maison='+encodeURIComponent(MAISON):'')+'&boite='+encodeURIComponent(bid);}
 let _qrLib=null;
 function chargerQR(){if(window.QRCode)return Promise.resolve();if(_qrLib)return _qrLib;
   _qrLib=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s);});return _qrLib;}
@@ -2119,7 +2198,7 @@ function blocCircuit(b,titre,items,pid,gid,outils){
   return `<div class="circ">
     <div class="ch">${titre}<span class="f1"></span>${outils||''}</div>
     ${items.length?items.map(x=>ligneEdition(b,x.e,x.n)).join(''):'<div class="vide" style="padding:10px">Vide : ajoute ci-dessous.</div>'}
-    <div class="cadd">${AJOUT_RAPIDE.map(([k,l])=>`<button onclick="ajouterElement('${b.id}','${k}','${pid}','${gid}')">＋ ${FONCTIONS[k][0]} ${l}</button>`).join('')}<button onclick="choixAjout('${b.id}','${pid}','${gid}')">＋ autre…</button></div>
+    <div class="cadd">${AJOUT_RAPIDE.map(([k,l])=>`<button onclick="ajouterElement('${b.id}','${k}','${pid}','${gid}')">＋ ${FONCTIONS[k][0]} ${l}</button>`).join('')}<button onclick="choixAjout('${b.id}','${pid}','${gid}')">＋ autre…</button><button class="assist" onclick="assistantCircuit('${b.id}','${pid}','${gid}')">✨ Circuit lumière complet</button></div>
   </div>`;
 }
 function vEdition(b){
@@ -2207,8 +2286,42 @@ function ajouterElement(bid,fn,pid,gid){
   if(fn==='inter'||fn==='vvp'){const autrePiece=l=>{const c=l.cmd&&entree(b,l.cmd);return c&&devinerFonction(c)!=='rettl'&&(c.piece||'')!==(l.piece||'');};
     const ls=b.entrees.filter(x=>x!==e&&devinerFonction(x)==='lampe'&&(!x.cmd||autrePiece(x))&&(x.piece||'')===(e.piece||'')&&(!e.groupe||x.groupe===e.groupe));ls.forEach(l=>l.cmd=e.id);}
   if(fn==='intervolet'){const vs=b.entrees.filter(x=>x!==e&&devinerFonction(x)==='volet'&&!x.cmd);vs.forEach(v=>v.cmd=e.id);}
+  if(ajouterElement._silence)return e;
   recalculerCablage(b);save();rendre();
   setTimeout(()=>{const ins=document.querySelectorAll('.lig input');const i=elementsTries(b).findIndex(x=>x.e===e);if(ins[i]){ins[i].focus();ins[i].select();}},60);
+  return e;
+}
+/* ── ✨ Circuit lumière complet en une fois : commande + points lumineux, déjà reliés ── */
+const CMDS={inter:['🎚️','1 interrupteur',1],vvp:['🔁','Va-et-vient (pontage)',1],vvb:['🔁','Va-et-vient par la boîte',2],perm:['🔀','3 endroits (permutateur)',3],tl:['🔘','Poussoirs + télérupteur',0]};
+function assistantCircuit(bid,pid,gid){
+  const b=boite(bid),g=(b.groupes||[]).find(x=>x.id===gid);
+  const f=feuille('✨ Circuit lumière complet',`<div class="mut" style="font-size:12px">Tout est créé et relié d'un coup : la commande, les points lumineux et les Wago.</div>
+    <label>Nom</label><input name="n" value="${esc(g?.nom||'Éclairage')}" placeholder="Éclairage chambre">
+    <label>Allumé par</label><div class="row" style="gap:6px;flex-wrap:wrap" id="acmd">${Object.entries(CMDS).map(([k,c],i)=>`<button type="button" class="pchip${i===0?' on':''}" data-c="${k}">${c[0]} ${c[1]}</button>`).join('')}</div>
+    <div id="anbp" style="display:none"><label>Nombre de poussoirs</label><div class="row" style="gap:6px">${[1,2,3,4,5,6].map(n=>`<button type="button" class="pchip${n===2?' on':''}" data-bp="${n}">${n}</button>`).join('')}</div></div>
+    <label>Nombre de points lumineux</label><div class="row" style="gap:6px;flex-wrap:wrap">${[1,2,3,4,5,6,8].map(n=>`<button type="button" class="pchip${n===1?' on':''}" data-l="${n}">${n} 💡</button>`).join('')}</div>
+    <div id="aprev" class="aide" style="margin-top:10px"></div>`,{okTxt:'Créer',ok:f=>{const r=creerCircuit(bid,pid,gid,val(f,'n')||'Éclairage',f._c,f._nbp,f._nl);if(!r)return false;}});
+  f._c='inter';f._nbp=2;f._nl=1;
+  const prev=()=>{const c=f._c,n=(CMDS[c][2]||0)+(c==='tl'?f._nbp+1:0)+f._nl;f.querySelector('#anbp').style.display=c==='tl'?'block':'none';
+    f.querySelector('#aprev').innerHTML=`Va créer <b>${n} élément${n>1?'s':''}</b> : ${c==='tl'?f._nbp+' poussoir'+(f._nbp>1?'s':'')+' + 1 retour télérupteur':CMDS[c][1]} → ${f._nl} point${f._nl>1?'s':''} lumineux. Libres dans la boîte : ${b.entrees.filter(x=>!estUtilisee(x)).length}.`;};
+  const choix=(sel,k,attr)=>f.querySelectorAll(sel).forEach(bt=>bt.onclick=()=>{f.querySelectorAll(sel).forEach(x=>x.classList.toggle('on',x===bt));f[k]=attr==='c'?bt.dataset.c:+bt.dataset[attr];prev();});
+  choix('[data-c]','_c','c');choix('[data-bp]','_nbp','bp');choix('[data-l]','_nl','l');prev();
+}
+function creerCircuit(bid,pid,gid,nom,c,nbp,nl){
+  const b=boite(bid),besoin=(CMDS[c][2]||0)+(c==='tl'?nbp+1:0)+nl;
+  if(b.entrees.filter(x=>!estUtilisee(x)).length<besoin){toast('Pas assez de trous libres ('+besoin+' nécessaires)');return false;}
+  if(!gid&&pid){if(!b.groupes)b.groupes=[];const g={id:uid(),nom,piece:pid};b.groupes.push(g);gid=g.id;}
+  ajouterElement._silence=true;
+  try{
+    const add=(fn,lab)=>{const e=ajouterElement(bid,fn,pid,gid);if(e&&lab)e.label=lab;return e;};
+    let cmd;
+    if(c==='inter')cmd=add('inter','Inter '+nom);
+    else if(c==='vvp')cmd=add('vvp','Va-et-vient '+nom);
+    else if(c==='vvb'||c==='perm'){add('vv1','VV1 '+nom);if(c==='perm')add('perm','Permutateur '+nom);cmd=add('vv2','VV2 '+nom);}
+    else{cmd=retourTelerupteur(b,pid||'',gid||'');if(cmd&&cmd.cable!==MULTI_TL&&/^Retour télérupteur/.test(cmd.label||'')){cmd.label='Retour TL '+nom;cmd.groupe=gid||'';}for(let i=0;i<nbp;i++){const p=add('bp','Poussoir '+(i+1)+' '+nom);if(p&&cmd)p.cmd=cmd.id;}}
+    for(let i=0;i<nl;i++){const l=add('lampe',nl>1?nom+' '+(i+1):nom);if(l&&cmd)l.cmd=cmd.id;}
+  }finally{ajouterElement._silence=false;}
+  recalculerCablage(b);save();rendre();toast('✨ Circuit « '+nom+' » créé et câblé');return true;
 }
 /* ── Connexion ── */
 function vConnexion(b){
@@ -2317,10 +2430,16 @@ window.addEventListener('elec-auth',async()=>{
   const F=window.ELEC_FB;
   if(!F.sid){location.href='dashboard.html';return;}
   document.getElementById('retour').onclick=()=>{location.href='structure.html?id='+encodeURIComponent(F.sid)+(F.ownerParam?'&owner='+encodeURIComponent(F.ownerParam):'')+'&v='+encodeURIComponent(window.vNav?window.vNav():'');};
-  try{const sn=await F.getDoc(F.doc(F.db,'users',F.owner,'structures',F.sid));document.getElementById('sousTitre').textContent=sn.exists()?(sn.data().nom||''):'';}catch(e){document.getElementById('sousTitre').textContent='';}
+  {const k='elec_nom_'+F.sid,st=document.getElementById('sousTitre');try{st.textContent=localStorage.getItem(k)||'';}catch(e){}
+   if(navigator.onLine)Promise.race([F.getDoc(F.doc(F.db,'users',F.owner,'structures',F.sid)),new Promise((_,ko)=>setTimeout(ko,8000))]).then(sn=>{const n=sn.exists()?(sn.data().nom||''):'';st.textContent=n;try{localStorage.setItem(k,n);}catch(e){}}).catch(()=>{});}
+  try{const l=JSON.parse(localStorage.getItem('elec_maisons_'+F.sid)||'null');if(Array.isArray(l)&&l.length)MAISONS=l;}catch(e){}
+  try{if(navigator.onLine){const sn=await F.getDoc(ref('elecmaisons'));if(sn.exists()&&Array.isArray(sn.data().list)&&sn.data().list.length){MAISONS=sn.data().list;try{localStorage.setItem('elec_maisons_'+F.sid,JSON.stringify(MAISONS));}catch(e){}}}}catch(e){}
+  {const mq=new URLSearchParams(location.search).get('maison');let m=mq!=null?mq:null;if(m==null)try{m=localStorage.getItem('elec_maison_'+F.sid);}catch(e){}if(m!=null&&MAISONS.some(x=>x.id===m))MAISON=m;}
   await charger();
   navRestaurer();
   try{_dernierEtat=etatCourant();prendreVersion(true,'ouverture');}catch(e){}
+  setTimeout(envoyerEnAttente,1500);
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('elec-sw.js',{scope:'./elec'}).catch(e=>console.warn('SW',e));
   {const bq=new URLSearchParams(location.search).get('boite');if(bq&&S.boites.some(b=>b.id===bq)){ui.tab='boites';ui.boite=bq;ui.bmode='vue';}}
   if(ui.boite&&!S.boites.some(b=>b.id===ui.boite))ui.boite=null;
   rendre();
@@ -2329,7 +2448,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.27';
+const APP_VERSION='2026-12-13.28';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};

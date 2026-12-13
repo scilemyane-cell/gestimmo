@@ -21476,7 +21476,8 @@ window._authReady.then(async () => {
 // On désinscrit activement tout service worker déjà installé chez les utilisateurs concernés.
 if('serviceWorker' in navigator){
   navigator.serviceWorker.getRegistrations().then(regs=>{
-    regs.forEach(reg=>reg.unregister());
+    // on garde seulement celui du plan électrique (portée « elec », réseau d'abord) pour le mode hors ligne
+    regs.forEach(reg=>{if(!/\/elec/.test(reg.scope))reg.unregister();});
   });
 }
 </script>
@@ -21486,7 +21487,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-13.27';
+const APP_VERSION='2026-12-13.28';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
