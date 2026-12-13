@@ -592,7 +592,7 @@ function vBoites(){
     if(!S.boites.length)return h+`<div class="card vide">Crée tes boîtes (combles : volets, éclairage, prises…).<br>Pour chacune : une photo, puis la liste de ses sorties — ce que c'est et d'où vient le courant.</div>`;
     return h+'<div class="grid">'+S.boites.map(b=>{const us=b.entrees.filter(estUtilisee).length,nc=b.connexions.length,nl=b.entrees.filter(e=>e.dest?.type).length;
       return `<div class="card bcard" onclick="ui.boite='${b.id}';ui.select=null;rendre()"><div class="row sb"><b>${esc(b.nom)}</b><span class="dot" style="background:${b.couleur}"></span></div><div class="mut">${esc(b.emplacement||'')}</div>${svgBoite(b,{mini:true})}
-      <div class="bstat"><span class="chip">${us}/${b.entrees.length} entrées</span><span class="chip">${nc} connexion${nc>1?'s':''}</span><span class="chip">${nl} reliée${nl>1?'s':''}</span></div></div>`;}).join('')+'</div>';
+      <div class="bstat"><span class="chip">${us}/${b.entrees.length} entrées</span><span class="chip">${nc} connexion${nc>1?'s':''}</span><span class="chip">${nl} reliée${nl>1?'s':''}</span><span class="f1"></span><button class="btn sm dan" onclick="event.stopPropagation();supprimerBoite('${b.id}')">🗑</button></div></div>`;}).join('')+'</div>';
   }
   if(ui.mode!=='avance')return `<div class="row" style="margin-bottom:10px"><button class="btn sm" onclick="ui.boite=null;rendre()">← Boîtes</button><h2 class="f1" style="margin:0">${esc(b.nom)}</h2><button class="btn sm" onclick="editBoite('${b.id}')">⚙︎</button></div>`+vBoiteDeux(b);
   apres.push(()=>{brancherGestes(b);document.querySelectorAll('#svgb [data-con]').forEach(el=>el.onclick=()=>editConnexion(b.id,el.dataset.con));document.querySelectorAll('#svgb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne));});
@@ -823,9 +823,13 @@ function resumeConnexion(b,c){
   if(!src.length&&!dst.length)return '';
   return `<div class="chain">${src.join(', ')||'<span class="warn">pas d\'arrivée</span>'} → ${dst.join(', ')||'…'}</div>`;
 }
+function supprimerBoite(id){const b=boite(id);if(!b)return;
+  if(!confirm('Supprimer la boîte « '+b.nom+' » et tout ce qui est noté dedans ?'))return;
+  b.entrees.forEach(e=>{try{delierBoite(b,e);}catch(x){}});if(b.photoId)imageSupprimer(b.photoId);S.boites=S.boites.filter(x=>x!==b);if(ui.boite===id)ui.boite=null;
+  document.getElementById('voile').classList.remove('on');save();rendre();toast('🗑 Boîte supprimée');}
 function editBoite(id){
   const b=id?boite(id):null;
-  const f=feuille(b?'Boîte':'Nouvelle boîte',`
+  const f=feuille(b?'Boîte':'Nouvelle boîte',`${b?`<button type="button" class="btn dan" style="width:100%;margin-bottom:6px" onclick="supprimerBoite('${b.id}')">🗑 Supprimer cette boîte</button>`:''}
     <label>Nom</label><input name="nom" value="${esc(b?.nom||'')}" placeholder="Boîte volets combles">
     <label>Emplacement</label><input name="emp" value="${esc(b?.emplacement||'')}" placeholder="Combles, au-dessus du couloir">
     <label>${b?'Mettre au format de…':'Modèle'}</label><select name="mod">${b?'<option value="">— garder le format actuel —</option>':''}${S.boites.filter(x=>x!==b).map((x,i)=>`<option value="b:${x.id}"${!b&&i===0?' selected':''}>📦 Pareille que « ${esc(x.nom)} » (${x.l}×${x.L}, ${x.entrees.length} entrées)</option>`).join('')}${Object.entries(MODELES).map(([k,m])=>`<option value="${k}">${esc(m.nom)}</option>`).join('')}</select>
@@ -1547,7 +1551,7 @@ function filtrePiece(b){
   const gx=fp?groupesPiece(b,fp):[];
   let gs=(fp||fc)?groupesBoite(b,dansPiece):[];
   if(gx.length){const sansG=[...dansPiece].filter(id=>!gx.some(g=>g.id===entree(b,id).groupe));
-    gs=gx.map(g=>({id:'G'+g.id,nom:g.nom,ico:'💡',m:new Set([...dansPiece].filter(id=>entree(b,id).groupe===g.id))}));
+    gs=gx.map(g=>({id:'G'+g.id,nom:g.nom,ico:icoG(g.nom),m:new Set([...dansPiece].filter(id=>entree(b,id).groupe===g.id))}));
     if(sansG.length)gs.push({id:'Gsans',nom:'Sans circuit',ico:'•',m:new Set(sansG)});}let fg=(ui.cxGrp||{})[b.id]||'';if(fg&&!gs.some(g=>g.id===fg))fg='';
   let chips2=chips;
   if(gs.length>1)chips2+=`<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="pchip${fg?'':' on'}" onclick="(ui.cxGrp=ui.cxGrp||{})['${b.id}']='';rendre()">Tous les circuits</button>${gs.map(g=>`<button class="pchip${g.id===fg?' on':''}" style="${g.id===fg?'':'border-style:dashed'}" onclick="(ui.cxGrp=ui.cxGrp||{})['${b.id}']='${g.id}';rendre()">${g.ico} ${esc(tronq(g.nom,28))}</button>`).join('')}</div>`;
@@ -1611,15 +1615,26 @@ function deplacerVersBoite(bid,eid){
 /* ── Édition ── */
 const COMMUN=['arrivee','depart'];
 const pieceDe=e=>COMMUN.includes(devinerFonction(e))||e.cable===MULTI_TL?'':(e.piece||'_');
+const icoG=n=>/prise/i.test(n)?'🔌':/volet/i.test(n)?'🪟':'💡';
 const groupesPiece=(b,pid)=>(b.groupes||[]).filter(g=>g.piece===pid);
 function groupeActif(b){const pa=pieceActive(b),gs=groupesPiece(b,pa);let g=(ui.grpAct||{})[b.id];if(!gs.some(x=>x.id===g))g=gs.length?gs[gs.length-1].id:'';return g;}
+function creerGroupe(bid,pa,n){
+  const b=boite(bid);n=(n||'').trim();if(!n)return;if(!b.groupes)b.groupes=[];
+  const premier=!groupesPiece(b,pa).length,g={id:uid(),nom:n,piece:pa};b.groupes.push(g);(ui.grpAct=ui.grpAct||{})[bid]=g.id;
+  if(premier)b.entrees.forEach(e=>{if(estUtilisee(e)&&e.piece===pa&&pieceDe(e)!=='')e.groupe=g.id;});
+  document.getElementById('voile').classList.remove('on');save();rendre();
+}
 function nouveauGroupe(bid,pid){
   const b=boite(bid),pa=pid||pieceActive(b),pc=(b.pieces||[]).find(x=>x.id===pa);
-  if(!pc){toast('Choisis ou crée d\'abord une pièce');return;}
-  const f=feuille('Nouveau circuit dans « '+esc(pc.nom)+' »',`<label>Nom du circuit</label><input name="n" placeholder="Éclairage chambre, Éclairage extérieur, Prises…"><div class="mut" style="margin-top:6px">Chaque circuit regroupe ses interrupteurs et ce qu'ils allument, pour ne pas mélanger.${groupesPiece(b,pa).length?'':' Ce qui est déjà dans la pièce va dans ce premier circuit.'}</div>`,{ok:f=>{const n=val(f,'n');if(!n)return false;
-    if(!b.groupes)b.groupes=[];const premier=!groupesPiece(b,pa).length,g={id:uid(),nom:n,piece:pa};b.groupes.push(g);(ui.grpAct=ui.grpAct||{})[bid]=g.id;
-    if(premier)b.entrees.forEach(e=>{if(estUtilisee(e)&&e.piece===pa&&pieceDe(e)!=='')e.groupe=g.id;});},okTxt:'Créer'});
-  setTimeout(()=>f.querySelector('[name=n]')?.focus(),50);
+  if(!pc){toast('Choisis d\'abord une pièce');return;}
+  feuille('Nouveau circuit · '+esc(pc.nom),chipsGroupes(b,pa),{});
+}
+function chipsGroupes(b,pa){const bid=b.id;
+  const deja=new Set(groupesPiece(b,pa).map(g=>g.nom.toLowerCase()));
+  const sugg=['💡 Éclairage','🔌 Prises','🔌 Prises 2','💡 Éclairage extérieur','🪟 Volets','💡 Éclairage 2'].filter(x=>!deja.has(x.slice(3).toLowerCase()));
+  return `<div class="row" style="gap:6px;flex-wrap:wrap">${sugg.map(x=>`<button class="pchip" onclick="creerGroupe('${bid}','${pa}','${x.slice(3)}')">${x}</button>`).join('')}</div>
+    <div class="row" style="gap:6px;margin-top:10px"><input placeholder="Autre nom…" style="flex:1"><button class="btn pri" onclick="creerGroupe('${bid}','${pa}',this.previousElementSibling.value)">Créer</button></div>
+    ${groupesPiece(b,pa).length?'':'<div class="mut" style="margin-top:8px;font-size:12px">Ce qui est déjà dans la pièce va dans ce premier circuit.</div>'}`;
 }
 function editGroupe(bid,gid){
   const b=boite(bid),g=b.groupes.find(x=>x.id===gid);
@@ -1675,15 +1690,16 @@ function vEdition(b){
       <div class="cadd" style="border-top:${commun.length?'1px solid var(--line)':'none'}"><button onclick="ajouterElement('${b.id}','arrivee','','')">＋ ⚡ Arrivée</button><button onclick="ajouterElement('${b.id}','depart','','')">＋ ➡️ Départ vers une autre boîte</button></div></div>`;
   const piece=pc=>{const its=lst.filter(x=>x.e.piece===pc.id&&pieceDe(x.e)!==''),gs=groupesPiece(b,pc.id),sans=its.filter(x=>!gs.some(g=>g.id===x.e.groupe));
     return `<div class="card sect act" style="padding:6px 0"><div class="sh" style="font-size:16px">🏠 ${esc(pc.nom)}<span class="f1"></span><button class="btn sm" onclick="editPiece('${b.id}','${pc.id}')">✎</button></div>
-      ${gs.map(g=>blocCircuit(b,`💡 ${esc(g.nom)}`,its.filter(x=>x.e.groupe===g.id),pc.id,g.id,`<button class="btn sm" onclick="editGroupe('${b.id}','${g.id}')">✎</button>`)).join('')}
-      ${sans.length||!gs.length?blocCircuit(b,gs.length?'Sans circuit':'Éléments de la pièce',sans,pc.id,'',''):''}
-      <button class="btn" style="width:calc(100% - 20px);margin:8px 10px;padding:12px;border-style:dashed" onclick="nouveauGroupe('${b.id}','${pc.id}')">＋ Nouveau circuit dans ${esc(pc.nom)} <span class="mut">(ex. Éclairage extérieur)</span></button></div>`;};
+      ${gs.map(g=>blocCircuit(b,`${icoG(g.nom)} ${esc(g.nom)}`,its.filter(x=>x.e.groupe===g.id),pc.id,g.id,`<button class="btn sm" onclick="editGroupe('${b.id}','${g.id}')">✎</button>`)).join('')}
+      ${sans.length||!gs.length?blocCircuit(b,gs.length?'Sans circuit':'🏠 '+esc(pc.nom),sans,pc.id,'',''):''}
+      <div style="margin:8px 10px;padding:10px;border:1px dashed var(--line);border-radius:10px"><b>＋ Nouveau circuit dans ${esc(pc.nom)}</b>${chipsGroupes(b,pc.id)}</div></div>`;};
   const photo=b.photoId?`<img id="photoSimple" onclick="photoBoite('${b.id}')" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;background:#000;cursor:pointer;margin-bottom:10px">`:`<button class="btn" style="width:100%;padding:12px;margin-bottom:10px" onclick="photoBoite('${b.id}')">📷 Photo de la boîte</button>`;
   // Boîte sans pièce : liste simple + grille d'ajout
   if(!ps.length){
     const autres=lst.filter(x=>pieceDe(x.e)!=='');
-    return `${photo}${alim}${blocCircuit(b,'Éléments',autres,'','','')}
-      <button class="btn" style="width:100%;padding:12px;border-style:dashed;margin-top:4px" onclick="nouvellePiece('${b.id}')">＋ Ranger par pièce (Chambre, Salon…)</button>
+    return `${photo}${alim}
+      <div class="card" style="padding:12px;border:2px solid var(--acc)"><b style="font-size:16px">🏠 Pour quelle pièce ?</b><div class="mut" style="font-size:12px">Touche une pièce : tu ajoutes ensuite ses prises, éclairages… dedans.</div>${chipsPieces(b)}</div>
+      ${autres.length?blocCircuit(b,'Sans pièce',autres,'','',''):''}
       ${lst.length?`<button class="btn pri" style="width:100%;padding:13px;margin-top:8px" onclick="ui.bmode='conn';rendre()">Passer aux connexions 🔗</button>`:''}`;
   }
   const sansPiece=lst.filter(x=>pieceDe(x.e)==='_'||(pieceDe(x.e)&&!ps.some(p=>p.id===x.e.piece)));
@@ -1704,13 +1720,22 @@ function choisirTrou(bid,eid){
     toast('📍 '+(e.label||'')+' → n°'+numEntree(b,e)+' ('+COTES[e.cote]+', rangée '+(e.niv?'basse':'haute')+')'+(estUtilisee(t)?' · échangé avec '+(t.label||'n°'+numEntree(b,t)):''));
   };});
 }
-function nouvellePiece(bid){
-  const b=boite(bid);const f=feuille('Nouvelle pièce',`<label>Nom</label><input name="n" placeholder="Porche, Séjour, Chambre 1…">`,{ok:f=>{const n=val(f,'n');if(!n)return false;
-    if(!b.pieces)b.pieces=[];const pc={id:uid(),nom:n};b.pieces.push(pc);(ui.pieceAct=ui.pieceAct||{})[bid]=pc.id;(ui.edPiece=ui.edPiece||{})[bid]=pc.id;(ui.cxPiece=ui.cxPiece||{})[bid]=pc.id;
-    // 1re pièce : on y range ce qui n'était dans aucune pièce
-    if(b.pieces.length===1)b.entrees.forEach(e=>{if(estUtilisee(e)&&pieceDe(e)==='_')e.piece=pc.id;});},okTxt:'Créer'});
-  setTimeout(()=>f.querySelector('[name=n]')?.focus(),50);
+const SUGG_PIECES=['Entrée','Séjour','Cuisine','Chambre 1','Chambre 2','Chambre 3','Salle de bain','WC','Couloir','Cellier','Garage','Extérieur','Terrasse','Porche'];
+function piecesConnues(b){const mes=new Set((b.pieces||[]).map(x=>x.nom.trim().toLowerCase()));
+  return [...new Set(S.boites.flatMap(x=>(x.pieces||[]).map(p=>p.nom.trim())))].filter(n=>!mes.has(n.toLowerCase()));}
+function choisirPiece(bid,nom){
+  const b=boite(bid);nom=(nom||'').trim();if(!nom)return;if(!b.pieces)b.pieces=[];
+  let pc=b.pieces.find(x=>x.nom.trim().toLowerCase()===nom.toLowerCase());
+  if(!pc){pc={id:uid(),nom};b.pieces.push(pc);if(b.pieces.length===1)b.entrees.forEach(e=>{if(estUtilisee(e)&&pieceDe(e)==='_')e.piece=pc.id;});}
+  (ui.pieceAct=ui.pieceAct||{})[bid]=pc.id;(ui.edPiece=ui.edPiece||{})[bid]=pc.id;(ui.cxPiece=ui.cxPiece||{})[bid]=pc.id;
+  document.getElementById('voile').classList.remove('on');save();rendre();
 }
+function chipsPieces(b){const conn=piecesConnues(b),mes=new Set((b.pieces||[]).map(x=>x.nom.trim().toLowerCase()));
+  const sugg=SUGG_PIECES.filter(n=>!mes.has(n.toLowerCase())&&!conn.some(c=>c.toLowerCase()===n.toLowerCase()));
+  return `${conn.length?`<div class="mut" style="font-size:12px;margin:4px 0">Déjà dans tes autres boîtes :</div><div class="row" style="gap:6px;flex-wrap:wrap">${conn.map(n=>`<button class="pchip on" onclick="choisirPiece('${b.id}',this.textContent.replace('🏠 ',''))">🏠 ${esc(n)}</button>`).join('')}</div>`:''}
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${sugg.map(n=>`<button class="pchip" onclick="choisirPiece('${b.id}','${n.replace(/'/g,"\\'")}')">${esc(n)}</button>`).join('')}</div>
+    <div class="row" style="gap:6px;margin-top:8px"><input id="pcAutre" placeholder="Autre nom…" style="flex:1"><button class="btn pri" onclick="choisirPiece('${b.id}',document.getElementById('pcAutre').value)">Créer</button></div>`;}
+function nouvellePiece(bid){feuille('Quelle pièce ?',chipsPieces(boite(bid)),{});}
 function editPiece(bid,pid){
   const b=boite(bid),pc=b.pieces.find(x=>x.id===pid);
   feuille('Pièce',`<label>Nom</label><input name="n" value="${esc(pc.nom)}"><div class="mut" style="margin-top:6px">Supprimer la pièce ne supprime pas ses éléments : ils passent dans « Sans pièce ».</div>`,
@@ -1854,7 +1879,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.9';
+const APP_VERSION='2026-12-13.10';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
