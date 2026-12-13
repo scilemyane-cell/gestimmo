@@ -218,6 +218,7 @@ const CABLES_FILS={
   '3G2,5 (prises)':[['marron','phase'],['bleu','neutre'],['vert/jaune','terre']],
   '3G6 (spécialisé)':[['marron','phase'],['bleu','neutre'],['vert/jaune','terre']],
   '3G1,5 vers poussoir':[['marron','phase'],['noir','commande'],['vert/jaune','terre']],
+  '5G1,5 vers poussoir':[['marron','phase'],['noir','commande'],['noir','libre'],['bleu','libre'],['vert/jaune','terre']],
   '3G1,5 retour télérupteur':[['noir','commande'],['gris','retour'],['vert/jaune','terre']],
   '7G1,5 retours télérupteurs (3)':[['noir','commande'],['noir','retour'],['noir','commande'],['noir','retour'],['noir','commande'],['noir','retour'],['vert/jaune','terre']],
   '5G1,5 retour télérupteur':[['noir','commande'],['noir','retour'],['marron','libre'],['bleu','libre'],['vert/jaune','terre']],
@@ -238,7 +239,7 @@ const FONCTIONS={
   volet:['🪟','Moteur de volet','volet roulant filaire','4G1,5 (volet 4 fils)'],
   intervolet:['⏶','Inter de volet','montée / descente','4G1,5 inter de volet'],
   alimvolet:['🪟','Alim volet (via son inter)','phase + neutre + terre vers l\'inter de volet ; le moteur part de l\'inter','3G1,5 (éclairage / volet)'],
-  bp:['🔘','Bouton poussoir','commande un télérupteur du tableau','3G1,5 vers poussoir'],
+  bp:['🔘','Bouton poussoir','commande un télérupteur du tableau','5G1,5 vers poussoir'],
   rettl:['🗄️','Retour télérupteur','câble vers le télérupteur du tableau : commande des poussoirs + sortie vers les lampes','3G1,5 retour télérupteur'],
   prise:['🔌','Prise','circuit prises','3G2,5 (prises)'],
   depart:['➡️','Départ','vers une autre boîte (même circuit)','3G1,5 (éclairage / volet)'],
@@ -246,7 +247,7 @@ const FONCTIONS={
 };
 const COMMANDANTS={lampe:['inter','vv2','vvp','rettl'],volet:['intervolet']};
 // Fils d'une fonction : couleurs du câble type, rôles imposés par la fonction
-const CABLES_ALT={rettl:['5G1,5 retour télérupteur','7G1,5 retours télérupteurs (3)']};
+const CABLES_ALT={bp:['3G1,5 vers poussoir'],rettl:['5G1,5 retour télérupteur','7G1,5 retours télérupteurs (3)']};
 const MULTI_TL='7G1,5 retours télérupteurs (3)';
 // clé d'un circuit (pièce + circuit) pour répartir les paires d'un câble 7G
 const cleCircuit=e=>(e.piece||'')+'|'+(e.groupe||'');
@@ -381,6 +382,7 @@ async function charger(){
           b.entrees.forEach(x=>{if((x.piece||'')!==p)return;const f=devinerFonction(x);if(f==='bp')x.cmd=libre.id;if(f==='lampe'&&x.cmd===r0.id)x.cmd=libre.id;});});
         b._recabler=true;}}
     // (une fois) pièces sans circuits mais avec plusieurs commandes → on crée les circuits tout seuls
+    if(!b.repBp5){b.repBp5=1;b.entrees.forEach(e=>{if(estUtilisee(e)&&devinerFonction(e)==='bp'&&e.cable!=='5G1,5 vers poussoir'){(b.bornes||[]).forEach(x=>x.fils=x.fils.filter(z=>z.e!==e.id));e.cable='5G1,5 vers poussoir';e.fils=CABLES_FILS[e.cable].map(([c,r])=>({couleur:c,role:r}));b._recabler=true;}});}
     if(!b.repGrp&&(b.pieces||[]).length){b.repGrp=1;(b.pieces||[]).forEach(pc=>{
       if((b.groupes||[]).some(g=>g.piece===pc.id))return;
       const ids=new Set(b.entrees.filter(e=>estUtilisee(e)&&e.piece===pc.id&&pieceDe(e)!=='').map(e=>e.id));if(!ids.size)return;
@@ -1752,6 +1754,7 @@ function ligneEdition(b,e,n){
         const nomPc=x=>{const pc=(b.pieces||[]).find(p=>p.id===x.piece);return pc&&(x.piece||'')!==(e.piece||'')?' · ⚠ '+esc(pc.nom):'';};
         const cmdAutre=e.cmd&&(()=>{const c=entree(b,e.cmd);return c&&devinerFonction(c)!=='rettl'&&(b.pieces||[]).length&&(c.piece||'')!==(e.piece||'');})();
         return `${cmdAutre?'<div style="color:var(--warn);font-size:11px;margin-top:4px">⚠ Allumé par un interrupteur d\'une autre pièce : vérifie</div>':''}<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">allumé par</span><select style="flex:1;padding:5px" onchange="choisirCmdLigne('${b.id}','${e.id}',this.value)"><option value="">— ${its.length||(fn==='lampe'&&aPoussoirs(b))?'choisir':'aucun interrupteur'} —</option>${its.map(x=>{const rt=devinerFonction(x.e)==='rettl';return `<option value="${x.e.id}"${x.e.id===e.cmd?' selected':''}>${rt?'🔘 Les poussoirs (télérupteur)'+nomPc(x.e):FONCTIONS[devinerFonction(x.e)][0]+' '+esc(x.e.label||'')+' (n°'+x.n+')'+nomPc(x.e)}</option>`;}).join('')}${fn==='lampe'&&aPoussoirs(b)&&!its.some(x=>devinerFonction(x.e)==='rettl'&&(x.e.piece||'')===(e.piece||''))?'<option value="__tl">🔘 Les poussoirs (télérupteur)</option>':''}</select></div>`;})():`<div class="chain" style="font-size:12px;margin-top:3px">${texteLien(b,e)}</div>`}
+      ${fn==='bp'?`<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">câble</span><select style="flex:1;padding:5px" onchange="choisirCableTl('${b.id}','${e.id}',this.value)">${['5G1,5 vers poussoir','3G1,5 vers poussoir'].map(c=>`<option value="${c}"${c===e.cable?' selected':''}>${c.startsWith('5G')?'5G1,5 : marron phase, noir commande, noir + bleu en réserve':'3G1,5 : marron phase, noir commande'}</option>`).join('')}</select></div>`:''}
       ${fn==='bp'?(()=>{const rts=elementsTries(b).filter(x=>devinerFonction(x.e)==='rettl');const cur=rts.find(x=>x.e.id===e.cmd)||rts.find(x=>(x.e.piece||'')===(e.piece||''))||(rts.length===1?rts[0]:null);
         return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">télérupteur</span><select style="flex:1;padding:5px" onchange="choisirTlPoussoir('${b.id}','${e.id}',this.value)"><option value="">— choisir —</option>${rts.map(x=>`<option value="${x.e.id}"${cur&&cur.e.id===x.e.id?' selected':''}>🗄️ ${esc(x.e.label||'')} (n°${x.n})</option>`).join('')}<option value="__new">＋ Nouveau retour télérupteur pour cette pièce</option></select></div>`;})():''}
       ${fn==='rettl'?`<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">câble</span><select style="flex:1;padding:5px" onchange="choisirCableTl('${b.id}','${e.id}',this.value)">${['3G1,5 retour télérupteur','5G1,5 retour télérupteur',MULTI_TL].map(c=>`<option value="${c}"${c===e.cable?' selected':''}>${c===MULTI_TL?'7G1,5 : 6 noirs = 3 télérupteurs dans un seul câble':c.startsWith('5G')?'5G1,5 : 2 noirs (commande + retour), marron et bleu en réserve':'3G1,5 : noir commande + gris retour'}</option>`).join('')}</select></div>`:''}
@@ -1981,7 +1984,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.14';
+const APP_VERSION='2026-12-13.15';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
