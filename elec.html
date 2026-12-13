@@ -151,9 +151,11 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 @media print{@page{size:A4;margin:0}.etwrap{padding:0;overflow:visible}.etp{margin:0;box-shadow:none;zoom:1!important;page-break-after:always}.et{border-color:transparent}#export .exti{display:none}}
 #vueb .fw{transition:opacity .2s}
 /* tableau : tous les modules visibles (retour à la ligne, plus de défilement caché) et libellés entiers */
-.rail{flex-wrap:wrap;overflow-x:visible;row-gap:12px;background:repeating-linear-gradient(#0e1628 0 0) ,#0e1628}
+/* une seule ligne par rangée : les modules se resserrent pour tenir dans la largeur */
+.rail{flex-wrap:nowrap;overflow-x:auto;gap:3px;padding:14px 6px}
 .mod .lab{-webkit-line-clamp:5;min-height:0;overflow-wrap:anywhere}
-.mod{min-width:88px;max-width:88px}.mod.diff{min-width:96px;max-width:96px}
+.mod{flex:1 1 0;min-width:58px;max-width:110px}.mod.diff{flex:1.25 1 0;min-width:66px;max-width:120px}
+.mod .lab{font-size:10px;padding:0 2px}.mod .cal{font-size:18px}.mod .bande{font-size:9px;letter-spacing:0}.mod .use{font-size:9px;margin:4px 3px 0}
 </style>
 </head>
 <body>
@@ -2007,7 +2009,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.19';
+const APP_VERSION='2026-12-13.20';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
