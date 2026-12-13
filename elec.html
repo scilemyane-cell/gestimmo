@@ -345,6 +345,8 @@ async function charger(){
   S=(cloud&&local?((local._maj||0)>(cloud._maj||0)?local:cloud):(cloud||local))||vide();
   const pousser=!!(local&&S===local&&cloud);
   try{nettoyer();}catch(e){console.warn(e);}
+  // à l'ouverture : on enlève les circuits restés vides (ex. tout l'éclairage extérieur déplacé dans une autre boîte)
+  S.boites.forEach(b=>{if(b.groupes)b.groupes=b.groupes.filter(g=>b.entrees.some(e=>estUtilisee(e)&&e.groupe===g.id));});
   S.boites.forEach(b=>{if(!b.bornes)b.bornes=[];b.entrees.forEach(e=>{if(e.niv==null)e.niv=0;
     // anciens noms de câbles
     if(e.cable&&!CABLES_FILS[e.cable]){const m=CABLES.find(x=>x.split(' ')[0]===e.cable.split(' ')[0]);if(m)e.cable=m;}
@@ -1902,7 +1904,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.11';
+const APP_VERSION='2026-12-13.12';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
