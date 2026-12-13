@@ -128,7 +128,7 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .bx{border:1px solid #ccc;border-radius:8px;padding:10px;margin-bottom:12px;break-inside:avoid}
 .bx h2{font-size:16px;margin:0 0 8px}.bx h2 small{font-weight:400;color:#666}.bx h3{font-size:13px;margin:10px 0 4px}
 .bx .haut{display:flex;gap:8px;flex-wrap:wrap}.bx .haut img{max-width:38%;max-height:230px;object-fit:cover;border-radius:6px;flex:0 0 auto}
-.bx .sch{flex:1;min-width:240px;background:#0b1222;border-radius:6px;padding:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bx .sch{flex:1;min-width:240px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .bx .sch svg{width:100%;height:auto}
 #export table{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
 #export th,#export td{border:1px solid #ccc;padding:4px;text-align:left;vertical-align:top}#export th{background:#f1f5f9}
@@ -1518,6 +1518,12 @@ function recalculerCablage(b,force){
 
 /* ══ EXPORT PAR PIÈCE ═══════════════════════════════════════════════════════════
    Une page par pièce : pour chaque boîte où la pièce passe → photo, vue câblée, entrées, Wago. */
+// Version claire d'un schéma de boîte, pour l'impression (fond blanc, trous et textes lisibles)
+function svgClair(svg){return svg
+  .replace(/fill="#1f2a44"/g,'fill="#f8fafc"').replace(/stroke="#334155"/g,'stroke="#cbd5e1"')
+  .replace(/fill="#0b1222" stroke="#64748b"/g,'fill="#ffffff" stroke="#94a3b8"')
+  .replace(/stroke="#0b1222" stroke-width="6"/g,'stroke="#ffffff" stroke-width="6"').replace(/stroke="#cbd5e1" stroke-width="6"/g,'stroke="#ffffff" stroke-width="6"')
+  .replace(/fill="#94a3b8">(\d+)</g,'fill="#64748b">$1<').replace(/fill="#64748b">(\d+ × \d+ mm)/g,'fill="#94a3b8">$1');}
 function boiteFiltree(b,garder,bornesOk){
   const ids=new Set(b.entrees.filter(garder).map(e=>e.id));
   return {...b,entrees:b.entrees.map(e=>ids.has(e.id)?e:{...e,label:'',cable:'',fonction:'',fils:[],dest:{}}),
@@ -1541,7 +1547,7 @@ async function exporterPieces(){
       const com=lst.filter(x=>pieceDe(x.e)===''&&bos.some(bo=>bo.fils.some(f=>f.e===x.e.id)));
       const garde=new Set([...ids,...com.map(x=>x.e.id)]);
       return `<div class="bx"><h2>📦 ${esc(b.nom)}${b.emplacement?' <small>· '+esc(b.emplacement)+'</small>':''}</h2>
-        <div class="haut">${photos[b.id]?`<img src="${photos[b.id]}">`:''}<div class="sch">${svgFils(boiteFiltree(b,e=>garde.has(e.id),bos),true)}</div></div>
+        <div class="haut">${photos[b.id]?`<img src="${photos[b.id]}">`:''}<div class="sch">${svgClair(svgFils(boiteFiltree(b,e=>garde.has(e.id),bos),true))}</div></div>
         <table><thead><tr><th>N°</th><th>Trou</th><th>Type</th><th>Nom</th><th>Lien</th><th>Fils</th></tr></thead><tbody>
         ${com.map(x=>ligne(b,x.e,true)).join('')}${siens.map(x=>ligne(b,x.e)).join('')}</tbody></table>
         <h3>Wago</h3><div class="wg">${bos.map(bo=>{const R=ROLES[bo.role]||ROLES.libre,k=(b.bornes||[]).indexOf(bo)+1,aut=bo.fils.filter(x=>!garde.has(x.e)).length;
@@ -2323,7 +2329,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.26';
+const APP_VERSION='2026-12-13.27';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
