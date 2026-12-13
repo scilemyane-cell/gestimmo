@@ -136,6 +136,7 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .pf{display:inline-block;width:10px;height:10px;border-radius:5px;border:1px solid #333;vertical-align:middle;margin-right:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .wg{font-size:12px;line-height:1.7}.wg .wt{color:#111;font-weight:800;border-radius:4px;padding:0 5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.wg i{color:#777}
 @media print{body>*:not(#export){display:none!important}#export{position:static;background:#fff;overflow:visible}.exbar{display:none}.exdoc{max-width:none;padding:0}.pg{border-radius:0;padding:0;page-break-after:always;margin:0}}
+#vueb svg path{pointer-events:none}
 </style>
 </head>
 <body>
@@ -286,11 +287,15 @@ const ref=(nom)=>{const F=window.ELEC_FB;return F.doc(F.db,'users',F.owner,'stru
 function etat(cls,txt){const e=document.getElementById('etat');e.className=cls;e.textContent=txt;}
 let _tSave=null,_cloudOk=true;
 function save(){
+  S._maj=Date.now();
   try{localStorage.setItem(CLE_LOCALE(),JSON.stringify(S));}catch(e){}
   etat('en','⟳ Enregistrement…');
   clearTimeout(_tSave);_tSave=setTimeout(saveCloud,700);
 }
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&_tSave){clearTimeout(_tSave);_tSave=null;saveCloud();}});
+window.addEventListener('pagehide',()=>{if(_tSave){clearTimeout(_tSave);_tSave=null;saveCloud();}});
 async function saveCloud(){
+  _tSave=null;
   try{
     await window.ELEC_FB.setDoc(ref('elec'),{json:JSON.stringify(S),maj:new Date().toISOString()});
     _cloudOk=true;etat('ok','☁ Enregistré');
@@ -304,7 +309,9 @@ async function charger(){
   try{const sn=await window.ELEC_FB.getDoc(ref('elec'));if(sn.exists())cloud=JSON.parse(sn.data().json||'null');etat('ok','☁ Synchronisé');}
   catch(e){etat('loc','⚠ Hors ligne');console.warn(e);}
   let local=null;try{local=JSON.parse(localStorage.getItem(CLE_LOCALE())||'null');}catch(e){}
-  S=cloud||local||vide();
+  // on garde la version la plus récente (une modif faite juste avant de quitter l'appli n'est pas perdue)
+  S=(cloud&&local?((local._maj||0)>(cloud._maj||0)?local:cloud):(cloud||local))||vide();
+  const pousser=!!(local&&S===local&&cloud);
   S.boites.forEach(b=>{if(!b.bornes)b.bornes=[];b.entrees.forEach(e=>{if(e.niv==null)e.niv=0;
     // anciens noms de câbles
     if(e.cable&&!CABLES_FILS[e.cable]){const m=CABLES.find(x=>x.split(' ')[0]===e.cable.split(' ')[0]);if(m)e.cable=m;}
@@ -331,7 +338,7 @@ async function charger(){
           b.entrees.forEach(x=>{if((x.piece||'')!==p)return;const f=devinerFonction(x);if(f==='bp')x.cmd=libre.id;if(f==='lampe'&&x.cmd===r0.id)x.cmd=libre.id;});});
         b._recabler=true;}}
     if(b._recabler){delete b._recabler;if(!b.manuel)recalculerCablage(b,true);}});
-  if(!cloud&&local)saveCloud();
+  if((!cloud&&local)||pousser)saveCloud();
 }
 async function imageEnregistrer(dataUrl){
   const id='img'+uid();images[id]=dataUrl;
@@ -504,11 +511,35 @@ function ajouterNiveauBas(bid){
 }
 
 /* ── Navigation ─────────────────────────────────────────────────────────── */
+const NAV=['tab','boite','bmode','plan','mode','vue','cxPiece','cxCirc','pieceAct'];
+const CLE_NAV=()=>'elec_nav_'+(window.ELEC_FB?.sid||'');
+const navSnap=()=>{const o={};NAV.forEach(k=>o[k]=ui[k]===undefined?null:JSON.parse(JSON.stringify(ui[k])));return o;};
+const navCle=o=>[o.tab,o.boite,o.bmode,o.plan,o.mode].join('|');
+let _navDernier=null,_navPop=false;
+function navSuivre(){
+  const o=navSnap(),k=navCle(o);
+  if(!_navPop&&_navDernier!==null&&k!==_navDernier){history.pushState({elec:1,ui:o},'');window.scrollTo(0,0);}
+  else history.replaceState({elec:1,ui:o,sy:history.state?.sy},'');
+  _navDernier=k;_navPop=false;
+  try{localStorage.setItem(CLE_NAV(),JSON.stringify({t:Date.now(),ui:o}));}catch(e){}
+}
+function navRestaurer(){ // au (re)démarrage : on revient sur la dernière page vue (moins de 12 h)
+  try{const j=JSON.parse(localStorage.getItem(CLE_NAV())||'null');if(j&&Date.now()-j.t<12*3600e3)Object.assign(ui,j.ui);}catch(e){}
+  try{const y=+sessionStorage.getItem(CLE_NAV()+'_y');if(y)setTimeout(()=>window.scrollTo(0,y),80);}catch(e){}
+}
+window.addEventListener('popstate',ev=>{
+  const v=document.getElementById('voile');
+  if(v&&v.classList.contains('on')){ui.fiche=null;v.classList.remove('on');document.getElementById('feuille').innerHTML='';history.pushState({elec:1,ui:navSnap()},'');return;}
+  if(ev.state&&ev.state.elec){Object.assign(ui,ev.state.ui);ui.select=null;_navPop=true;rendre();const y=ev.state.sy||0;setTimeout(()=>window.scrollTo(0,y),30);}
+});
+let _tY=null;window.addEventListener('scroll',()=>{clearTimeout(_tY);_tY=setTimeout(()=>{try{history.replaceState({...(history.state||{}),sy:window.scrollY},'');sessionStorage.setItem(CLE_NAV()+'_y',window.scrollY);}catch(e){}},200);},{passive:true});
 function rendre(){
   document.getElementById('tabs').innerHTML=Object.entries(TABS).map(([k,[i,l]])=>`<button class="${ui.tab===k?'on':''}" onclick="ui.tab='${k}';ui.boite=null;ui.plan=null;ui.ajout=false;ui.select=null;rendre()"><b>${i}</b>${l}</button>`).join('');
   const v={tableau:vTableau,boites:vBoites,plans:vPlans,schema:vSchema}[ui.tab];
   document.getElementById('main').innerHTML=v();
   apres.forEach(f=>f());apres=[];
+  if(S)navSuivre();
+  if(ui.fiche){const v=document.getElementById('voile');if(v.classList.contains('on'))majFiche();else ficheElement(ui.fiche.b,ui.fiche.e);}
 }
 let apres=[];
 
@@ -518,7 +549,7 @@ function feuille(titre,corps,{ok,okTxt='Enregistrer',suppr}={}){
   f.innerHTML=`<div class="row sb"><h2 style="margin:0">${titre}</h2><button class="ib" data-x>✕</button></div><div>${corps}</div>
    <div class="row" style="margin-top:16px">${suppr?'<button class="btn dan" data-s>Supprimer</button>':''}<span class="f1"></span>${ok?`<button class="btn pri" data-o>${okTxt}</button>`:''}</div>`;
   v.classList.add('on');
-  const fermer=()=>{v.classList.remove('on');f.innerHTML='';};
+  const fermer=()=>{v.classList.remove('on');f.innerHTML='';ui.fiche=null;};
   f.querySelector('[data-x]').onclick=fermer;v.onclick=e=>{if(e.target===v)fermer();};
   if(ok)f.querySelector('[data-o]').onclick=()=>{if(ok(f)!==false){fermer();save();rendre();}};
   if(suppr)f.querySelector('[data-s]').onclick=()=>{if(confirm('Supprimer définitivement ?')){suppr();fermer();save();rendre();}};
@@ -1399,6 +1430,7 @@ function retourTelerupteur(b,piece=''){
   toast('🗄️ « Retour télérupteur » ajouté (entrée n°'+numEntree(b,e)+')'+(tls.length===1?'':' — choisis son télérupteur'));
   return e;
 }
+function choisirAlimLigne(bid,eid,v){const b=boite(bid),e=entree(b,eid);e.alim=v;recalculerCablage(b);save();rendre();}
 function choisirTlPoussoir(bid,eid,v){const b=boite(bid),e=entree(b,eid);
   if(v==='__new'){const r=b.entrees.find(x=>devinerFonction(x)==='rettl'&&(x.piece||'')===(e.piece||''));const rt=r||retourTelerupteur(b,e.piece||'');if(!rt){rendre();return;}v=rt.id;}
   e.cmd=v;recalculerCablage(b);save();rendre();}
@@ -1408,30 +1440,71 @@ function choisirCmdLigne(bid,eid,v){const b=boite(bid),e=entree(b,eid);
 /* ── Vue de la boîte câblée ── */
 // Filtre par pièce (partagé avec la vue Connexion) : on ne garde que les câbles de la pièce
 // + ceux de l'alimentation commune, et dans chaque Wago seulement leurs fils.
+// Filtres de vue : par pièce ET par circuit (= une arrivée / un disjoncteur)
+function circuitsBoite(b){return (b.connexions||[]).filter(c=>c.entrees.some(id=>{const e=entree(b,id);return e&&devinerFonction(e)==='arrivee';}));}
 function filtrePiece(b){
   const ps=b.pieces||[];let fp=(ui.cxPiece||{})[b.id]||'';if(fp&&!ps.some(x=>x.id===fp))fp='';
-  const chips=ps.length?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="pchip${fp?'':' on'}" onclick="(ui.cxPiece=ui.cxPiece||{})['${b.id}']='';rendre()">Tout</button>${ps.map(x=>`<button class="pchip${x.id===fp?' on':''}" onclick="(ui.cxPiece=ui.cxPiece||{})['${b.id}']='${x.id}';rendre()">🏠 ${esc(x.nom)}</button>`).join('')}</div>`:'';
-  if(!fp)return{fp,chips,vb:b,vis:null};
-  const dansPiece=new Set(b.entrees.filter(e=>estUtilisee(e)&&e.piece===fp&&pieceDe(e)!=='').map(e=>e.id));
-  const commun=new Set(b.entrees.filter(e=>estUtilisee(e)&&pieceDe(e)==='').map(e=>e.id));
-  // Wago de la pièce : on garde TOUS leurs fils (sinon un Wago partagé avec une autre pièce semble
-  // ne mener nulle part) ; les fils venant d'une autre pièce sont simplement estompés.
-  const bornes=(b.bornes||[]).filter(bo=>bo.fils.some(x=>dansPiece.has(x.e)));
-  const vis=new Set([...dansPiece,...bornes.flatMap(bo=>bo.fils.map(x=>x.e))]);
+  const cs=circuitsBoite(b);let fc=(ui.cxCirc||{})[b.id]||'';if(fc&&!cs.some(c=>c.id===fc))fc='';
+  const nomC=c=>{const a=c.entrees.map(id=>entree(b,id)).find(e=>e&&devinerFonction(e)==='arrivee');const d=a?.dest?.type==='tableau'?disj(a.dest.disjId):null;return esc(a?.label||c.nom)+(d?' · '+d.ref:'');};
+  const chips=(ps.length?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="pchip${fp?'':' on'}" onclick="(ui.cxPiece=ui.cxPiece||{})['${b.id}']='';rendre()">Toutes les pièces</button>${ps.map(x=>`<button class="pchip${x.id===fp?' on':''}" onclick="(ui.cxPiece=ui.cxPiece||{})['${b.id}']='${x.id}';rendre()">🏠 ${esc(x.nom)}</button>`).join('')}</div>`:'')
+    +(cs.length>1?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="pchip${fc?'':' on'}" onclick="(ui.cxCirc=ui.cxCirc||{})['${b.id}']='';rendre()">Tous les circuits</button>${cs.map(c=>`<button class="pchip${c.id===fc?' on':''}" style="${c.id===fc?'':'border-color:'+c.couleur}" onclick="(ui.cxCirc=ui.cxCirc||{})['${b.id}']='${c.id}';rendre()">⚡ ${nomC(c)}</button>`).join('')}</div>`:'');
+  if(!fp&&!fc)return{fp,fc,chips,vb:b,vis:null};
+  const circ=fc?new Set(cs.find(c=>c.id===fc).entrees):null;
+  const dansPiece=new Set(b.entrees.filter(e=>estUtilisee(e)&&pieceDe(e)!==''&&(!fp||e.piece===fp)&&(!circ||circ.has(e.id))).map(e=>e.id));
+  const commun=new Set(b.entrees.filter(e=>estUtilisee(e)&&pieceDe(e)===''&&(!circ||circ.has(e.id))).map(e=>e.id));
+  // Wago concernés : on garde TOUS leurs fils (un Wago partagé ne semble pas mener nulle part) ; les autres fils sont estompés.
+  const bornes=(b.bornes||[]).filter(bo=>bo.fils.some(x=>dansPiece.has(x.e)||(!fp&&commun.has(x.e))));
+  const vis=new Set([...dansPiece,...(fp?[]:commun),...bornes.flatMap(bo=>bo.fils.map(x=>x.e))]);
   const attenues=new Set([...vis].filter(id=>!dansPiece.has(id)&&!commun.has(id)));
   const entrees=b.entrees.map(e=>vis.has(e.id)?e:{...e,label:'',cable:'',fonction:'',fils:[],dest:{}});
-  return{fp,chips,vb:{...b,entrees,bornes,_attenues:attenues},vis};
+  return{fp,fc,chips,vb:{...b,entrees,bornes,_attenues:attenues},vis};
 }
 function vVueBoite(b){
   const tous=elementsTries(b);
   if(!tous.length)return `<div class="card vide">Ajoute d'abord tes éléments en mode ✏️ Édition.</div>`;
-  const{fp,chips,vb,vis}=filtrePiece(b);
+  const{fp,fc,chips,vb,vis}=filtrePiece(b);
   const lst=vis?tous.filter(x=>vis.has(x.e.id)):tous,bs=vb.bornes||[];
-  apres.push(()=>document.querySelectorAll('#vueb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne)));
-  return `<div class="card" style="padding:8px">${chips}<div class="row sb" style="margin-bottom:6px"><div class="mut f1" style="min-width:200px">${fp?'Seulement cette pièce (+ l\'alimentation). « Tout » pour la vue d\'ensemble.':'Vue de dessus : les câbles entrent par leur trou, chaque fil va dans son Wago.'}</div><div class="row" style="gap:6px">${btnTerres()}${btnCables()}</div></div>
+  apres.push(()=>{document.querySelectorAll('#vueb [data-borne]').forEach(el=>el.onclick=()=>editBorne(b.id,el.dataset.borne));
+    document.querySelectorAll('#vueb [data-ent]').forEach(el=>{const e=entree(b,el.dataset.ent);if(e&&estUtilisee(e)){el.style.cursor='pointer';el.onclick=ev=>{ev.stopPropagation();ficheElement(b.id,e.id);};}});});
+  return `<div class="card" style="padding:8px">${chips}<div class="row sb" style="margin-bottom:6px"><div class="mut f1" style="min-width:200px">${fp||fc?'Vue filtrée. Touche un trou pour modifier l\'élément.':'Vue de dessus : les câbles entrent par leur trou, chaque fil va dans son Wago.'}</div><div class="row" style="gap:6px">${btnTerres()}${btnCables()}</div></div>
     <div id="vueb" class="svgwrap${clsCables()}">${svgFils(vb,true)}</div></div>
-    <div class="card" style="padding:8px 10px"><b>Entrées</b>${lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div class="row" style="gap:8px;padding:5px 0;border-top:1px solid var(--line)"><span class="num" style="width:24px;height:24px;border-radius:12px;background:#94a3b8">${n}</span><span>${FONCTIONS[fn]?.[0]||'•'} ${esc(e.label||'')}</span><span class="f1"></span><span class="mut" style="font-size:11px">${COTES[e.cote]}${e.niv?' bas':''}</span></div>`;}).join('')}</div>
+    <div class="card" style="padding:8px 10px"><b>Entrées</b> <span class="mut" style="font-size:11px">· touche pour modifier</span>${lst.map(({e,n})=>{const fn=devinerFonction(e);return `<div class="row" style="gap:8px;padding:5px 0;border-top:1px solid var(--line);cursor:pointer" onclick="ficheElement('${b.id}','${e.id}')"><span class="num" style="width:24px;height:24px;border-radius:12px;background:#94a3b8">${n}</span><span>${FONCTIONS[fn]?.[0]||'•'} ${esc(e.label||'')}</span><span class="f1"></span><span class="mut" style="font-size:11px">${COTES[e.cote]}${e.niv?' bas':''}</span></div>`;}).join('')}</div>
     ${bs.length?`<div class="card" style="padding:8px 10px"><b>Wago</b>${bs.map((bo,k)=>{const R=ROLES[bo.role]||ROLES.libre;k=(b.bornes||[]).findIndex(x=>x.id===bo.id);return `<div style="padding:5px 0;border-top:1px solid var(--line);font-size:13px"><span style="background:${R[1]};color:#0b1222;font-weight:800;border-radius:5px;padding:1px 6px">W${k+1}</span> ${esc(bo.nom||R[0])} : ${bo.fils.map(x=>{const e=entree(b,x.e);return e?'n°'+numEntree(b,e):''}).join(' + ')}</div>`;}).join('')}</div>`:'<div class="card vide">Aucun fil branché : va dans 🔗 Connexion.</div>'}`;
+}
+/* ── Fiche d'un élément, ouverte depuis la vue (sans repasser par Édition) ── */
+function ficheElement(bid,eid){
+  const b=boite(bid),e=entree(b,eid);if(!e)return;ui.fiche={b:bid,e:eid};
+  const f=feuille(`${FONCTIONS[devinerFonction(e)]?.[0]||''} ${esc(e.label||'Élément')}`,`<div data-fiche class="sect" style="border:1px solid var(--line);border-radius:10px"></div>
+    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${S.boites.length>1?`<button class="btn" data-mv>📦 Déplacer vers une autre boîte</button>`:''}<button class="btn dan" data-del>🗑 Supprimer</button></div>`,{});
+  majFiche();
+  f.querySelector('[data-del]').onclick=()=>{if(!confirm('Supprimer « '+(e.label||'')+' » de la boîte ?'))return;supprimerElement(b,e);fermerFeuille();save();rendre();toast('Supprimé');};
+  const mv=f.querySelector('[data-mv]');if(mv)mv.onclick=()=>deplacerVersBoite(bid,eid);
+}
+function majFiche(){const z=document.querySelector('#feuille [data-fiche]');if(!z||!ui.fiche)return;const b=boite(ui.fiche.b),e=b&&entree(b,ui.fiche.e);
+  if(!e||!estUtilisee(e)){fermerFeuille();return;}z.innerHTML=ligneEdition(b,e,numEntree(b,e));}
+function fermerFeuille(){document.getElementById('voile').classList.remove('on');document.getElementById('feuille').innerHTML='';ui.fiche=null;}
+function supprimerElement(b,e){
+  if(typeof delierBoite==='function')delierBoite(b,e);b.entrees.forEach(x=>{if(x.cmd===e.id)x.cmd='';if(x.alim===e.id)x.alim='';});
+  Object.assign(e,{label:'',cable:'',repere:'',fonction:'',fils:[],cmd:'',alim:'',dest:{},piece:''});
+  b.connexions.forEach(x=>x.entrees=x.entrees.filter(z=>z!==e.id));(b.bornes||[]).forEach(x=>x.fils=x.fils.filter(z=>z.e!==e.id));b.bornes=(b.bornes||[]).filter(x=>x.fils.length);
+  recalculerCablage(b);
+}
+function deplacerVersBoite(bid,eid){
+  const b=boite(bid),e=entree(b,eid),autres=S.boites.filter(x=>x!==b);
+  const f=feuille('Déplacer vers…',`<div class="mut" style="margin-bottom:8px">« ${esc(e.label||'')} » sera retiré de « ${esc(b.nom)} » et mis dans le premier trou libre de la boîte choisie (tu pourras changer le trou avec 📍).</div>${autres.map(x=>`<button class="btn" style="width:100%;margin-bottom:6px;text-align:left" data-b="${x.id}">📦 ${esc(x.nom)}${x.emplacement?' <span class="mut">· '+esc(x.emplacement)+'</span>':''}</button>`).join('')}`,{});
+  f.querySelectorAll('[data-b]').forEach(bt=>bt.onclick=()=>{
+    const tb=boite(bt.dataset.b),t=tb.entrees.find(x=>!estUtilisee(x));
+    if(!t){toast('Plus de trou libre dans « '+tb.nom+' » (⚙︎ pour en ajouter)');return;}
+    const fn=devinerFonction(e);
+    Object.assign(t,{label:e.label,cable:e.cable,repere:e.repere||'',fonction:e.fonction||fn,fils:JSON.parse(JSON.stringify(e.fils||[])),dest:JSON.parse(JSON.stringify(e.dest||{})),cmd:'',alim:'',ajout:Date.now(),piece:''});
+    // même pièce (par son nom) dans la boîte d'arrivée, créée si besoin
+    const pc=(b.pieces||[]).find(x=>x.id===e.piece);
+    if(pc&&!COMMUN.includes(fn)){if(!tb.pieces)tb.pieces=[];let p2=tb.pieces.find(x=>x.nom.trim().toLowerCase()===pc.nom.trim().toLowerCase());if(!p2){p2={id:uid(),nom:pc.nom};tb.pieces.push(p2);}t.piece=p2.id;}
+    const arr=tb.entrees.filter(x=>x!==t&&estUtilisee(x)&&devinerFonction(x)==='arrivee');if(alimentes(fn)&&arr.length===1)t.alim=arr[0].id;
+    if(fn==='lampe'||fn==='volet')choisirCommande(tb,t,fn);
+    supprimerElement(b,e);recalculerCablage(tb);fermerFeuille();save();rendre();
+    toast('📦 « '+(t.label||'')+' » déplacé dans '+tb.nom+' (n°'+numEntree(tb,t)+')');
+  });
 }
 /* ── Édition ── */
 const COMMUN=['arrivee','depart'];
@@ -1450,6 +1523,8 @@ function ligneEdition(b,e,n){
       ${fn==='bp'?(()=>{const rts=elementsTries(b).filter(x=>devinerFonction(x.e)==='rettl');const cur=rts.find(x=>x.e.id===e.cmd)||rts.find(x=>(x.e.piece||'')===(e.piece||''))||(rts.length===1?rts[0]:null);
         return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">télérupteur</span><select style="flex:1;padding:5px" onchange="choisirTlPoussoir('${b.id}','${e.id}',this.value)"><option value="">— choisir —</option>${rts.map(x=>`<option value="${x.e.id}"${cur&&cur.e.id===x.e.id?' selected':''}>🗄️ ${esc(x.e.label||'')} (n°${x.n})</option>`).join('')}<option value="__new">＋ Nouveau retour télérupteur pour cette pièce</option></select></div>`;})():''}
       ${fn==='rettl'?(()=>{const tls=tousDisj().filter(x=>x.type==='tele');return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">vers</span><select style="flex:1;padding:5px" onchange="choisirTeleLigne('${b.id}','${e.id}',this.value)"><option value="">— ${tls.length?'choisir le télérupteur':'aucun télérupteur au tableau'} —</option>${tls.map(x=>`<option value="${x.id}"${e.dest?.type==='tableau'&&e.dest.disjId===x.id?' selected':''}>${esc(disjTxt(x))}</option>`).join('')}</select></div>`;})():''}
+      ${(()=>{const arr=elementsTries(b).filter(x=>devinerFonction(x.e)==='arrivee');if(!(alimentes(fn)||['vv2','perm'].includes(fn))||arr.length<2)return '';
+        return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">circuit</span><select style="flex:1;padding:5px" onchange="choisirAlimLigne('${b.id}','${e.id}',this.value)"><option value="">— quelle arrivée ? —</option>${arr.map(x=>{const d=x.e.dest?.type==='tableau'?disj(x.e.dest.disjId):null;return `<option value="${x.e.id}"${x.e.id===e.alim?' selected':''}>⚡ ${esc(x.e.label||'')}${d?' · '+d.ref:''} (n°${x.n})</option>`;}).join('')}</select></div>`;})()}
       ${ps.length&&!COMMUN.includes(fn)?`<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">pièce</span><select style="flex:1;padding:5px" onchange="deplacerPiece('${b.id}','${e.id}',this.value)">${ps.length&&e.piece&&ps.some(x=>x.id===e.piece)?'':'<option value="">— aucune —</option>'}${ps.map(x=>`<option value="${x.id}"${x.id===e.piece?' selected':''}>${esc(x.nom)}</option>`).join('')}</select></div>`:''}</div>
     <button class="btn sm" onclick="editSortie('${b.id}','${e.id}')">⋯</button></div>`;
 }
@@ -1519,9 +1594,9 @@ function ajouterElement(bid,fn){
 /* ── Connexion ── */
 function vConnexion(b){
   const ps=b.pieces||[];let fp=(ui.cxPiece||{})[b.id]||'';if(fp&&!ps.some(x=>x.id===fp))fp='';
-  const tous=elementsTries(b).sort((x,y)=>(pieceDe(x.e)===''?0:1)-(pieceDe(y.e)===''?0:1)),lst=fp?tous.filter(x=>pieceDe(x.e)===''||x.e.piece===fp):tous;
+  const tous=elementsTries(b).sort((x,y)=>(pieceDe(x.e)===''?0:1)-(pieceDe(y.e)===''?0:1)),_f=filtrePiece(b),fc=_f.fc,circ=fc?new Set(circuitsBoite(b).find(c=>c.id===fc).entrees):null,lst=tous.filter(x=>(!fp||pieceDe(x.e)===''||x.e.piece===fp)&&(!circ||circ.has(x.e.id)));
   const nomP=e=>{const d=pieceDe(e);return d===''?'⚡ Alimentation':(ps.find(x=>x.id===e.piece)?.nom?'🏠 '+ps.find(x=>x.id===e.piece).nom:(ps.length?'Sans pièce':''));};
-  const filtre=ps.length?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="pchip${fp?'':' on'}" onclick="(ui.cxPiece=ui.cxPiece||{})['${b.id}']='';rendre()">Tout</button>${ps.map(x=>`<button class="pchip${x.id===fp?' on':''}" onclick="(ui.cxPiece=ui.cxPiece||{})['${b.id}']='${x.id}';rendre()">🏠 ${esc(x.nom)}</button>`).join('')}</div>`:'';
+  const filtre='<div style="margin-top:8px">'+_f.chips+'</div>';
   if(!lst.length)return `<div class="card vide">Rien à connecter : ajoute d'abord tes éléments en mode ✏️ Édition.</div>`;
   const bs=b.bornes||[];
   let libres=0;lst.forEach(({e})=>filsDe(e).forEach((fl,i)=>{if(fl.role!=='libre'&&(terresVisibles||fl.role!=='terre')&&!borneDuFil(b,e.id,i))libres++;}));
@@ -1535,9 +1610,9 @@ function vConnexion(b){
     <div class="cxg">${lst.map(({e,n},k)=>{const fn=devinerFonction(e),t=nomP(e),avant=k?nomP(lst[k-1].e):null;return `${t&&t!==avant?`<div class="ptit">${esc(t)}</div>`:''}<div class="elc">
       <div class="typ" onclick="changerType('${b.id}','${e.id}')" style="cursor:pointer"><b>${FONCTIONS[fn]?.[0]||'•'} ${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'').toUpperCase()}</b></div><div class="elt"><b>${esc(tronq(e.label||'',24))}</b></div>
       <div class="fils">${filsDe(e).map((fl,i)=>{if(!terresVisibles&&fl.role==='terre')return '';const R=ROLES[fl.role]||ROLES.libre,bo=borneDuFil(b,e.id,i);return `<div class="filw"><div class="fil ${bo?'pris':''}" data-dot="${e.id}|${i}" style="${pastille(fl.couleur)}"></div><span>${R[2]}</span></div>`;}).join('')}</div></div>`;}).join('')}</div>
-    <div class="cxd">${bs.filter(bo=>terresVisibles||bo.role!=='terre').filter(bo=>!fp||bo.fils.some(x=>lst.some(y=>y.e.id===x.e))).map(bo=>{const R=ROLES[bo.role]||ROLES.libre,a=alerteBorne(rolesBorne(b,bo));return `<div class="wago" data-wago="${bo.id}" style="border-color:${a?'var(--err)':R[1]}">
+    <div class="cxd">${bs.filter(bo=>terresVisibles||bo.role!=='terre').filter(bo=>!(fp||fc)||bo.fils.some(x=>lst.some(y=>y.e.id===x.e))).map(bo=>{const R=ROLES[bo.role]||ROLES.libre,a=alerteBorne(rolesBorne(b,bo));return `<div class="wago" data-wago="${bo.id}" style="border-color:${a?'var(--err)':R[1]}">
       <div class="wt" style="background:${R[1]}" onclick="editBorne('${b.id}','${bo.id}')">${nomW(bo)} · ${esc(tronq(bo.nom||R[0],14))}</div>
-      ${bo.fils.map(x=>{const e=entree(b,x.e);if(!e)return '';const fl=filsDe(e)[x.i]||{};return `<div class="slot" style="${fp&&!lst.some(y=>y.e.id===x.e)?'opacity:.35':''}" data-slot="${x.e}|${x.i}" onclick="retirerFil('${b.id}','${x.e}',${x.i})"><span class="dot" style="width:10px;height:10px;${pastille(fl.couleur)}"></span>${esc(tronq(e.label||'n°'+numEntree(b,e),12))}</div>`;}).join('')}
+      ${bo.fils.map(x=>{const e=entree(b,x.e);if(!e)return '';const fl=filsDe(e)[x.i]||{};return `<div class="slot" style="${(fp||fc)&&!lst.some(y=>y.e.id===x.e)?'opacity:.35':''}" data-slot="${x.e}|${x.i}" onclick="retirerFil('${b.id}','${x.e}',${x.i})"><span class="dot" style="width:10px;height:10px;${pastille(fl.couleur)}"></span>${esc(tronq(e.label||'n°'+numEntree(b,e),12))}</div>`;}).join('')}
       ${a?`<div style="color:var(--err);font-size:10px;font-weight:700;padding:2px 5px">⚠ ${a}</div>`:''}</div>`;}).join('')}
       <div class="wago neuf" data-wago="__new">＋ Nouveau Wago<br><span>dépose un fil ici</span></div></div>
   </div>`;
@@ -1625,13 +1700,15 @@ window.addEventListener('elec-auth',async()=>{
   document.getElementById('retour').onclick=()=>{location.href='structure.html?id='+encodeURIComponent(F.sid)+(F.ownerParam?'&owner='+encodeURIComponent(F.ownerParam):'');};
   try{const sn=await F.getDoc(F.doc(F.db,'users',F.owner,'structures',F.sid));document.getElementById('sousTitre').textContent=sn.exists()?(sn.data().nom||''):'';}catch(e){document.getElementById('sousTitre').textContent='';}
   await charger();
+  navRestaurer();
+  if(ui.boite&&!S.boites.some(b=>b.id===ui.boite))ui.boite=null;
   rendre();
 });
 </script>
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-12.17';
+const APP_VERSION='2026-12-13.1';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
