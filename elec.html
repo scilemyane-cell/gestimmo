@@ -211,6 +211,7 @@ const CABLES_FILS={
   '3G6 (spécialisé)':[['marron','phase'],['bleu','neutre'],['vert/jaune','terre']],
   '3G1,5 vers poussoir':[['marron','phase'],['noir','commande'],['vert/jaune','terre']],
   '3G1,5 retour télérupteur':[['noir','commande'],['gris','retour'],['vert/jaune','terre']],
+  '5G1,5 retour télérupteur':[['noir','commande'],['noir','retour'],['marron','libre'],['bleu','libre'],['vert/jaune','terre']],
   '2×1,5 (commande)':[['rouge','commande'],['noir','commande']],
   'Bus / commande BP':[['rouge','commande'],['noir','commande']],
   'Autre':[['marron','libre'],['bleu','libre'],['vert/jaune','libre']]
@@ -235,6 +236,7 @@ const FONCTIONS={
 };
 const COMMANDANTS={lampe:['inter','vv2','vvp','rettl'],volet:['intervolet']};
 // Fils d'une fonction : couleurs du câble type, rôles imposés par la fonction
+const CABLES_ALT={rettl:['5G1,5 retour télérupteur']};
 const filsFonction=(fn,cable)=>{const base=CABLES_FILS[cable||FONCTIONS[fn]?.[3]]||[];const ref=CABLES_FILS[FONCTIONS[fn]?.[3]]||base;
   return ref.map(([c,r],i)=>({couleur:(base[i]||[c])[0],role:r}));};
 // Devine la fonction d'une ancienne entrée (désignation / rôles des fils)
@@ -327,7 +329,8 @@ async function charger(){
     const fn0=e.fonction||(estUtilisee(e)?devinerFonction(e):'');
     if(fn0&&FONCTIONS[fn0]&&fn0!=='autre'){
       const att=filsFonction(fn0,FONCTIONS[fn0][3]).map(x=>x.role).join(),act=(e.fils||[]).map(x=>x.role).join();
-      if(!(e.fils&&e.fils.length)||act!==att||filBleuFaux(e)){e.fonction=fn0;e.cable=FONCTIONS[fn0][3];e.fils=filsFonction(fn0,e.cable);b._recabler=true;}
+      const alt=(CABLES_ALT[fn0]||[]).includes(e.cable)&&act===CABLES_FILS[e.cable].map(x=>x[1]).join();
+      if(!alt&&(!(e.fils&&e.fils.length)||act!==att||filBleuFaux(e))){e.fonction=fn0;e.cable=FONCTIONS[fn0][3];e.fils=filsFonction(fn0,e.cable);b._recabler=true;}
     }});
     // Si des fils ont été remis d'aplomb et que la boîte est en câblage auto, on recâble pour que chaque Wago reçoive le bon fil
     // (une fois) lampe rattachée par erreur à l'interrupteur d'une autre pièce → interrupteur de sa pièce s'il y en a un
@@ -349,6 +352,12 @@ async function charger(){
       const gs=groupesBoite(b,ids).filter(g=>g.id!=='autres');if(gs.length<2)return;
       if(!b.groupes)b.groupes=[];
       gs.forEach(g=>{const ng={id:uid(),nom:g.nom,piece:pc.id};b.groupes.push(ng);g.m.forEach(id=>{const e=entree(b,id);if(e&&e.piece===pc.id)e.groupe=ng.id;});});});}
+    // un seul câble « retour télérupteur » par circuit : la lampe suit le télérupteur de ses poussoirs,
+    // et un retour télérupteur créé automatiquement qui ne sert plus à rien est retiré
+    {const av=b.entrees.map(e=>e.cmd).join();alignerTelerupteurs(b);if(av!==b.entrees.map(e=>e.cmd).join())b._recabler=true;
+     const us=b.entrees.filter(estUtilisee),rts=us.filter(e=>devinerFonction(e)==='rettl');
+     if(rts.length>1)rts.forEach(r=>{const sert=us.some(x=>x.cmd===r.id)||us.some(x=>devinerFonction(x)==='bp'&&!x.cmd&&(x.piece||'')===(r.piece||''));
+       if(!sert&&/^Retour télérupteur/.test(r.label||'')){(b.bornes||[]).forEach(x=>x.fils=x.fils.filter(z=>z.e!==r.id));Object.assign(r,{label:'',cable:'',repere:'',fonction:'',fils:[],cmd:'',alim:'',dest:{},piece:'',groupe:''});b._recabler=true;}});}
     if(b._recabler){delete b._recabler;if(!b.manuel)recalculerCablage(b,true);}});
   if((!cloud&&local)||pousser)saveCloud();
 }
@@ -1329,7 +1338,15 @@ function editSortie(bid,eid){
   ctx();
 }
 // Circuits et Wago recalculés à partir de la liste : un circuit par arrivée
+function alignerTelerupteurs(b){
+  const fn=e=>devinerFonction(e),us=b.entrees.filter(estUtilisee),rts=us.filter(e=>fn(e)==='rettl');if(!rts.length)return;
+  const rtDe=bp=>rts.find(r=>r.id===bp.cmd)||rts.find(r=>(r.piece||'')===(bp.piece||'')&&(r.groupe||'')===(bp.groupe||''))||rts.find(r=>(r.piece||'')===(bp.piece||''))||(rts.length===1?rts[0]:null);
+  us.filter(l=>fn(l)==='lampe'&&rts.some(r=>r.id===l.cmd)).forEach(l=>{
+    const bps=us.filter(x=>fn(x)==='bp'&&(x.piece||'')===(l.piece||'')&&(x.groupe||'')===(l.groupe||''));
+    const cibles=[...new Set(bps.map(rtDe).filter(Boolean))];if(cibles.length===1&&cibles[0].id!==l.cmd)l.cmd=cibles[0].id;});
+}
 function recalculerCablage(b,force){
+  alignerTelerupteurs(b);
   if(b.manuel&&!force)return;
   const us=b.entrees.filter(estUtilisee),fn=e=>devinerFonction(e);
   const arr=us.filter(e=>fn(e)==='arrivee');
@@ -1442,10 +1459,17 @@ const aPoussoirs=b=>b.entrees.some(x=>estUtilisee(x)&&devinerFonction(x)==='bp')
 // « Les poussoirs » : la lampe est allumée par le télérupteur. S'il n'y a pas encore de « Retour
 // télérupteur » dans la boîte (câble commande + sortie vers les lampes), on l'ajoute tout seul,
 // relié au télérupteur du tableau s'il n'y en a qu'un.
-function retourTelerupteur(b,piece=''){
-  let rt=b.entrees.find(x=>estUtilisee(x)&&devinerFonction(x)==='rettl'&&(x.piece||'')===piece);if(rt)return rt;
+function choisirCableTl(bid,eid,v){const b=boite(bid),e=entree(b,eid);e.cable=v;e.fils=CABLES_FILS[v].map(([c,r])=>({couleur:c,role:r}));
+  (b.bornes||[]).forEach(x=>x.fils=x.fils.filter(z=>z.e!==e.id));b.manuel=false;recalculerCablage(b,true);save();rendre();toast('Câble : '+v);}
+function retourTelerupteur(b,piece='',groupe=''){
+  // un seul câble vers le tableau par circuit : on réutilise celui du circuit, sinon celui des poussoirs du circuit, sinon celui de la pièce
+  const dansC=x=>(x.piece||'')===piece&&(!groupe||(x.groupe||'')===groupe);
+  let rt=b.entrees.find(x=>estUtilisee(x)&&devinerFonction(x)==='rettl'&&dansC(x));
+  if(!rt){const bp=b.entrees.find(x=>estUtilisee(x)&&devinerFonction(x)==='bp'&&dansC(x)&&x.cmd);const r=bp&&entree(b,bp.cmd);if(r&&devinerFonction(r)==='rettl')rt=r;}
+  if(!rt&&!groupe)rt=b.entrees.find(x=>estUtilisee(x)&&devinerFonction(x)==='rettl'&&(x.piece||'')===piece);
+  if(rt)return rt;
   const e=b.entrees.find(x=>!estUtilisee(x));if(!e){toast('Plus d\'entrée libre dans la boîte (⚙︎ pour en ajouter)');return null;}
-  e.ajout=Date.now();fixerFonction(e,'rettl');const pc=(b.pieces||[]).find(x=>x.id===piece);e.label='Retour télérupteur'+(pc?' '+pc.nom:'');e.piece=piece;
+  e.ajout=Date.now();fixerFonction(e,'rettl');const pc=(b.pieces||[]).find(x=>x.id===piece);e.label='Retour télérupteur'+(pc?' '+pc.nom:'');e.piece=piece;e.groupe=groupe;
   b.entrees.forEach(x=>{if(devinerFonction(x)==='bp'&&(x.piece||'')===piece&&!b.entrees.some(r=>r.id===x.cmd&&devinerFonction(r)==='rettl'))x.cmd=e.id;});
   const arr=b.entrees.filter(x=>x!==e&&estUtilisee(x)&&devinerFonction(x)==='arrivee');if(arr.length===1)e.alim=arr[0].id;
   const tls=tousDisj().filter(x=>x.type==='tele');if(tls.length===1)e.dest={type:'tableau',disjId:tls[0].id};
@@ -1454,10 +1478,10 @@ function retourTelerupteur(b,piece=''){
 }
 function choisirAlimLigne(bid,eid,v){const b=boite(bid),e=entree(b,eid);e.alim=v;recalculerCablage(b);save();rendre();}
 function choisirTlPoussoir(bid,eid,v){const b=boite(bid),e=entree(b,eid);
-  if(v==='__new'){const r=b.entrees.find(x=>devinerFonction(x)==='rettl'&&(x.piece||'')===(e.piece||''));const rt=r||retourTelerupteur(b,e.piece||'');if(!rt){rendre();return;}v=rt.id;}
+  if(v==='__new'){const r=b.entrees.find(x=>devinerFonction(x)==='rettl'&&(x.piece||'')===(e.piece||''));const rt=r||retourTelerupteur(b,e.piece||'',e.groupe||'');if(!rt){rendre();return;}v=rt.id;}
   e.cmd=v;recalculerCablage(b);save();rendre();}
 function choisirCmdLigne(bid,eid,v){const b=boite(bid),e=entree(b,eid);
-  if(v==='__tl'){const rt=retourTelerupteur(b,e.piece||'');if(!rt){rendre();return;}v=rt.id;}
+  if(v==='__tl'){const rt=retourTelerupteur(b,e.piece||'',e.groupe||'');if(!rt){rendre();return;}v=rt.id;}
   e.cmd=v;recalculerCablage(b);save();rendre();}
 /* ── Vue de la boîte câblée ── */
 // Filtre par pièce (partagé avec la vue Connexion) : on ne garde que les câbles de la pièce
@@ -1593,6 +1617,7 @@ function ligneEdition(b,e,n){
         return `${cmdAutre?'<div style="color:var(--warn);font-size:11px;margin-top:4px">⚠ Allumé par un interrupteur d\'une autre pièce : vérifie</div>':''}<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">allumé par</span><select style="flex:1;padding:5px" onchange="choisirCmdLigne('${b.id}','${e.id}',this.value)"><option value="">— ${its.length||(fn==='lampe'&&aPoussoirs(b))?'choisir':'aucun interrupteur'} —</option>${its.map(x=>{const rt=devinerFonction(x.e)==='rettl';return `<option value="${x.e.id}"${x.e.id===e.cmd?' selected':''}>${rt?'🔘 Les poussoirs (télérupteur)'+nomPc(x.e):FONCTIONS[devinerFonction(x.e)][0]+' '+esc(x.e.label||'')+' (n°'+x.n+')'+nomPc(x.e)}</option>`;}).join('')}${fn==='lampe'&&aPoussoirs(b)&&!its.some(x=>devinerFonction(x.e)==='rettl'&&(x.e.piece||'')===(e.piece||''))?'<option value="__tl">🔘 Les poussoirs (télérupteur)</option>':''}</select></div>`;})():`<div class="chain" style="font-size:12px;margin-top:3px">${texteLien(b,e)}</div>`}
       ${fn==='bp'?(()=>{const rts=elementsTries(b).filter(x=>devinerFonction(x.e)==='rettl');const cur=rts.find(x=>x.e.id===e.cmd)||rts.find(x=>(x.e.piece||'')===(e.piece||''))||(rts.length===1?rts[0]:null);
         return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">télérupteur</span><select style="flex:1;padding:5px" onchange="choisirTlPoussoir('${b.id}','${e.id}',this.value)"><option value="">— choisir —</option>${rts.map(x=>`<option value="${x.e.id}"${cur&&cur.e.id===x.e.id?' selected':''}>🗄️ ${esc(x.e.label||'')} (n°${x.n})</option>`).join('')}<option value="__new">＋ Nouveau retour télérupteur pour cette pièce</option></select></div>`;})():''}
+      ${fn==='rettl'?`<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">câble</span><select style="flex:1;padding:5px" onchange="choisirCableTl('${b.id}','${e.id}',this.value)">${['3G1,5 retour télérupteur','5G1,5 retour télérupteur'].map(c=>`<option value="${c}"${c===e.cable?' selected':''}>${c.startsWith('5G')?'5G1,5 : 2 noirs (commande + retour), marron et bleu en réserve':'3G1,5 : noir commande + gris retour'}</option>`).join('')}</select></div>`:''}
       ${fn==='rettl'?(()=>{const tls=tousDisj().filter(x=>x.type==='tele');return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">vers</span><select style="flex:1;padding:5px" onchange="choisirTeleLigne('${b.id}','${e.id}',this.value)"><option value="">— ${tls.length?'choisir le télérupteur':'aucun télérupteur au tableau'} —</option>${tls.map(x=>`<option value="${x.id}"${e.dest?.type==='tableau'&&e.dest.disjId===x.id?' selected':''}>${esc(disjTxt(x))}</option>`).join('')}</select></div>`;})():''}
       ${(()=>{const arr=elementsTries(b).filter(x=>devinerFonction(x.e)==='arrivee');if(!(alimentes(fn)||['vv2','perm'].includes(fn))||arr.length<2)return '';
         return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">arrivée</span><select style="flex:1;padding:5px" onchange="choisirAlimLigne('${b.id}','${e.id}',this.value)"><option value="">— quelle arrivée ? —</option>${arr.map(x=>{const d=x.e.dest?.type==='tableau'?disj(x.e.dest.disjId):null;return `<option value="${x.e.id}"${x.e.id===e.alim?' selected':''}>⚡ ${esc(x.e.label||'')}${d?' · '+d.ref:''} (n°${x.n})</option>`;}).join('')}</select></div>`;})()}
@@ -1804,7 +1829,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.5';
+const APP_VERSION='2026-12-13.6';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
