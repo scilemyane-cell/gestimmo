@@ -230,6 +230,7 @@ const FONCTIONS={
   vvp:['🔁','Va-et-vient (pontage)','les 2 inters sont reliés entre eux : un seul câble vient à la boîte','3G1,5 vers interrupteur'],
   volet:['🪟','Moteur de volet','volet roulant filaire','4G1,5 (volet 4 fils)'],
   intervolet:['⏶','Inter de volet','montée / descente','4G1,5 inter de volet'],
+  alimvolet:['🪟','Alim volet (via son inter)','phase + neutre + terre vers l\'inter de volet ; le moteur part de l\'inter','3G1,5 (éclairage / volet)'],
   bp:['🔘','Bouton poussoir','commande un télérupteur du tableau','3G1,5 vers poussoir'],
   rettl:['🗄️','Retour télérupteur','câble vers le télérupteur du tableau : commande des poussoirs + sortie vers les lampes','3G1,5 retour télérupteur'],
   prise:['🔌','Prise','circuit prises','3G2,5 (prises)'],
@@ -298,7 +299,26 @@ function vide(){return{v:1,tableau:{rangees:[{id:uid(),disj:[]}]},boites:[],plan
 const ref=(nom)=>{const F=window.ELEC_FB;return F.doc(F.db,'users',F.owner,'structures',F.sid,'appdata',nom);};
 function etat(cls,txt){const e=document.getElementById('etat');e.className=cls;e.textContent=txt;}
 let _tSave=null,_cloudOk=true;
+// Retire les traces d'éléments supprimés ou déplacés (liens, Wago, circuits, liaisons entre boîtes)
+function nettoyer(){
+  S.boites.forEach(b=>{
+    const vivant=new Set(b.entrees.filter(estUtilisee).map(e=>e.id));
+    b.entrees.forEach(e=>{
+      if(!vivant.has(e.id)){e.cmd='';e.alim='';e.piece='';e.groupe='';e.fils=[];e.fonction='';return;}
+      if(e.cmd&&!vivant.has(e.cmd))e.cmd='';if(e.alim&&!vivant.has(e.alim))e.alim='';
+      if(e.piece&&!(b.pieces||[]).some(p=>p.id===e.piece))e.piece='';
+      if(e.groupe&&!(b.groupes||[]).some(g=>g.id===e.groupe&&g.piece===e.piece))e.groupe='';
+      if(e.dest?.type==='boite'){const b2=boite(e.dest.boiteId),e2=b2&&entree(b2,e.dest.entreeId);
+        if(!e2||!estUtilisee(e2))e.dest={};                                   // l'autre côté n'existe plus
+        else if(!(e2.dest?.type==='boite'&&e2.dest.entreeId===e.id)){         // lien à sens unique
+          if(!e2.dest?.type)e2.dest={type:'boite',boiteId:b.id,entreeId:e.id};else e.dest={};}}
+    });
+    (b.bornes||[]).forEach(x=>x.fils=x.fils.filter(z=>vivant.has(z.e)));b.bornes=(b.bornes||[]).filter(x=>x.fils.length>0);
+    (b.connexions||[]).forEach(c=>c.entrees=c.entrees.filter(id=>vivant.has(id)));b.connexions=(b.connexions||[]).filter(c=>c.entrees.length);
+  });
+}
 function save(){
+  try{nettoyer();}catch(e){console.warn(e);}
   S._maj=Date.now();
   try{localStorage.setItem(CLE_LOCALE(),JSON.stringify(S));}catch(e){}
   etat('en','⟳ Enregistrement…');
@@ -324,6 +344,7 @@ async function charger(){
   // on garde la version la plus récente (une modif faite juste avant de quitter l'appli n'est pas perdue)
   S=(cloud&&local?((local._maj||0)>(cloud._maj||0)?local:cloud):(cloud||local))||vide();
   const pousser=!!(local&&S===local&&cloud);
+  try{nettoyer();}catch(e){console.warn(e);}
   S.boites.forEach(b=>{if(!b.bornes)b.bornes=[];b.entrees.forEach(e=>{if(e.niv==null)e.niv=0;
     // anciens noms de câbles
     if(e.cable&&!CABLES_FILS[e.cable]){const m=CABLES.find(x=>x.split(' ')[0]===e.cable.split(' ')[0]);if(m)e.cable=m;}
@@ -683,8 +704,8 @@ function cablageAuto(bid,cid,silencieux){
   const creer=(role,nom,fils)=>{fils=fils.filter(Boolean);if(fils.length>=2){b.bornes.push({id:uid(),role,nom,fils});return 1;}return 0;};
   const notes=[];let n=0;
   n+=creer('terre','Terre',ents.map(e=>fil(e,'terre')));
-  n+=creer('neutre','Neutre commun',ents.filter(e=>['arrivee','lampe','volet','prise','depart','autre',''].includes(fn(e))).map(e=>fil(e,'neutre')));
-  n+=creer('phase','Phase',ents.filter(e=>['arrivee','inter','vvp','vv1','intervolet','prise','depart','bp'].includes(fn(e))).map(e=>fil(e,'phase')));
+  n+=creer('neutre','Neutre commun',ents.filter(e=>['arrivee','lampe','volet','alimvolet','prise','depart','autre',''].includes(fn(e))).map(e=>fil(e,'neutre')));
+  n+=creer('phase','Phase',ents.filter(e=>['arrivee','inter','vvp','vv1','intervolet','alimvolet','prise','depart','bp'].includes(fn(e))).map(e=>fil(e,'phase')));
   // Boutons poussoirs : tous les fils de commande ensemble, et vers le retour télérupteur
   const bps=ents.filter(e=>fn(e)==='bp'),rts=ents.filter(e=>fn(e)==='rettl');
   // chaque poussoir va sur SON télérupteur : celui choisi, sinon celui de sa pièce, sinon le seul de la boîte
@@ -1214,7 +1235,7 @@ function brancherGestes(b){
 }
 // Schéma d'électricien : câbles à gauche (avec leurs fils), bornes Wago à droite, un trait par fil
 function svgSchemaBoite(b){
-  const ORD=['arrivee','vv1','perm','inter','vvp','vv2','intervolet','lampe','volet','prise','depart','autre',''];
+  const ORD=['arrivee','alimvolet','vv1','perm','inter','vvp','vv2','intervolet','lampe','volet','prise','depart','autre',''];
   const blocs=[];
   b.connexions.forEach(c=>{const ents=c.entrees.map(id=>entree(b,id)).filter(Boolean).sort((x,y)=>ORD.indexOf(devinerFonction(x))-ORD.indexOf(devinerFonction(y)));
     const bs=(b.bornes||[]).filter(bo=>bo.fils.some(x=>c.entrees.includes(x.e)));blocs.push({c,ents,bs});});
@@ -1248,8 +1269,8 @@ function svgSchemaBoite(b){
 /* ══ MODE SIMPLE : une liste des sorties de la boîte ═══════════════════════════════
    Pour chaque sortie : ce que c'est, son nom, et d'où vient / où va le courant.
    Les circuits et les Wago sont recalculés tout seuls en coulisse (mode avancé). */
-const SIMPLE_FN=['arrivee','lampe','inter','vvp','vv1','perm','vv2','bp','rettl','volet','intervolet','prise','depart','autre'];
-const alimentes=fn=>['inter','vvp','intervolet','prise','depart','vv1','bp','rettl'].includes(fn);
+const SIMPLE_FN=['arrivee','alimvolet','lampe','inter','vvp','vv1','perm','vv2','bp','rettl','volet','intervolet','prise','depart','autre'];
+const alimentes=fn=>['inter','vvp','intervolet','alimvolet','prise','depart','vv1','bp','rettl'].includes(fn);
 function sortiesUtiles(b){return b.entrees.map((e,i)=>({e,n:i+1})).filter(x=>estUtilisee(x.e));}
 function texteLien(b,e){
   const fn=devinerFonction(e),d=e.dest||{};
@@ -1267,6 +1288,7 @@ function texteLien(b,e){
     const it=entree(b,e.cmd);const p=d.type==='point'?point(d.pointId):null;
     return (it?'commandé par '+ref(it):'<span class="warn">commandé par ?</span>')+(p?' · 📍 '+esc(p.label||pointTxt(p)):'');
   }
+  if(fn==='alimvolet')return 'alimente l\'inter de volet (le moteur part de l\'inter)';
   if(fn==='prise'){const p=d.type==='point'?point(d.pointId):null;return p?'📍 '+esc(p.label||pointTxt(p)):'prise';}
   if(fn==='bp'){const p=d.type==='point'?point(d.pointId):null;const tl=p?teleDuPoint(p.id):null;return (p?'📍 '+esc(p.label||pointTxt(p)):'poussoir')+(tl?' → 🗄️ '+esc(tl.ref):'');}
   if(fn==='rettl'){const tl=d.type==='tableau'?disj(d.disjId):null;const ls=b.entrees.filter(x=>x.cmd===e.id);return (tl?'→ 🗄️ '+esc(disjTxt(tl)):'<span class="warn">vers quel télérupteur ?</span>')+(ls.length?' · allume '+ls.map(ref).join(', '):'');}
@@ -1432,8 +1454,8 @@ async function exporterPieces(){
    ✏️ Édition   : on ajoute les éléments (Arrivée, Interrupteur, Éclairage…) et on les nomme.
    🔗 Connexion : chaque élément montre ses fils en couleur ; on fait glisser un fil sur un
                   autre fil (ou sur un Wago) et la connexion se fait. */
-const ORDRE_FN=['arrivee','inter','vvp','vv1','perm','vv2','bp','rettl','lampe','intervolet','volet','prise','depart','autre',''];
-const AJOUTS=[['arrivee','Arrivée'],['inter','Interrupteur'],['lampe','Éclairage'],['prise','Prise'],['intervolet','Inter volet'],['volet','Volet'],['vvp','VV pontage'],['perm','Permutateur'],['vv1','VV 1 par boîte'],['vv2','VV 2 par boîte'],['bp','Poussoir'],['rettl','Retour télérupteur'],['depart','Départ boîte']];
+const ORDRE_FN=['arrivee','alimvolet','inter','vvp','vv1','perm','vv2','bp','rettl','lampe','intervolet','volet','prise','depart','autre',''];
+const AJOUTS=[['arrivee','Arrivée'],['alimvolet','Alim volet (via inter)'],['inter','Interrupteur'],['lampe','Éclairage'],['prise','Prise'],['intervolet','Inter volet'],['volet','Volet'],['vvp','VV pontage'],['perm','Permutateur'],['vv1','VV 1 par boîte'],['vv2','VV 2 par boîte'],['bp','Poussoir'],['rettl','Retour télérupteur'],['depart','Départ boîte']];
 const teinteFil=c=>c==='vert/jaune'?'#84cc16':(TEINTES[c]||'#64748b');
 function elementsTries(b){return sortiesUtiles(b).sort((x,y)=>(x.e.ajout||x.n)-(y.e.ajout||y.n));}
 function vBoiteDeux(b){
@@ -1442,7 +1464,7 @@ function vBoiteDeux(b){
     +(m==='conn'?vConnexion(b):m==='vue'?vVueBoite(b):vEdition(b))
     +`<div class="row" style="justify-content:center;margin-top:14px"><button class="btn sm" onclick="ui.mode='avance';rendre()">🔧 Mode avancé</button></div>`;
 }
-const NOM_TYPE={arrivee:'Arrivée',inter:'Interrupteur',lampe:'Éclairage',prise:'Prise',intervolet:'Inter volet',volet:'Volet',vvp:'Va-et-vient (pontage)',perm:'Permutateur',vv1:'Va-et-vient 1 (par boîte)',vv2:'Va-et-vient 2 (par boîte)',depart:'Départ boîte',bp:'Bouton poussoir',rettl:'Retour télérupteur',autre:'Autre'};
+const NOM_TYPE={arrivee:'Arrivée',alimvolet:'Alim volet (via inter)',inter:'Interrupteur',lampe:'Éclairage',prise:'Prise',intervolet:'Inter volet',volet:'Volet',vvp:'Va-et-vient (pontage)',perm:'Permutateur',vv1:'Va-et-vient 1 (par boîte)',vv2:'Va-et-vient 2 (par boîte)',depart:'Départ boîte',bp:'Bouton poussoir',rettl:'Retour télérupteur',autre:'Autre'};
 function changerType(bid,eid){
   const b=boite(bid),e=entree(b,eid),act=devinerFonction(e);
   const f=feuille('Changer le type',`<div class="mut" style="margin-bottom:8px">« ${esc(e.label||'')} » est un(e) <b>${NOM_TYPE[act]||'?'}</b>. Les fils seront remis aux bonnes couleurs et débranchés de leurs Wago.</div>
@@ -1608,7 +1630,8 @@ function deplacerVersBoite(bid,eid){
     if(pc&&!COMMUN.includes(fn)){if(!tb.pieces)tb.pieces=[];let p2=tb.pieces.find(x=>x.nom.trim().toLowerCase()===pc.nom.trim().toLowerCase());if(!p2){p2={id:uid(),nom:pc.nom};tb.pieces.push(p2);}t.piece=p2.id;}
     const arr=tb.entrees.filter(x=>x!==t&&estUtilisee(x)&&devinerFonction(x)==='arrivee');if(alimentes(fn)&&arr.length===1)t.alim=arr[0].id;
     if(fn==='lampe'||fn==='volet')choisirCommande(tb,t,fn);
-    supprimerElement(b,e);recalculerCablage(tb);fermerFeuille();save();rendre();
+    if(t.dest?.type==='boite'){const b2=boite(t.dest.boiteId),e2=b2&&entree(b2,t.dest.entreeId);if(e2&&e2.dest?.entreeId===e.id)e2.dest={type:'boite',boiteId:tb.id,entreeId:t.id};}
+    e.dest={};supprimerElement(b,e);recalculerCablage(tb);fermerFeuille();save();rendre();
     toast('📦 « '+(t.label||'')+' » déplacé dans '+tb.nom+' (n°'+numEntree(tb,t)+')');
   });
 }
@@ -1667,7 +1690,7 @@ function ligneEdition(b,e,n){
 }
 // ── Édition : on choisit une pièce → on ne voit QUE cette pièce, découpée en circuits ;
 //    chaque circuit a ses propres boutons « + » (on ajoute directement au bon endroit).
-const AJOUT_RAPIDE=[['inter','Interrupteur'],['lampe','Éclairage'],['bp','Poussoir'],['prise','Prise'],['intervolet','Inter volet'],['volet','Volet']];
+const AJOUT_RAPIDE=[['inter','Interrupteur'],['lampe','Éclairage'],['bp','Poussoir'],['prise','Prise'],['alimvolet','Alim volet'],['intervolet','Inter volet'],['volet','Moteur volet']];
 function choixAjout(bid,pid,gid){
   const f=feuille('Ajouter…',`<div class="ajouts">${AJOUTS.filter(([k])=>!COMMUN.includes(k)).map(([k,l])=>`<button class="btn" data-k="${k}"><span style="font-size:20px">${FONCTIONS[k][0]}</span><span>${l}</span></button>`).join('')}</div>`,{});
   f.querySelectorAll('[data-k]').forEach(bt=>bt.onclick=()=>{fermerFeuille();ajouterElement(bid,bt.dataset.k,pid,gid);});
@@ -1879,7 +1902,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.10';
+const APP_VERSION='2026-12-13.11';
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
   async function verif(){
