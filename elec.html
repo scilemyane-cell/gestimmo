@@ -18,7 +18,7 @@ header h1 small{display:block;font-size:11px;color:var(--mut);font-weight:500}
 .ib{background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:7px 10px;color:var(--txt)}
 #etat{font-size:11px;padding:4px 8px;border-radius:100px;border:1px solid var(--line);white-space:nowrap}
 #etat.ok{color:var(--ok);border-color:rgba(74,222,128,.35)}#etat.loc{color:var(--warn);border-color:rgba(245,169,91,.4)}#etat.en{color:var(--acc)}
-main{padding:14px 14px 96px;max-width:1100px;margin:auto}
+main{padding:14px 14px 160px;max-width:1100px;margin:auto}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(17,26,46,.97);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 nav.tabs button{flex:1;background:none;border:none;color:var(--mut);padding:6px 2px;border-radius:10px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}
 nav.tabs button b{font-size:19px;line-height:1}
@@ -212,6 +212,22 @@ details.conf summary{display:flex;align-items:center;gap:6px;cursor:pointer;list
 .etat-p{border:none;border-radius:9px;font-size:10px;font-weight:800;padding:2px 7px;margin-right:4px}.etat-p.prevu{background:#1e3a5f;color:#93c5fd;border:1px dashed #60a5fa}.etat-p.tire{background:#1e40af;color:#dbeafe}.etat-p.fait{background:#14532d;color:#bbf7d0}
 .prevbar.on{border:2px dashed #60a5fa}.prog{height:8px;border-radius:4px;background:var(--bg3);margin-top:5px;position:relative;overflow:hidden;display:flex}.prog i{display:block;background:#22c55e}.prog b{display:block;background:#3b82f6}
 #export tr.t-prevu td{color:#1d4ed8}#export tr.t-fait td{color:#15803d}
+.cherche{width:100%;display:flex;align-items:center;gap:8px;padding:13px 14px;margin-bottom:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg2);color:var(--txt);font-size:15px;font-weight:700;text-align:left}.cherche span{color:var(--mut);font-weight:500;font-size:13px}
+.repr{width:100%;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;margin-bottom:12px;border-radius:16px;border:none;background:var(--acc);color:#04222a;text-align:left;font-size:22px;font-weight:900}.repr small{display:block;font-size:11px;font-weight:800;color:#04313a}.repr b{font-size:16px}
+.tuiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.tuile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:118px;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--bg2);color:var(--txt);text-align:left}.tuile .ti{font-size:26px}.tuile b{font-size:16px}.tuile small{font-size:12px;color:var(--mut)}.tuile small.warn{color:var(--warn);font-weight:700}.tuile small.okc{color:var(--ok);font-weight:700}.tuile small.bleu{color:#93c5fd;font-weight:700}
+.sh2{font-size:12px;font-weight:800;color:var(--mut);margin:14px 0 6px;letter-spacing:.3px}
+.outil{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border:none;border-top:1px solid var(--line);background:transparent;color:var(--txt);font-size:15px;text-align:left}.outil:first-child{border-top:none}.outil small{color:var(--mut);font-size:12px}
+.chl{display:flex;align-items:stretch;border-top:1px solid var(--line)}.chl:first-child{border-top:none}.chk{display:flex;align-items:center;padding:0 6px 0 14px}.chk input{width:24px;height:24px;accent-color:#4ade80}
+.cht{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:11px 12px 11px 6px;border:none;background:transparent;color:var(--txt);text-align:left}.cht b{font-size:14px}.cht small{font-size:12px;color:var(--mut)}
+.barbas{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));display:flex;gap:8px;margin-top:12px;padding:8px;border-radius:14px;background:rgba(11,18,34,.92);border:1px solid var(--line)}.barbas .btn{padding:12px}.barbas .f1{flex:1}.bhaut{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}.btn.ok{background:#4ade80;border-color:#4ade80;color:#052e16}.btn:disabled{opacity:.5}
+.lc{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;min-height:44px}.circ .lc:first-of-type{border-top:none}
+.lcn{flex:none;width:30px;height:30px;border-radius:9px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#93c5fd}.lci{font-size:20px;flex:none}
+.lct{flex:1;min-width:0;display:flex;flex-direction:column}.lct b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lct i{font-style:normal;color:var(--acc)}.lct small{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cplus{width:100%;padding:11px;border:none;border-top:1px dashed var(--line);background:transparent;color:var(--acc);font-weight:800;font-size:14px}
+.fab{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:15;padding:15px 22px;border-radius:30px;border:none;background:var(--acc);color:#04222a;font-size:16px;font-weight:900;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+@media(min-width:900px){.fab{bottom:24px}.barbas{bottom:10px}}
+.gaj{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gaj button{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--bg3);color:var(--txt);font-size:14px;font-weight:700;text-align:left}.gaj button span{font-size:24px}.gaj .assist{background:linear-gradient(135deg,#facc15,#f59e0b);color:#1e1b0b;border:none}
 </style>
 </head>
 <body>
@@ -345,12 +361,12 @@ function alerteBorne(roles){
 const COULEURS=['#5ac8d8','#f5a95b','#a78bfa','#4ade80','#f472b6','#facc15','#60a5fa','#fb7185','#2dd4bf','#c084fc'];
 const PTYPES={lumiere:['💡','Point lumineux'],volet:['🪟','Volet roulant'],inter:['🎚️','Interrupteur / BP'],prise:['🔌','Prise'],spec:['⚡','Circuit spécialisé'],autre:['•','Autre']};
 const DTYPES={disj:'Disjoncteur',diff:'Interrupteur différentiel',tele:'Télérupteur',gen:'Général / autre',para:'Parafoudre',prise:'Prise modulaire',cont:'Contacteur jour/nuit'};
-const TABS={boites:['🧰','Boîtes'],tableau:['🗄️','Tableau'],plans:['🗺️','Plans'],schema:['🕸️','Schéma']};
+const TABS={maison:['🏠','Maison'],tableau:['🗄️','Tableau'],boites:['🧰','Boîtes'],chantier:['✅','Chantier'],docs:['📄','Docs']};
 // ── Plusieurs maisons dans une même structure : chacune a son propre document (« elec », « elec<id> »)
 let MAISON='',MAISONS=[{id:'',nom:'Maison A'}];
 const CLE_LOCALE=()=>'elec_'+(window.ELEC_FB?.sid||'x')+MAISON;
 
-let S=null, ui={mode:'simple',guide:null,vue:'faces',tab:'boites',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
+let S=null, ui={mode:'simple',guide:null,vue:'faces',tab:'maison',boite:null,plan:null,ajout:false,typeAjout:'lumiere',zoom:100,select:null};
 let images={};
 // Affichage des câbles (traits fil → Wago) : mémorisé sur l'appareil
 let cablesVisibles=true;try{cablesVisibles=localStorage.getItem('elec_cables')!=='0';}catch(e){}
@@ -679,9 +695,9 @@ window.addEventListener('popstate',ev=>{
 });
 let _tY=null;window.addEventListener('scroll',()=>{clearTimeout(_tY);_tY=setTimeout(()=>{try{history.replaceState({...(history.state||{}),sy:window.scrollY},'');sessionStorage.setItem(CLE_NAV()+'_y',window.scrollY);}catch(e){}},200);},{passive:true});
 function rendre(){
-  document.getElementById('tabs').innerHTML=Object.entries(TABS).map(([k,[i,l]])=>`<button class="${ui.tab===k?'on':''}" onclick="ui.tab='${k}';ui.boite=null;ui.plan=null;ui.ajout=false;ui.select=null;rendre()"><b>${i}</b>${l}</button>`).join('');
-  const v={tableau:vTableau,boites:vBoites,plans:vPlans,schema:vSchema}[ui.tab];
-  document.getElementById('main').innerHTML=barreMaisons()+v();
+  document.getElementById('tabs').innerHTML=Object.entries(TABS).map(([k,[i,l]])=>`<button class="${ui.tab===k||(k==='docs'&&['plans','schema'].includes(ui.tab))?'on':''}" onclick="ui.tab='${k}';ui.boite=null;ui.plan=null;ui.ajout=false;ui.select=null;rendre()"><b>${i}</b>${l}</button>`).join('');
+  const v={maison:vMaison,tableau:vTableau,boites:vBoites,plans:vPlans,schema:vSchema,chantier:vChantier,docs:vDocs}[ui.tab]||vMaison;
+  document.getElementById('main').innerHTML=(['plans','schema'].includes(ui.tab)?`<button class="btn sm" style="margin-bottom:10px" onclick="ui.tab='docs';rendre()">← Documents et outils</button>`:'')+v();
   apres.forEach(f=>f());apres=[];
   if(S)navSuivre();
   if(ui.fiche){const v=document.getElementById('voile');if(v.classList.contains('on'))majFiche();else ficheElement(ui.fiche.b,ui.fiche.e);}
@@ -1426,6 +1442,113 @@ function assistantTableau(){
   f.querySelector('[data-calc]').onclick=calc;
 }
 
+/* ══ REFONTE : accueil, chantier, documents, « que veux-tu faire ? », lignes compactes ══ */
+const CLE_REP=()=>'elec_rep_'+(window.ELEC_FB?.sid||'')+MAISON;
+function memoReprise(b,pid){try{localStorage.setItem(CLE_REP(),JSON.stringify({b:b.id,p:pid||''}));}catch(e){}}
+function reprise(){try{const r=JSON.parse(localStorage.getItem(CLE_REP())||'null');if(r&&boite(r.b))return r;}catch(e){}return null;}
+function ouvrirBoite(bid,pid){ui.tab='boites';ui.boite=bid;ui.mode='simple';ui.bmode='edit';if(pid!==undefined){(ui.edPiece=ui.edPiece||{})[bid]=pid;(ui.cxPiece=ui.cxPiece||{})[bid]=pid;(ui.pieceAct=ui.pieceAct||{})[bid]=pid;}rendre();scrollTo(0,0);}
+function tousElements(){const r=[];S.boites.forEach(b=>elementsTries(b).forEach(({e,n})=>r.push({b,e,n,et:e.etat||'fait',pc:(b.pieces||[]).find(p=>p.id===e.piece)?.nom||''})));
+  lignesD().forEach(l=>r.push({l,et:l.etat||'prevu',pc:l.piece||''}));return r;}
+function vMaison(){
+  const T=tousElements(),n={prevu:0,tire:0,fait:0};T.forEach(x=>n[x.et]++);const tot=T.length||1,pct=Math.round(n.fait*100/tot);
+  const conf=conformite(),nerr=conf.pb.filter(x=>x.niv==='err').length;
+  const nc=tousDisj().filter(d=>d.type==='disj').length,nonR=S.boites.reduce((a,b)=>a+b.entrees.filter(e=>estUtilisee(e)&&devinerFonction(e)==='arrivee'&&!e.dest?.type).length,0);
+  const nP=new Set(S.boites.flatMap(b=>(b.pieces||[]).map(p=>p.nom))).size,r=reprise(),rb=r&&boite(r.b),rp=rb&&(rb.pieces||[]).find(p=>p.id===r.p);
+  const tuile=(ico,t,l1,l2,cl,on)=>`<button class="tuile" onclick="${on}"><span class="ti">${ico}</span><b>${t}</b><small>${l1}</small>${l2?`<small class="${cl}">${l2}</small>`:''}</button>`;
+  return barreMaisons()+`<button class="cherche" onclick="palette()">🔍 Que veux-tu faire ? <span>étiquettes, Consuel, boîte…</span></button>
+    ${T.length?`<div class="card"><div class="row sb"><b>Avancement du chantier</b><b style="font-size:22px;color:var(--ok)">${pct} %</b></div><div class="prog" style="height:10px;margin-top:8px"><i style="width:${pct}%"></i><b style="width:${Math.round(n.tire*100/tot)}%"></b></div>
+      <div class="mut" style="font-size:12px;margin-top:6px;font-weight:600">✅ ${n.fait} faits · 🧵 ${n.tire} tirés · 📐 ${n.prevu} prévus</div></div>`:''}
+    ${rb?`<button class="repr" onclick="ouvrirBoite('${rb.id}','${r.p}')"><span><small>REPRENDRE</small><b>${esc(rb.nom)}${rp?' › '+esc(rp.nom):''}</b></span><span>›</span></button>`:''}
+    <div class="tuiles">
+      ${tuile('🗄️','Tableau',`${S.tableau.rangees.length} rangée${S.tableau.rangees.length>1?'s':''} · ${nc} circuit${nc>1?'s':''}`,nerr?`⚠ ${nerr} alerte${nerr>1?'s':''} conformité`:nc?'✓ conforme':'',nerr?'warn':'okc',"ui.tab='tableau';rendre()")}
+      ${tuile('🧰','Boîtes',`${S.boites.length} boîte${S.boites.length>1?'s':''} · ${nP} pièce${nP>1?'s':''}`,nonR?`⚠ ${nonR} arrivée${nonR>1?'s':''} à raccorder`:S.boites.length?'✓ tout raccordé':'',nonR?'warn':'okc',"ui.tab='boites';ui.boite=null;rendre()")}
+      ${tuile('✅','Chantier','À tirer, à raccorder',n.prevu+n.tire?`${n.prevu+n.tire} restant${n.prevu+n.tire>1?'s':''}`:'',"bleu","ui.tab='chantier';rendre()")}
+      ${tuile('📄','Documents','Étiquettes, Consuel, achats','','',"ui.tab='docs';rendre()")}
+    </div>
+    ${!S.boites.length&&!nc?`<div class="card"><b>Par où commencer ?</b><div class="mut" style="font-size:13px;margin-top:4px">1. Crée tes boîtes et leurs pièces · 2. Ajoute éclairages, prises, inters · 3. « Monter le tableau » le fait tout seul.</div><button class="btn pri" style="width:100%;margin-top:10px" onclick="ui.tab='boites';rendre();setTimeout(()=>editBoite(),50)">＋ Créer ma première boîte</button></div>`:''}`;
+}
+const CH_ET={prevu:['📐','À tirer','tirés','tire'],tire:['🧵','À raccorder','faits','fait'],fait:['✅','Fait','remis en prévu','prevu']};
+function vChantier(){
+  const et=ui.chEt||'prevu',pf=ui.chPc||'',T=tousElements(),cpt={prevu:0,tire:0,fait:0};T.forEach(x=>cpt[x.et]++);
+  const pcs=[...new Set(T.filter(x=>x.et===et&&x.pc).map(x=>x.pc))].sort();
+  const L=T.filter(x=>x.et===et&&(!pf||x.pc===pf)),sel=ui.chSel||(ui.chSel=new Set());[...sel].forEach(k=>{if(!L.some(x=>(x.e?x.e.id:x.l.id)===k))sel.delete(k);});
+  const ligne=x=>{const k=x.e?x.e.id:x.l.id,fn=x.e?devinerFonction(x.e):'',ou=x.e?(fn==='arrivee'?texteLien(x.b,x.e).replace(/<[^>]+>/g,''):x.pc):(x.pc||'pièce ?');
+    const det=x.e?`trou n°${x.n} · ${esc((x.e.cable||'').split(' (')[0])}${x.e.longueur?' · '+esc(x.e.longueur)+' m':''}`:`${disj(x.l.disjId)?.ref||'tableau ?'} · ${esc(x.l.cable||'')}${x.l.longueur?' · '+esc(x.l.longueur)+' m':''}`;
+    return `<div class="chl"><label class="chk"><input type="checkbox" ${sel.has(k)?'checked':''} onchange="(ui.chSel||(ui.chSel=new Set()))[this.checked?'add':'delete']('${k}');rendre()"></label>
+      <button class="cht" onclick="${x.e?`ficheElement('${x.b.id}','${x.e.id}')`:`editLigne('${x.l.id}')`}"><b>${x.e?(FONCTIONS[fn]?.[0]||'')+' '+esc(x.e.label||''):icoU(x.l.usage)+' '+esc(x.l.nom||UL(x.l.usage).lab)}${ou?' <span class="mut">· '+esc(tronq(ou,28))+'</span>':''}</b><small>${det}</small></button></div>`;};
+  const grp={};L.forEach(x=>{const g=x.e?'📦 '+x.b.nom:'🔌 Lignes directes du tableau';(grp[g]=grp[g]||[]).push(x);});
+  const C=CH_ET[et];
+  return `<h2 style="margin:0 0 10px">✅ Chantier</h2>
+    <div class="seg" style="margin-bottom:10px">${Object.entries(CH_ET).map(([k,v])=>`<button class="${k===et?'on':''}" onclick="ui.chEt='${k}';ui.chPc='';ui.chSel=new Set();rendre()">${v[1]} · ${cpt[k]}</button>`).join('')}</div>
+    ${pcs.length>1?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="pchip${pf?'':' on'}" onclick="ui.chPc='';rendre()">Tout</button>${pcs.map(p=>`<button class="pchip${p===pf?' on':''}" onclick="ui.chPc=this.dataset.p;rendre()" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>`:''}
+    ${L.length?Object.entries(grp).map(([g,xs])=>`<div class="sh2">${esc(g)} <span class="mut">· ${xs.length}</span></div><div class="card" style="padding:0">${xs.map(ligne).join('')}</div>`).join('')
+      :`<div class="card vide">${et==='prevu'?(cpt.fait&&!cpt.prevu&&!cpt.tire?'Tout est noté « fait ».<br>Pour préparer le chantier, passe une boîte ou un circuit en « prévu » (bouton 📐 dans la boîte) : tout ce qui reste à tirer s\'affichera ici.':'Rien à tirer. 👍'):et==='tire'?'Rien en attente de raccordement.':'Rien de fait pour l\'instant.'}</div>`}
+    <div class="barbas">${L.length?`<button class="btn" onclick="toutCocher()">Tout</button>`:''}<button class="btn ${sel.size?'ok':''} f1" ${sel.size?'':'disabled'} onclick="validerChantier()">${sel.size?`${C[0]} Marquer ${sel.size} comme ${C[2]}`:'Coche ce qui est '+(et==='prevu'?'tiré':et==='tire'?'raccordé':'à refaire')}</button><button class="btn" onclick="listeTirage()">🖨</button></div>`;
+}
+function toutCocher(){const s=ui.chSel||(ui.chSel=new Set()),et=ui.chEt||'prevu',pf=ui.chPc||'';tousElements().filter(x=>x.et===et&&(!pf||x.pc===pf)).forEach(x=>s.add(x.e?x.e.id:x.l.id));rendre();}
+function validerChantier(){const sel=ui.chSel||new Set(),nv=CH_ET[ui.chEt||'prevu'][3];let n=0;
+  S.boites.forEach(b=>b.entrees.forEach(e=>{if(sel.has(e.id)){e.etat=nv;n++;}}));lignesD().forEach(l=>{if(sel.has(l.id)){l.etat=nv;n++;}});
+  ui.chSel=new Set();save();rendre();toast(`${ETATS[nv]} · ${n} élément${n>1?'s':''}`);}
+const OUTILS=[
+  ['🏷️','Étiquettes','câbles, fils, tableau',"etiquettes()",'imprimer'],
+  ['📋','Dossier Consuel','schéma unifilaire, circuits',"dossierConsuel()",'imprimer'],
+  ['🧵','Liste de tirage','par boîte, à cocher',"listeTirage()",'imprimer'],
+  ['📄','Plans par pièce','PDF des boîtes',"exporterPieces()",'imprimer'],
+  ['🧾','Liste d\'achat','câbles, Wago',"listeAchat()",'outils'],
+  ['🔳','QR codes des boîtes','à coller dedans',"choisirBoitePour('qr')",'outils'],
+  ['✨','Monter le tableau','3 propositions conformes',"ui.tab='tableau';rendre();assistantTableau()",'outils'],
+  ['🔌','Ligne directe','lave-linge, four, plaque…',"editLigne()",'outils'],
+  ['🗺️','Plans des logements','placer les points',"ui.tab='plans';ui.plan=null;rendre()",'outils'],
+  ['🕸️','Schéma général','boîtes ↔ tableau',"ui.tab='schema';rendre()",'outils'],
+  ['📋','Copier vers une autre maison','',"dupliquerMaison()",'outils'],
+  ['🕘','Sauvegardes et retour arrière','',"sauvegardes()",'secu']];
+function vDocs(){const bloc=(k,t)=>`<div class="sh2">${t}</div>`+(k==='imprimer'?`<div class="tuiles">${OUTILS.filter(o=>o[4]===k).map(o=>`<button class="tuile" onclick="${o[3]}"><span class="ti">${o[0]}</span><b>${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div>`
+  :`<div class="card" style="padding:0">${OUTILS.filter(o=>o[4]===k).map(o=>`<button class="outil" onclick="${o[3]}"><span>${o[0]}</span><b class="f1">${o[1]}</b><small>${o[2]}</small></button>`).join('')}</div>`);
+  return `<h2 style="margin:0 0 6px">📄 Documents et outils</h2>${bloc('imprimer','À IMPRIMER')}${bloc('outils','ACHATS ET OUTILS')}${bloc('secu','SÉCURITÉ')}`;}
+function choisirBoitePour(quoi){if(!S.boites.length){toast('Aucune boîte');return;}
+  const f=feuille('🔳 Quelle boîte ?',S.boites.map(b=>`<button class="btn" data-b="${b.id}" style="width:100%;text-align:left;margin-bottom:6px;padding:12px">📦 ${esc(b.nom)}</button>`).join(''),{});
+  f.querySelectorAll('[data-b]').forEach(bt=>bt.onclick=()=>{fermerFeuille();qrBoite(bt.dataset.b);});}
+// « Que veux-tu faire ? » : toutes les actions de l'appli au même endroit, avec recherche
+function palette(){
+  const A=[...OUTILS.map(o=>[o[0]+' '+o[1],o[2],o[3]]),
+    ['🧰 Nouvelle boîte','',"ui.tab='boites';ui.boite=null;rendre();editBoite()"],
+    ['🗄️ Ajouter un module au tableau','disjoncteur, différentiel, télérupteur',"ui.tab='tableau';rendre();editDisj(S.tableau.rangees[0].id)"],
+    ['🛡️ Conformité NF C 15-100','',"ui.tab='tableau';rendre();setTimeout(()=>{const d=document.querySelector('details.conf');if(d){d.open=true;d.scrollIntoView();}},80)"],
+    ['🔀 Départs du tableau','ce que chaque module alimente',"ui.tab='tableau';rendre();setTimeout(()=>document.querySelectorAll('#main h2').forEach(h=>{if(/Départs/.test(h.textContent))h.scrollIntoView();}),80)"],
+    ['↶ Annuler la dernière modification','',"annuler()"],
+    ...S.boites.flatMap(b=>[[`📦 ${b.nom}`,'ouvrir la boîte',`ouvrirBoite('${b.id}','')`],...(b.pieces||[]).map(p=>[`🏠 ${p.nom}`,'dans '+b.nom,`ouvrirBoite('${b.id}','${p.id}')`])])];
+  const f=feuille('🔍 Que veux-tu faire ?',`<input id="palq" placeholder="Tape un mot : étiquette, chambre, achat…" autocomplete="off"><div id="pall" style="margin-top:8px"></div>`,{});
+  const q=f.querySelector('#palq'),l=f.querySelector('#pall');
+  const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  const maj=()=>{const t=norm(q.value.trim());const r=A.filter(a=>!t||norm(a[0]+' '+a[1]).includes(t));
+    l.innerHTML=r.map((a,i)=>`<button class="outil" data-i="${A.indexOf(a)}"><b class="f1">${esc(a[0])}</b><small>${esc(a[1])}</small></button>`).join('')||'<div class="mut">Rien trouvé.</div>';
+    l.querySelectorAll('[data-i]').forEach(bt=>bt.onclick=()=>{fermerFeuille();new Function(A[+bt.dataset.i][2])();});};
+  q.oninput=maj;maj();setTimeout(()=>q.focus(),100);
+}
+// Boîte : une ligne compacte par élément → on touche pour tout régler dans la fiche
+function ligneCompacte(b,e,n){const fn=devinerFonction(e),et=e.etat||'fait',cab=(e.cable||'').split(' ')[0];
+  const sous=fn==='arrivee'&&e.dest?.type!=='boite'?(e.dest?.type==='tableau'&&disj(e.dest.disjId)?'🗄️ '+disj(e.dest.disjId).ref+' · '+esc(disj(e.dest.disjId).label||''):'<span class="warn">⚠ pas raccordé au tableau</span>'):texteLien(b,e);
+  return `<div class="lc" onclick="ficheElement('${b.id}','${e.id}')"><span class="lcn">${n}</span><span class="lci">${FONCTIONS[fn]?.[0]||'•'}</span><span class="lct"><b>${esc(e.label||NOM_TYPE[fn]||'Élément')}${fn==='prise'&&+e.nb>1?' <i>×'+e.nb+'</i>':''}${e.bloc?' <i>🧱</i>':''}</b><small>${sous}${cab?' · '+esc(cab):''}</small></span><button class="etat-p ${et}" onclick="event.stopPropagation();cyclerEtat('${b.id}','${e.id}')">${ETATS[et]}</button></div>`;}
+// Grand menu « Ajouter » : la pièce et le circuit en haut, puis ce qu'on ajoute en gros boutons
+function choixAjoutGrand(bid,pid,gid){const b=boite(bid),ps=b.pieces||[];
+  if(pid==null||pid==='')pid=ps.length?((ui.edPiece||{})[bid]||ps[ps.length-1].id):'';
+  const gs=groupesPiece(b,pid);if(gid==null||!gs.some(g=>g.id===gid))gid=gs.length?gs[0].id:'';
+  const T=[['lampe','Éclairage'],['inter','Interrupteur'],['prise','Prise'],['bp','Poussoir'],['vvp','Va-et-vient'],['alimvolet','Alim volet'],['intervolet','Inter volet'],['volet','Moteur volet']];
+  const f=feuille('＋ Ajouter',`
+    ${ps.length>1?`<div class="sh2" style="margin-top:0">Pièce</div><div class="row" style="gap:6px;flex-wrap:wrap">${ps.map(p=>`<button type="button" class="pchip${p.id===pid?' on':''}" data-p="${p.id}">🏠 ${esc(p.nom)}</button>`).join('')}</div>`:''}
+    ${gs.length?`<div class="sh2">Circuit</div><div class="row" style="gap:6px;flex-wrap:wrap">${gs.map(g=>`<button type="button" class="pchip${g.id===gid?' on':''}" data-g="${g.id}">${icoG(g.nom)} ${esc(g.nom)}</button>`).join('')}</div>`:''}
+    <div class="sh2">Quoi ?</div><div class="gaj">${T.map(([k,l])=>`<button type="button" data-k="${k}"><span>${FONCTIONS[k][0]}</span>${l}</button>`).join('')}
+      <button type="button" data-x="bloc"><span>🧱</span>Bloc 2 prises + inter</button><button type="button" data-x="assist" class="assist"><span>✨</span>Circuit lumière complet</button></div>
+    <div class="row" style="gap:6px;margin-top:10px"><button type="button" class="btn f1" data-x="autre">Autre élément…</button>${pid?`<button type="button" class="btn f1" data-x="circ">＋ Nouveau circuit</button>`:''}</div>`,{});
+  f.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>choixAjoutGrand(bid,x.dataset.p,''));
+  f.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>choixAjoutGrand(bid,pid,x.dataset.g));
+  f.querySelectorAll('[data-k]').forEach(x=>x.onclick=()=>{fermerFeuille();ajouterElement(bid,x.dataset.k,pid,gid);});
+  f.querySelector('[data-x=bloc]').onclick=()=>creerBloc(bid,pid,gid);
+  f.querySelector('[data-x=assist]').onclick=()=>{fermerFeuille();assistantCircuit(bid,pid,gid);};
+  f.querySelector('[data-x=autre]').onclick=()=>choixAjout(bid,pid,gid);
+  const c=f.querySelector('[data-x=circ]');if(c)c.onclick=()=>{fermerFeuille();nouveauGroupe(bid,pid);};
+}
+
 /* ══ PLANS ═════════════════════════════════════════════════════════════════ */
 function usagesPoint(id){const r=[];S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.type==='point'&&e.dest.pointId===id)r.push({b,e});}));return r;}
 function vPlans(){
@@ -1861,12 +1984,11 @@ function cyclerEtat(bid,eid){const e=entree(boite(bid),eid);e.etat={prevu:'tire'
 function barrePrev(b){
   const us=b.entrees.filter(estUtilisee),n={prevu:0,tire:0,fait:0};us.forEach(e=>n[e.etat||'fait']++);
   const tot=us.length||1,pct=Math.round(n.fait*100/tot);
-  return `<div class="card prevbar ${b.prev?'on':''}"><div class="row" style="gap:8px">
-    <button class="pchip${b.prev?' on':''}" onclick="boite('${b.id}').prev=!boite('${b.id}').prev;save();rendre()">📐 Mode prévisionnel ${b.prev?'ACTIVÉ':'désactivé'}</button><span class="f1"></span>
-    <button class="btn sm" onclick="listeTirage('${b.id}')">📋 Liste de tirage</button></div>
-    ${n.fait?`<button class="btn sm" style="margin-top:6px" onclick="mettrePrevu('${b.id}')">📐 Passer ce qui existe déjà en « prévu » (${n.fait})</button>`:''}
-    ${n.prevu||n.tire?`<div class="mut" style="font-size:12px;margin-top:6px">📐 ${n.prevu} prévu${n.prevu>1?'s':''} · 🧵 ${n.tire} tiré${n.tire>1?'s':''} · ✅ ${n.fait} fait${n.fait>1?'s':''}</div><div class="prog"><i style="width:${pct}%"></i><b style="width:${Math.round(n.tire*100/tot)}%"></b></div>`:''}
-    ${b.prev?'<div class="mut" style="font-size:12px;margin-top:4px">Tout ce que tu ajoutes est noté « prévu » (pointillés bleus). Sur le chantier, touche la pastille d\'un élément pour le passer à « tiré » puis « fait ».</div>':''}</div>`;
+  return `<div class="bhaut"><button class="pchip${b.prev?' on':''}" onclick="boite('${b.id}').prev=!boite('${b.id}').prev;save();rendre();toast(boite('${b.id}').prev?'📐 Ce que tu ajoutes sera noté « prévu »':'📐 Prévisionnel arrêté')">📐 ${b.prev?'Prévisionnel ON':'Prévisionnel'}</button>
+    <button class="pchip" onclick="photoBoite('${b.id}')">📷 ${b.photoId?'Photo ✓':'Photo'}</button>
+    ${n.fait&&b.prev?`<button class="pchip" onclick="mettrePrevu('${b.id}')">Tout en prévu</button>`:''}<span class="f1"></span>
+    ${n.prevu||n.tire?`<button class="pchip" onclick="ui.tab='chantier';rendre()" title="Avancement">✅ ${pct} %</button>`:''}</div>
+    ${b.prev?'<div class="mut" style="font-size:12px;margin:-4px 0 8px">Tout ce que tu ajoutes est noté « prévu ». Sur le chantier, coche dans l\'onglet ✅ Chantier.</div>':''}`;
 }
 function listeTirage(bid){
   const bx=bid==='_lignes'?[]:bid?[boite(bid)]:S.boites,avecL=(!bid||bid==='_lignes')&&lignesD().length;
@@ -2544,8 +2666,8 @@ function editBloc(bid,id){const b=boite(bid),m=b.entrees.filter(x=>estUtilisee(x
 function blocCircuit(b,titre,items,pid,gid,outils){
   return `<div class="circ">
     <div class="ch">${titre}<span class="f1"></span>${outils||''}</div>
-    ${items.length?items.map(x=>ligneEdition(b,x.e,x.n)).join(''):'<div class="vide" style="padding:10px">Vide : ajoute ci-dessous.</div>'}
-    <div class="cadd">${AJOUT_RAPIDE.map(([k,l])=>`<button onclick="ajouterElement('${b.id}','${k}','${pid}','${gid}')">＋ ${FONCTIONS[k][0]} ${l}</button>`).join('')}<button onclick="creerBloc('${b.id}','${pid}','${gid}')">＋ 🧱 Bloc 2 prises + inter…</button><button onclick="choixAjout('${b.id}','${pid}','${gid}')">＋ autre…</button><button class="assist" onclick="assistantCircuit('${b.id}','${pid}','${gid}')">✨ Circuit lumière complet</button></div>
+    ${items.length?items.map(x=>ligneCompacte(b,x.e,x.n)).join(''):'<div class="vide" style="padding:10px">Vide pour l\'instant.</div>'}
+    <button class="cplus" onclick="choixAjoutGrand('${b.id}','${pid}','${gid}')">＋ Ajouter ici</button>
   </div>`;
 }
 function vEdition(b){
@@ -2555,14 +2677,14 @@ function vEdition(b){
   const choisir=id=>`(ui.edPiece=ui.edPiece||{})['${b.id}']='${id}';(ui.cxPiece=ui.cxPiece||{})['${b.id}']='${id}';(ui.pieceAct=ui.pieceAct||{})['${b.id}']='${id}';rendre()`;
   const commun=lst.filter(x=>pieceDe(x.e)==='');
   const alim=`<div class="card" style="padding:6px 0"><div class="sh">⚡ Alimentation <span class="mut" style="font-weight:400">· commune à toutes les pièces</span></div>
-      ${commun.map(x=>ligneEdition(b,x.e,x.n)).join('')}
+      ${commun.map(x=>ligneCompacte(b,x.e,x.n)).join('')}
       <div class="cadd" style="border-top:${commun.length?'1px solid var(--line)':'none'}"><button onclick="ajouterElement('${b.id}','arrivee','','')">＋ ⚡ Arrivée</button><button onclick="ajouterElement('${b.id}','depart','','')">＋ ➡️ Départ vers une autre boîte</button></div></div>`;
   const piece=pc=>{const its=lst.filter(x=>x.e.piece===pc.id&&pieceDe(x.e)!==''),gs=groupesPiece(b,pc.id),sans=its.filter(x=>!gs.some(g=>g.id===x.e.groupe));
     return `<div class="card sect act" style="padding:6px 0"><div class="sh" style="font-size:16px">🏠 ${esc(pc.nom)}<span class="f1"></span><button class="btn sm" onclick="editPiece('${b.id}','${pc.id}')">✎</button></div>
       ${gs.map(g=>blocCircuit(b,`${icoG(g.nom)} ${esc(g.nom)}`,its.filter(x=>x.e.groupe===g.id),pc.id,g.id,`<button class="btn sm" title="Passer ce circuit en prévu" onclick="mettrePrevu('${b.id}','${g.id}')">📐</button><button class="btn sm" onclick="editGroupe('${b.id}','${g.id}')">✎</button>`)).join('')}
       ${sans.length||!gs.length?blocCircuit(b,gs.length?'Sans circuit':'🏠 '+esc(pc.nom),sans,pc.id,'',''):''}
       <div style="margin:8px 10px;padding:10px;border:1px dashed var(--line);border-radius:10px"><b>＋ Nouveau circuit dans ${esc(pc.nom)}</b>${chipsGroupes(b,pc.id)}</div></div>`;};
-  const photo=b.photoId?`<img id="photoSimple" onclick="photoBoite('${b.id}')" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;background:#000;cursor:pointer;margin-bottom:10px">`:`<button class="btn" style="width:100%;padding:12px;margin-bottom:10px" onclick="photoBoite('${b.id}')">📷 Photo de la boîte</button>`;
+  const photo=b.photoId?`<img id="photoSimple" onclick="photoBoite('${b.id}')" style="width:100%;max-height:120px;object-fit:cover;border-radius:10px;background:#000;cursor:pointer;margin-bottom:10px">`:'';
   // Boîte sans pièce : liste simple + grille d'ajout
   if(!ps.length){
     const autres=lst.filter(x=>pieceDe(x.e)!=='');
@@ -2572,7 +2694,8 @@ function vEdition(b){
       ${lst.length?`<button class="btn pri" style="width:100%;padding:13px;margin-top:8px" onclick="ui.bmode='conn';rendre()">Passer aux connexions 🔗</button>`:''}`;
   }
   const sansPiece=lst.filter(x=>pieceDe(x.e)==='_'||(pieceDe(x.e)&&!ps.some(p=>p.id===x.e.piece)));
-  return `${barrePrev(b)}${photo}
+  memoReprise(b,sel);
+  return `<button class="fab" onclick="choixAjoutGrand('${b.id}','${sel}')">＋ Ajouter</button>${barrePrev(b)}${photo}
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="pchip${sel?'':' on'}" onclick="${choisir('')}">Toutes</button>${ps.map(x=>`<button class="pchip${x.id===sel?' on':''}" onclick="${choisir(x.id)}">🏠 ${esc(x.nom)}</button>`).join('')}<button class="pchip" style="border-style:dashed" onclick="nouvellePiece('${b.id}')">＋ Pièce</button></div>
     ${sel?piece(ps.find(x=>x.id===sel)):`${alim}${ps.map(piece).join('')}${sansPiece.length?blocCircuit(b,'Sans pièce',sansPiece,'','',''):''}`}
     ${lst.length?`<button class="btn pri" style="width:100%;padding:13px;margin-top:4px" onclick="ui.bmode='conn';rendre()">Passer aux connexions 🔗</button>`:''}`;
@@ -2635,7 +2758,7 @@ function ajouterElement(bid,fn,pid,gid){
   if(fn==='intervolet'){const vs=b.entrees.filter(x=>x!==e&&devinerFonction(x)==='volet'&&!x.cmd);vs.forEach(v=>v.cmd=e.id);}
   if(ajouterElement._silence)return e;
   recalculerCablage(b);save();rendre();
-  setTimeout(()=>{const ins=document.querySelectorAll('.lig input');const i=elementsTries(b).findIndex(x=>x.e===e);if(ins[i]){ins[i].focus();ins[i].select();}},60);
+  setTimeout(()=>{ficheElement(b.id,e.id);const i=document.querySelector('#feuille [data-fiche] input');if(i){i.focus();i.select();}},60);
   return e;
 }
 /* ── ✨ Circuit lumière complet en une fois : commande + points lumineux, déjà reliés ── */
@@ -2795,7 +2918,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-14.4';
+const APP_VERSION='2026-12-14.5';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
