@@ -1275,6 +1275,30 @@ function raccorderDisj(did){const d=disj(did);if(!d)return;
   f.querySelectorAll('[data-b]').forEach(bt=>bt.onclick=()=>{const b=boite(bt.dataset.b);ajouterElement._silence=true;let e;try{e=ajouterElement(b.id,'arrivee','','');}finally{ajouterElement._silence=false;}
     if(!e)return;e.dest={type:'tableau',disjId:did};if(d.label)e.label=d.label;recalculerCablage(b);fermerFeuille();save();rendre();toast('⚡ Arrivée « '+e.label+' » créée dans '+b.nom);});
 }
+// Schéma des lignes directes : tableau → câble → appareil ; PAC : tableau → unité extérieure → splits
+function svgLignes(clair){
+  const L=lignesD().filter(l=>l.usage!=='split'),W=360,RH=50,T=clair?'#111':'#e5ecf6',M=clair?'#555':'#8b9ab4',FD=clair?'#fff':'#0e1628';
+  const ETC={prevu:['#60a5fa','6 5'],tire:['#2563eb',''],fait:['#16a34a','']};
+  let y=14,g='';const rows=[];
+  L.forEach(l=>{const sp=l.usage==='pac'?splitsDe(l.id):[];const h=Math.max(1,sp.length)*RH;rows.push({l,sp,y,h});y+=h+8;});
+  const H=Math.max(y+6,70);
+  g+=`<rect x="4" y="6" width="62" height="${H-12}" rx="8" fill="${clair?'#f1f5f9':'#18233b'}" stroke="${clair?'#94a3b8':'#26334f'}"/><text x="35" y="${H-14}" text-anchor="middle" font-size="9" font-weight="800" fill="${M}">TABLEAU</text>`;
+  const cab=(x1,y1,x2,y2,l,txt,courbe)=>{const [c,da]=ETC[l.etat||'prevu'];const d=courbe?`M${x1} ${y1} C ${x1+30} ${y1} ${x2-30} ${y2} ${x2} ${y2}`:`M${x1} ${y1} L${x2} ${y2}`;
+    return `<path d="${d}" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"${da?` stroke-dasharray="${da}"`:''}/>`+(txt?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-6}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${T}" paint-order="stroke" stroke="${FD}" stroke-width="3">${esc(txt)}</text>`:'');};
+  const app=(x,yy,ico,nom,pc,et)=>`<circle cx="${x}" cy="${yy}" r="14" fill="${clair?'#fff':'#111a2e'}" stroke="${ETC[et||'prevu'][0]}" stroke-width="2"/><text x="${x}" y="${yy+5}" text-anchor="middle" font-size="14">${ico}</text><text x="${x+20}" y="${yy-1}" font-size="11" font-weight="800" fill="${T}">${esc(tronq(nom,16))}</text><text x="${x+20}" y="${yy+12}" font-size="9.5" fill="${pc?M:'#f59e0b'}">${esc(tronq(pc||'pièce ?',18))}</text>`;
+  const lt=l=>(l.cable||cableDe(l.usage))+(l.longueur?' · '+l.longueur+' m':'');
+  rows.forEach(({l,sp,y,h})=>{const cy=y+h/2,d=disj(l.disjId);
+    g+=`<g style="cursor:pointer" onclick="editLigne('${l.id}')"><rect x="10" y="${cy-14}" width="50" height="28" rx="4" fill="#fff" stroke="#94a3b8"/><rect x="10" y="${cy-14}" width="50" height="10" rx="3" fill="#2563eb"/><text x="35" y="${cy-6}" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">${d?d.ref:'?'}</text><text x="35" y="${cy+10}" text-anchor="middle" font-size="11" font-weight="900" fill="#0f172a">${d?esc(d.calibre||'')+' A':'—'}</text>`;
+    if(l.usage==='pac'){
+      g+=cab(60,cy,140,cy,l,lt(l))+`<rect x="140" y="${cy-17}" width="46" height="34" rx="6" fill="${clair?'#ecfeff':'#083344'}" stroke="#0891b2" stroke-width="2"/><text x="163" y="${cy-3}" text-anchor="middle" font-size="9" font-weight="800" fill="${clair?'#0e7490':'#67e8f9'}">UE</text><text x="163" y="${cy+11}" text-anchor="middle" font-size="11">❄️</text>`;
+      if(l.sect!==false)g+=`<rect x="122" y="${cy-8}" width="10" height="16" rx="2" fill="#f59e0b"/><title>Sectionneur</title>`;
+      g+=`<text x="163" y="${cy+30}" text-anchor="middle" font-size="9" fill="${M}">${esc(tronq(l.piece||'',14))}</text></g>`;
+      sp.forEach((s,i)=>{const sy=y+RH*i+RH/2;g+=`<g style="cursor:pointer" onclick="editLigne('${s.id}')">${cab(186,cy,238,sy,s,'',true)}<text x="236" y="${sy-19}" text-anchor="end" font-size="8.5" font-weight="700" fill="${T}" paint-order="stroke" stroke="${FD}" stroke-width="3">${esc(lt(s))}</text>${app(252,sy,'❄️',s.nom||'Split',s.piece,s.etat)}</g>`;});
+    } else g+=cab(60,cy,228,cy,l,lt(l))+app(242,cy,icoU(l.usage),l.nom||UL(l.usage).lab,l.piece,l.etat)+'</g>';
+  });
+  const leg=`<g font-size="9" fill="${M}" font-weight="700"><line x1="10" y1="${H+8}" x2="28" y2="${H+8}" stroke="#60a5fa" stroke-width="4" stroke-dasharray="6 5"/><text x="32" y="${H+11}">prévu</text><line x1="80" y1="${H+8}" x2="98" y2="${H+8}" stroke="#2563eb" stroke-width="4"/><text x="102" y="${H+11}">tiré</text><line x1="140" y1="${H+8}" x2="158" y2="${H+8}" stroke="#16a34a" stroke-width="4"/><text x="162" y="${H+11}">fait</text><rect x="204" y="${H+3}" width="7" height="11" rx="1" fill="#f59e0b"/><text x="215" y="${H+11}">sectionneur</text></g>`;
+  return `<svg viewBox="0 0 ${W} ${H+18}" width="100%" style="max-width:560px;display:block" xmlns="http://www.w3.org/2000/svg" font-family="Inter,system-ui,sans-serif">${g}${leg}</svg>`;
+}
 function carteLigne(l){const d=disj(l.disjId),U=UL(l.usage),et=l.etat||'prevu',sp=l.usage==='split',par=sp?lignesD().find(x=>x.id===l.parent):null;
   return `<div class="ldir${sp?' sub':''}" onclick="editLigne('${l.id}')">${sp?`<span class="pdj ue"><b>UE</b><i>❄️</i></span>`:puceDisj(d)}<div class="lcab ${et}"><span>${esc(l.cable||cableDe(l.usage))}${l.longueur?' · '+esc(l.longueur)+' m':''}</span></div>
     <div class="lapp"><span class="ic">${icoU(l.usage)}</span><span class="tx"><b>${esc(l.nom||U.lab)}</b><small>${l.piece?esc(l.piece):'<span class="warn">pièce ?</span>'} <button class="etat-p ${et}" onclick="event.stopPropagation();cyclerLigne('${l.id}')">${ETATS[et]}</button></small>${l.usage==='pac'?`<small>${splitsDe(l.id).length} split${splitsDe(l.id).length>1?'s':''}${l.sect!==false?' · sectionneur':''}</small>`:''}</span></div></div>`;}
@@ -1289,7 +1313,8 @@ function vLignes(){const L=lignesD();
   return `<div class="card" id="lignes"><div class="row sb"><h2 style="margin:0">🔌 Lignes directes <span class="mut" style="font-size:12px;font-weight:400">${L.length?`${n.fait}/${L.length} faites`:''}</span></h2><button class="btn sm pri" onclick="editLigne()">＋ Ligne</button></div>
     <div class="mut" style="font-size:12px;margin:4px 0 6px">Câble qui part du tableau et va droit à l'appareil, sans boîte : lave-linge, four, plaque…</div>
     ${orph.length?`<button class="btn" style="width:100%;margin:4px 0 8px;border-color:var(--warn)" onclick="creerLignesManquantes()">⚡ Créer ${orph.length>1?'les '+orph.length+' lignes':'la ligne'} des disjoncteurs déjà posés : ${orph.map(d=>esc(d.label||d.ref)).join(', ')}</button>`:''}
-    ${L.filter(l=>l.usage!=='split'||!L.some(x=>x.id===l.parent)).map(l=>carteLigne(l)+splitsDe(l.id).map(carteLigne).join('')+(l.usage==='pac'?`<button class="cplus" style="border:none;padding:6px 0 10px 40px;text-align:left" onclick="nouveauSplit('${l.id}')">＋ Split (unité intérieure)</button>`:'')).join('')||'<div class="vide" style="padding:10px 0">Aucune ligne directe pour l\'instant.</div>'}
+    ${L.length?`<div class="seg" style="margin:6px 0 4px"><button class="${ui.lvue!=='liste'?'on':''}" onclick="ui.lvue='schema';rendre()">🖼 Schéma</button><button class="${ui.lvue==='liste'?'on':''}" onclick="ui.lvue='liste';rendre()">☰ Liste</button></div>`:''}
+    ${L.length&&ui.lvue!=='liste'?`<div class="svgwrap" style="margin:6px 0">${svgLignes()}</div><div class="mut" style="font-size:11px">Touche une ligne pour la régler. ${L.some(l=>l.usage==='pac')?`<button class="btn sm" style="margin-left:4px" onclick="nouveauSplit('${(L.find(l=>l.usage==='pac')||{}).id}')">＋ Split</button>`:''}</div>`:L.filter(l=>l.usage!=='split'||!L.some(x=>x.id===l.parent)).map(l=>carteLigne(l)+splitsDe(l.id).map(carteLigne).join('')+(l.usage==='pac'?`<button class="cplus" style="border:none;padding:6px 0 10px 40px;text-align:left" onclick="nouveauSplit('${l.id}')">＋ Split (unité intérieure)</button>`:'')).join('')||'<div class="vide" style="padding:10px 0">Aucune ligne directe pour l\'instant.</div>'}
     ${manquent.length?`<div class="pkh" style="margin-top:10px">Ajout rapide <span class="mut">(disjoncteur créé tout seul)</span></div><div class="row" style="gap:5px;flex-wrap:wrap">${manquent.map(k=>`<button class="pchip" onclick="editLigne('',{usage:'${k}'})">＋ ${USAGES[k].n}</button>`).join('')}</div>`:''}
     ${L.length?`<div class="row" style="gap:6px;margin-top:10px"><button class="btn sm" onclick="listeTirage('_lignes')">📋 Liste de tirage</button></div>`:''}</div>`;}
 function editLigne(id,pre={}){const l=id?lignesD().find(x=>x.id===id):null;
@@ -1507,6 +1532,7 @@ function vChantier(){
   return `<h2 style="margin:0 0 10px">✅ Chantier</h2>
     <div class="seg" style="margin-bottom:10px">${Object.entries(CH_ET).map(([k,v])=>`<button class="${k===et?'on':''}" onclick="ui.chEt='${k}';ui.chPc='';ui.chSel=new Set();rendre()">${v[1]} · ${cpt[k]}</button>`).join('')}</div>
     ${pcs.length>1?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="pchip${pf?'':' on'}" onclick="ui.chPc='';rendre()">Tout</button>${pcs.map(p=>`<button class="pchip${p===pf?' on':''}" onclick="ui.chPc=this.dataset.p;rendre()" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>`:''}
+    ${lignesD().length?`<details class="card" style="padding:10px 12px"${ui.chSch?' open':''} ontoggle="ui.chSch=this.open"><summary><b>🖼 Schéma des lignes directes et de la PAC</b></summary><div class="svgwrap" style="margin-top:8px">${svgLignes()}</div></details>`:''}
     ${L.length?Object.entries(grp).map(([g,xs])=>`<div class="sh2">${esc(g)} <span class="mut">· ${xs.length}</span></div><div class="card" style="padding:0">${xs.map(ligne).join('')}</div>`).join('')
       :`<div class="card vide">${et==='prevu'?(cpt.fait&&!cpt.prevu&&!cpt.tire?'Tout est noté « fait ».<br>Pour préparer le chantier, passe une boîte ou un circuit en « prévu » (bouton 📐 dans la boîte) : tout ce qui reste à tirer s\'affichera ici.':'Rien à tirer. 👍'):et==='tire'?'Rien en attente de raccordement.':'Rien de fait pour l\'instant.'}</div>`}
     <div class="barbas">${L.length?`<button class="btn" onclick="toutCocher()">Tout</button>`:''}<button class="btn ${sel.size?'ok':''} f1" ${sel.size?'':'disabled'} onclick="validerChantier()">${sel.size?`${C[0]} Marquer ${sel.size} comme ${C[2]}`:'Coche ce qui est '+(et==='prevu'?'tiré':et==='tire'?'raccordé':'à refaire')}</button><button class="btn" onclick="listeTirage()">🖨</button></div>`;
@@ -2020,7 +2046,7 @@ function listeTirage(bid){
   const bx=bid==='_lignes'?[]:bid?[boite(bid)]:S.boites,avecL=(!bid||bid==='_lignes')&&lignesD().length;
   let ov=document.getElementById('export');if(ov)ov.remove();ov=document.createElement('div');ov.id='export';
   const blocL=()=>{const L=lignesD(),nf=L.filter(l=>l.etat==='fait').length;
-    return `<section class="pg"><h2 style="margin:0 0 6px">🔌 Lignes directes (tableau → appareil) <small style="font-weight:400;color:#666">· ${nf}/${L.length} faites</small></h2>
+    return `<section class="pg"><h2 style="margin:0 0 6px">🔌 Lignes directes (tableau → appareil) <small style="font-weight:400;color:#666">· ${nf}/${L.length} faites</small></h2><div style="max-width:150mm;margin:0 0 4mm">${svgLignes(true)}</div>
       <table><thead><tr><th>✓</th><th>Tableau</th><th>Appareil</th><th>Pièce</th><th>Câble</th><th>Long.</th><th class="noprint">État</th></tr></thead><tbody>
       ${L.map(l=>{const et=l.etat||'prevu',d=disj(l.disjId);return `<tr class="t-${et}"><td style="font-size:14pt">${et==='fait'?'☑':'☐'}</td><td>${l.usage==='split'?'❄️ UE '+esc(lignesD().find(x=>x.id===l.parent)?.nom||''):`<b>${d?d.ref:'?'}</b> ${d?esc(d.calibre||'')+' A':''}`}</td><td>${icoU(l.usage)} ${esc(l.nom||UL(l.usage).lab)}</td><td>${esc(l.piece||'')}</td><td>${esc(l.cable||'')}</td><td>${l.longueur?esc(l.longueur)+' m':''}</td>
         <td class="noprint">${['prevu','tire','fait'].map(k=>`<button class="pchip${k===et?' on':''}" style="font-size:11px;padding:3px 7px" onclick="lignesD().find(x=>x.id==='${l.id}').etat='${k}';save();listeTirage(${bid?`'${bid}'`:''})">${ETATS[k]}</button>`).join(' ')}</td></tr>`;}).join('')}</tbody></table></section>`;};
@@ -2945,7 +2971,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-14.7';
+const APP_VERSION='2026-12-14.8';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
