@@ -1154,8 +1154,8 @@ const USAGES={
   chauffeeau:{n:'♨️ Chauffe-eau',cal:'20',sec:'2,5',lab:'Chauffe-eau'},
   volets:{n:'🪟 Volets roulants',cal:'16',sec:'1,5',lab:'Volets roulants'},
   vmc:{n:'🌬️ VMC',cal:'2',sec:'1,5',lab:'VMC'},
-  pac:{n:'❄️ PAC / clim',cal:'20',sec:'2,5',diff:'A',lab:'PAC air-air',note:'Calibre et section : ceux de la notice de l\'unité extérieure. Interrupteur de proximité (sectionneur) près de l\'unité extérieure.'},
-  ve:{n:'🚗 Recharge véhicule',cal:'20',sec:'2,5',diff:'F',oblig:1,lab:'Recharge véhicule électrique'}
+  pac:{n:'❄️ PAC / clim',cal:'20',sec:'2,5',diff:'F',lab:'PAC air-air',note:'Équipement à variateur : la NF C 15-100 de 2024 prévoit un différentiel type F (voir aussi la notice). Calibre et section : ceux de la notice de l\'unité extérieure. Interrupteur de proximité (sectionneur) près de l\'unité extérieure.'},
+  ve:{n:'🚗 Recharge véhicule',cal:'20',sec:'2,5',diff:'A',oblig:1,lab:'Recharge véhicule électrique',note:'Circuit dédié, différentiel type A ou F en monophasé (B en triphasé), selon la borne.'}
 };
 const DIFF_OK={A:['A','F','B'],F:['F','B'],B:['B']};
 // le différentiel qui protège la position i d'une rangée = le dernier différentiel placé avant
@@ -2978,7 +2978,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-14.11';
+const APP_VERSION='2026-12-14.12';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
