@@ -43,6 +43,33 @@ h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 .mod .lab{font-size:11px;font-weight:600;line-height:1.2;min-height:27px;padding:0 4px;color:#1e293b;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .mod .use{font-size:10px;font-weight:700;margin:4px 5px 0;border-radius:5px;padding:2px 3px;background:#dcfce7;color:#14532d}
 .mod .use.bp{background:#ede9fe;color:#4c1d95}.mod .use.vide{background:#fee2e2;color:#7f1d1d}
+/* raccordement au tableau + lignes directes */
+.pdj{display:inline-flex;flex-direction:column;align-items:center;flex:none;min-width:50px;background:#fff;color:#0f172a;border-radius:6px;overflow:hidden;box-shadow:0 2px 0 #cbd5e1;line-height:1.1;padding-bottom:3px}
+.pdj b{display:block;width:100%;text-align:center;font-size:10px;font-weight:800;color:#fff;background:#2563eb;padding:2px 4px}.pdj.tele b{background:#7c3aed}.pdj.gen b{background:#dc2626}.pdj.diff b{background:#ca8a04}.pdj.vide b{background:#64748b}
+.pdj i{font-style:normal;font-size:14px;font-weight:900;padding:2px 4px 0}.pdj.vide i{font-size:10px;font-weight:700;color:#64748b}
+.racc{display:flex;align-items:center;gap:0;width:100%;margin-top:6px;padding:6px;border-radius:10px;border:1px solid rgba(90,200,216,.4);background:rgba(90,200,216,.07);color:var(--txt);text-align:left}
+.racc.manque{border:1px dashed var(--warn);background:rgba(245,169,91,.08)}
+.racc .rl{width:26px;height:6px;flex:none;margin:0 6px 0 0;border-radius:3px;background:linear-gradient(#a0522d 0 33%,#3b82f6 33% 66%,#22c55e 66%)}.racc.manque .rl{opacity:.35}
+.racc .rt{display:flex;flex-direction:column;min-width:0}.racc .rt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.racc .rt small{font-size:11px;color:var(--mut)}
+.pkh{font-size:12px;font-weight:800;color:var(--txt);margin:10px 0 5px}
+.pkrail{display:flex;gap:5px;overflow-x:auto;padding:8px;border-radius:10px;background:linear-gradient(#0e1628 0 calc(50% - 7px),#9aa6b8 calc(50% - 7px) calc(50% + 7px),#0e1628 calc(50% + 7px));border:1px solid var(--line)}
+.pkm{flex:none;width:76px;display:flex;flex-direction:column;align-items:center;background:#fff;color:#0f172a;border:2px solid transparent;border-radius:7px;padding:0 0 5px;overflow:hidden;box-shadow:0 2px 0 #cbd5e1}
+.pkm .bd{width:100%;font-size:9px;font-weight:800;color:#fff;background:#2563eb;padding:2px 0}.pkm.tele .bd{background:#7c3aed}.pkm.gen .bd{background:#dc2626}.pkm.diff .bd{background:#ca8a04}
+.pkm b{font-size:11px;margin-top:3px}.pkm .c{font-size:17px;font-weight:900;line-height:1.1}.pkm .l{font-size:10px;font-weight:600;line-height:1.15;height:23px;overflow:hidden;padding:0 3px}
+.pkm .n{font-size:9px;font-weight:800;margin-top:3px;border-radius:5px;padding:1px 5px;background:#dcfce7;color:#14532d}.pkm .n.z{background:#e0f2fe;color:#075985}
+.pkm.diff .c,.pkm.gen .c{font-size:11px;padding:3px 2px 0;word-break:break-all}.pkm.on{border-color:var(--acc);box-shadow:0 0 0 3px rgba(90,200,216,.5)}.pkm:disabled{opacity:.35}
+.ldir{display:flex;align-items:center;gap:6px;padding:10px 2px;border-top:1px solid var(--line);cursor:pointer}
+.lcab{flex:1;min-width:46px;position:relative;height:30px;display:flex;align-items:center;justify-content:center}
+.lcab::before{content:'';position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;border-radius:4px;background:linear-gradient(#a0522d 0 33%,#3b82f6 33% 66%,#22c55e 66%)}
+.lcab.prevu::before{opacity:.55;-webkit-mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 14px);mask:repeating-linear-gradient(90deg,#000 0 9px,transparent 9px 14px)}
+.lcab span{position:relative;background:var(--bg2);padding:1px 6px;border-radius:6px;font-size:11px;font-weight:700;border:1px solid var(--line);white-space:nowrap}
+.lapp{display:flex;align-items:center;gap:6px;min-width:0;max-width:48%}.lapp .ic{font-size:26px;flex:none}
+.lapp .tx{display:flex;flex-direction:column;min-width:0}.lapp b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lapp small{font-size:11px;color:var(--mut);display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.lprev{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px 8px 8px}
+.dep{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.dlst{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.dch{font-size:11px;font-weight:700;border:1px solid var(--line);background:var(--bg3);color:var(--txt);border-radius:8px;padding:3px 7px}.dch small{font-weight:400;color:var(--mut)}
+.dch.ld{border-color:rgba(160,82,45,.7)}.dch.tl{border-color:#7c3aed}
+.ddiff{font-size:11px;font-weight:800;color:#facc15;padding:6px 0 2px;border-top:1px solid var(--line)}
 .leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--txt);margin:2px 0 12px}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 /* Boîtes */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
@@ -1079,15 +1106,16 @@ function vTableau(){
     const occ=rg.disj.reduce((a,d)=>a+largeurMod(d),0);
     h+=`<div class="card"><div class="row sb"><b>Rangée ${ri+1} <span class="cf ${occ>cap?'err':'ok'}" style="font-size:11px">${occ}/${cap} modules</span></b><div class="row"><button class="btn sm pri" onclick="editDisj('${rg.id}')">+ Module</button>${t.rangees.length>1?`<button class="btn sm dan" onclick="supprRangee('${rg.id}')">✕</button>`:''}</div></div><div class="rail">`;
     if(!rg.disj.length)h+='<div class="mut" style="padding:8px 0">Aucun module.</div>';
-    rg.disj.forEach((d,di)=>{const u=usagesDisj(d.id).length,ty=DTYPES[d.type]?d.type:'disj';
+    rg.disj.forEach((d,di)=>{const u=usagesDisj(d.id).length,nl=lignesDuDisj(d.id).length,ty=DTYPES[d.type]?d.type:'disj';
       const bande={disj:'DISJ.',diff:'DIFF.',tele:'TÉLÉRUPT.',gen:'GÉNÉRAL'}[ty];
-      const cal=ty==='tele'?(d.calibre?esc(d.calibre)+'A':'TL'):esc(d.calibre||'?')+(ty==='diff'?'':'A');
+      const cal=ty==='tele'?(d.calibre?esc(d.calibre)+'A':'TL'):esc(d.calibre||'?')+(ty==='diff'||/[a-z]$/i.test(d.calibre||'')?'':'A');
       const nbBp=ty==='tele'?nbPoussoirs(d):0;
       h+=`<div class="mod ${ty}" style="flex-grow:${largeurMod(d)}" onclick="editDisj('${rg.id}','${d.id}')"><div class="bande">${bande}</div><div class="man${d.etat==='off'?' off':''}"><i></i></div>${badgeConf(conf,d)}<div class="ref">R${ri+1}-D${di+1}</div><div class="cal"${(d.calibre||'').length>5?' style="font-size:14px;padding-top:4px"':''}>${cal}</div><div class="lab">${esc(d.label||'—')}</div>`
         +(ty==='tele'?`<div class="use bp">🔘 ${nbBp} poussoir${nbBp>1?'s':''}</div>`+(d.protId&&disj(d.protId)?`<div class="use">⚡ via ${disj(d.protId).ref}</div>`:'<div class="use vide">protection ?</div>'):'')
-        +(u?`<div class="use">${u} départ${u>1?'s':''}</div>`:'')+(ty!=='diff'&&ty!=='gen'?`<button class="suiv" onclick="event.stopPropagation();suivreCourant('${d.id}')">⚡ suivre</button>`:'')+`</div>`;});
+        +(u||nl?`<div class="use">${u?'📦 '+u:''}${u&&nl?' · ':''}${nl?lignesDuDisj(d.id).map(l=>icoU(l.usage)).join(''):''}</div>`:(ty==='disj'?`<div class="use vide" onclick="event.stopPropagation();raccorderDisj('${d.id}')">＋ raccorder</div>`:''))+(ty!=='diff'&&ty!=='gen'?`<button class="suiv" onclick="event.stopPropagation();suivreCourant('${d.id}')">⚡ suivre</button>`:'')+`</div>`;});
     h+='</div></div>';
   });
+  h+=vLignes()+vDeparts();
   return h+`<div class="mut">Repère automatique : <b>R1-D5</b> = 5e module de la 1re rangée. Relie ensuite les arrivées de tes boîtes à ces disjoncteurs.</div>`;
 }
 /* Télérupteur : module du tableau, protégé par un disjoncteur, commandé par des boutons
@@ -1145,7 +1173,8 @@ function editDisj(rid,did){
       <label>Poussoirs non placés sur un plan</label><input name="bplib" type="number" min="0" inputmode="numeric" value="${esc(d?.bpLibres||'')}" placeholder="0">
       <div class="mut" style="margin-top:6px">Pour l'éclairage commandé, choisis ensuite ce télérupteur comme arrivée dans la boîte du point lumineux.</div>
     </div>
-    ${u.length?`<div class="card" style="margin-top:12px"><b>Alimente</b>${u.map(({b,e})=>`<div class="chain">🧰 ${esc(b.nom)} · entrée ${numEntree(b,e)}${e.label?' — '+esc(e.label):''}</div>`).join('')}</div>`:''}`,
+    ${u.length||(d&&lignesDuDisj(d.id).length)?`<div class="card" style="margin-top:12px"><b>Alimente</b>${u.map(({b,e})=>`<div class="chain">🧰 ${esc(b.nom)} · entrée ${numEntree(b,e)}${e.label?' — '+esc(e.label):''}</div>`).join('')}${(d?lignesDuDisj(d.id):[]).map(l=>`<div class="chain">${icoU(l.usage)} Ligne directe — ${esc(l.nom||UL(l.usage).lab)}${l.piece?' · '+esc(l.piece):''} (${esc(l.cable||'')})</div>`).join('')}</div>`:''}
+    ${d&&d.type!=='diff'&&d.type!=='tele'?`<button type="button" class="btn" style="width:100%;margin-top:8px" onclick="fermerFeuille();raccorderDisj('${d.id}')">🔌 Raccorder une ligne à ce module</button>`:''}`,
   {ok:f=>{const x={type:val(f,'type'),calibre:val(f,'cal'),label:val(f,'lab'),modules:+val(f,'mods')||'',typeDiff:val(f,'tdiff'),usage:val(f,'usage')};
      // contrôle : bon différentiel pour ce circuit (bloquant pour lave-linge, cuisson, recharge VE)
      const rg2=S.tableau.rangees.find(r=>r.id===val(f,'rang'))||rg,pos=d&&rg2===rg?rg.disj.indexOf(d):rg2.disj.length;
@@ -1159,7 +1188,7 @@ function editDisj(rid,did){
      if(x.type==='tele'){x.protId=val(f,'prot');x.bp=[...f.querySelectorAll('[data-bp]:checked')].map(c=>c.dataset.bp);x.bpLibres=+val(f,'bplib')||0;}
      else{x.protId='';x.bp=[];x.bpLibres=0;}
      if(d){Object.assign(d,x);if(rg2!==rg){rg.disj=rg.disj.filter(y=>y!==d);rg2.disj.push(d);}}else rg2.disj.push({id:uid(),...x});},
-   suppr:d?()=>{rg.disj=rg.disj.filter(x=>x!==d);S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.disjId===d.id)e.dest={};}));tousDisj().forEach(x=>{if(x.protId===d.id){const o=S.tableau.rangees.flatMap(r=>r.disj).find(y=>y.id===x.id);if(o)o.protId='';}});}:null});
+   suppr:d?()=>{rg.disj=rg.disj.filter(x=>x!==d);lignesD().forEach(l=>{if(l.disjId===d.id)l.disjId='';});S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.disjId===d.id)e.dest={};}));tousDisj().forEach(x=>{if(x.protId===d.id){const o=S.tableau.rangees.flatMap(r=>r.disj).find(y=>y.id===x.id);if(o)o.protId='';}});}:null});
   const maj=()=>{const t=f.querySelector('#dtype').value;f.querySelector('#ztele').style.display=t==='tele'?'block':'none';f.querySelector('#zdiff').style.visibility=t==='diff'?'visible':'hidden';f.querySelector('#lcal').textContent=t==='tele'?'Calibre (facultatif)':'Calibre';};
   f.querySelector('#dtype').onchange=maj;maj();
   const note=()=>{const u=val(f,'usage'),U=USAGES[u],z=f.querySelector('#unote');if(!U){z.textContent='';return;}
@@ -1172,7 +1201,132 @@ function editDisj(rid,did){
   f.querySelector('[name=rang]').onchange=()=>{f._averti=0;note();};note();
 }
 function supprRangee(id){const rg=S.tableau.rangees.find(r=>r.id===id);if(!confirm('Supprimer la rangée et ses '+rg.disj.length+' module(s) ?'))return;
-  const ids=rg.disj.map(d=>d.id);S.boites.forEach(b=>b.entrees.forEach(e=>{if(ids.includes(e.dest?.disjId))e.dest={};}));S.tableau.rangees=S.tableau.rangees.filter(r=>r!==rg);save();rendre();}
+  const ids=rg.disj.map(d=>d.id);lignesD().forEach(l=>{if(ids.includes(l.disjId))l.disjId='';});S.boites.forEach(b=>b.entrees.forEach(e=>{if(ids.includes(e.dest?.disjId))e.dest={};}));S.tableau.rangees=S.tableau.rangees.filter(r=>r!==rg);save();rendre();}
+
+/* ══ LIGNES DIRECTES (tableau → appareil, sans boîte) + RACCORDEMENT VISUEL AU TABLEAU ══ */
+const DIRECT=['lavelinge','lavevaisselle','sechelinge','four','cuisson','frigo','chauffeeau','vmc','ve','volets'];
+const lignesD=()=>S.lignes||(S.lignes=[]);
+const UL=k=>USAGES[k]||{n:'🔌 Autre appareil',cal:'20',sec:'2,5',lab:'Appareil'};
+const icoU=k=>UL(k).n.split(' ')[0];
+const cableDe=k=>'3G'+UL(k).sec;
+const CABLES_L=['3G1,5','3G2,5','3G4','3G6','3G10','5G1,5','5G2,5','5G6','5G10'];
+const lignesDuDisj=id=>lignesD().filter(l=>l.disjId===id);
+function piecesNoms(){const s=new Set();S.boites.forEach(b=>(b.pieces||[]).forEach(p=>s.add(p.nom)));lignesD().forEach(l=>{if(l.piece)s.add(l.piece);});return [...s].sort();}
+function posDisj(id){for(const rg of S.tableau.rangees){const i=rg.disj.findIndex(d=>d.id===id);if(i>=0)return{rg,i};}return null;}
+// où poser un nouveau disjoncteur : une rangée dont le différentiel convient, avec de la place
+function rangeePour(u){const cap=+S.tableau.modulesParRangee||13,rs=S.tableau.rangees,occ=rg=>rg.disj.reduce((a,d)=>a+largeurMod(d),0);
+  return rs.find(rg=>!controleDiff(rg,rg.disj.length,u)&&diffAvant(rg,rg.disj.length)&&occ(rg)<cap)||rs.find(rg=>!controleDiff(rg,rg.disj.length,u)&&diffAvant(rg,rg.disj.length))||(UL(u).diff?null:rs.find(rg=>!controleDiff(rg,rg.disj.length,u)))||null;}
+function creerDisjPour(u,label){const U=UL(u);let rg=rangeePour(u),warn='';
+  if(!rg){if(U.oblig)return{err:`Il faut d'abord un différentiel 30 mA de type ${U.diff} au tableau pour ${U.lab.toLowerCase()} (obligatoire). Ajoute-le dans une rangée, puis recommence.`};
+    rg=S.tableau.rangees.find(r=>diffAvant(r,r.disj.length))||S.tableau.rangees[0];warn=U.diff?`⚠ Pas de différentiel type ${U.diff} au tableau : ${U.lab} posé en attendant sur la rangée ${S.tableau.rangees.indexOf(rg)+1}`:'';}
+  const d={id:uid(),type:'disj',calibre:U.cal,label:label||U.lab,usage:USAGES[u]?u:'',modules:'',typeDiff:'AC',protId:'',bp:[],bpLibres:0};rg.disj.push(d);return{d,warn};}
+// petit module dessiné (repère + calibre), utilisé partout où on montre un raccordement
+function puceDisj(d){if(!d)return '<span class="pdj vide"><b>?</b><i>tableau</i></span>';const ty=DTYPES[d.type]?d.type:'disj';
+  return `<span class="pdj ${ty}"><b>${d.ref}</b><i>${esc(d.calibre||(ty==='tele'?'TL':'?'))}${d.calibre&&ty!=='diff'&&ty!=='tele'&&!/a$/i.test(d.calibre)?' A':''}</i></span>`;}
+// Feuille « choisir au tableau » : le tableau dessiné, on touche le module. Ou on en crée un en 1 toucher.
+function choisirDisj({titre='⚡ D\'où vient le courant ?',types=['disj','gen','tele'],cur='',usage='',label=''},cb){
+  const corps=`<div class="mut" style="font-size:12px;margin-bottom:8px">Touche le module du tableau qui alimente cette ligne.</div>`
+   +S.tableau.rangees.map((rg,ri)=>{const df=diffAvant(rg,rg.disj.length);
+     return `<div class="pkh">Rangée ${ri+1}${df?` <span class="mut">· diff. ${esc(df.calibre||'')} type ${df.typeDiff||'AC'}</span>`:''}</div><div class="pkrail">${rg.disj.map((d0,di)=>{const d={...d0,ref:'R'+(ri+1)+'-D'+(di+1)},ty=DTYPES[d.type]?d.type:'disj',ok=types.includes(ty),n=usagesDisj(d.id).length+lignesDuDisj(d.id).length;
+       return `<button type="button" class="pkm ${ty}${d.id===cur?' on':''}" ${ok?`data-d="${d.id}"`:'disabled'}><span class="bd">${{disj:'DISJ',diff:'DIFF',tele:'TL',gen:'GÉN'}[ty]}</span><b>${d.ref}</b><span class="c">${esc(d.calibre||'')}${d.calibre&&ty!=='diff'&&ty!=='tele'&&!/a$/i.test(d.calibre)?' A':''}</span><span class="l">${esc(d.label||'—')}</span>${ok?`<span class="n${n?'':' z'}">${d.id===cur?'✓ choisi':n?n+' départ'+(n>1?'s':''):'libre'}</span>`:''}</button>`;}).join('')||'<span class="mut" style="padding:8px">vide</span>'}</div>`;}).join('')
+   +`<div class="pkh" style="margin-top:14px">＋ Ou un nouveau disjoncteur <span class="mut">(posé tout seul sur la bonne rangée)</span></div><div class="row" style="gap:5px;flex-wrap:wrap">${Object.entries(USAGES).map(([k,U])=>`<button type="button" class="pchip${k===usage?' on':''}" data-nu="${k}" style="font-size:12px;padding:6px 9px">${U.n} <small class="mut">${U.cal} A</small></button>`).join('')}</div>
+   <div id="pkerr" class="cfl err" style="display:none;border:1px solid #f87171;border-radius:8px;padding:8px;margin-top:8px"></div>`
+   +(cur?`<button type="button" class="btn dan" data-off style="width:100%;margin-top:12px">Débrancher du tableau</button>`:'');
+  const f=feuille(titre,corps,{});
+  f.querySelectorAll('[data-d]').forEach(bt=>bt.onclick=()=>{fermerFeuille();cb(bt.dataset.d);});
+  f.querySelectorAll('[data-nu]').forEach(bt=>bt.onclick=()=>{const r=creerDisjPour(bt.dataset.nu,label);
+    if(r.err){const z=f.querySelector('#pkerr');z.style.display='block';z.textContent='⛔ '+r.err;return;}
+    fermerFeuille();toast(r.warn||('🗄️ '+disj(r.d.id).ref+' '+(r.d.label||'')+' ajouté au tableau'));cb(r.d.id);});
+  const off=f.querySelector('[data-off]');if(off)off.onclick=()=>{fermerFeuille();cb('');};
+}
+function boutonRacc(b,e){const d=e.dest?.type==='tableau'?disj(e.dest.disjId):null;
+  return `<button class="racc${d?'':' manque'}" onclick="raccorderArrivee('${b.id}','${e.id}')">${puceDisj(d)}<span class="rl"></span><span class="rt">${d?`<b>${esc(d.label||'Disjoncteur')}</b><small>tableau ${d.ref} · changer ▸</small>`:'<b>⚠ Pas raccordé au tableau</b><small>Touche pour choisir le disjoncteur</small>'}</span></button>`;}
+function raccorderArrivee(bid,eid){const b=boite(bid),e=entree(b,eid),cur=e.dest?.type==='tableau'?e.dest.disjId:'';
+  choisirDisj({cur,titre:'⚡ '+esc(e.label||'Arrivée')+' : d\'où vient le courant ?'},id=>{delierBoite(b,e);e.dest=id?{type:'tableau',disjId:id}:{};recalculerCablage(b);save();rendre();});}
+// Un disjoncteur sans rien derrière : on choisit ce qu'il alimente
+function raccorderDisj(did){const d=disj(did);if(!d)return;
+  const libres=[];S.boites.forEach(b=>elementsTries(b).forEach(x=>{if(devinerFonction(x.e)==='arrivee'&&!x.e.dest?.type)libres.push({b,e:x.e,n:x.n});}));
+  const f=feuille('🗄️ '+d.ref+' · '+esc(d.label||'Disjoncteur')+' : alimente…',`
+    <button type="button" class="btn pri" data-l style="width:100%;padding:12px">🔌 Une ligne directe vers un appareil</button>
+    ${libres.length?`<div class="pkh" style="margin-top:12px">⚡ Une arrivée de boîte pas encore raccordée</div>${libres.map((x,i)=>`<button type="button" class="btn" data-a="${i}" style="width:100%;text-align:left;margin-bottom:5px">📦 ${esc(x.b.nom)} · n°${x.n} ${esc(x.e.label||'Arrivée')}</button>`).join('')}`:''}
+    ${S.boites.length?`<div class="pkh" style="margin-top:12px">＋ Une nouvelle arrivée dans la boîte…</div>${S.boites.map(b=>`<button type="button" class="btn" data-b="${b.id}" style="width:100%;text-align:left;margin-bottom:5px">📦 ${esc(b.nom)}</button>`).join('')}`:''}`,{});
+  f.querySelector('[data-l]').onclick=()=>{fermerFeuille();editLigne('',{disjId:did});};
+  f.querySelectorAll('[data-a]').forEach(bt=>bt.onclick=()=>{const x=libres[+bt.dataset.a];x.e.dest={type:'tableau',disjId:did};recalculerCablage(x.b);fermerFeuille();save();rendre();toast('⚡ '+d.ref+' → '+x.b.nom);});
+  f.querySelectorAll('[data-b]').forEach(bt=>bt.onclick=()=>{const b=boite(bt.dataset.b);ajouterElement._silence=true;let e;try{e=ajouterElement(b.id,'arrivee','','');}finally{ajouterElement._silence=false;}
+    if(!e)return;e.dest={type:'tableau',disjId:did};if(d.label)e.label=d.label;recalculerCablage(b);fermerFeuille();save();rendre();toast('⚡ Arrivée « '+e.label+' » créée dans '+b.nom);});
+}
+function carteLigne(l){const d=disj(l.disjId),U=UL(l.usage),et=l.etat||'prevu';
+  return `<div class="ldir" onclick="editLigne('${l.id}')">${puceDisj(d)}<div class="lcab ${et}"><span>${esc(l.cable||cableDe(l.usage))}${l.longueur?' · '+esc(l.longueur)+' m':''}</span></div>
+    <div class="lapp"><span class="ic">${icoU(l.usage)}</span><span class="tx"><b>${esc(l.nom||U.lab)}</b><small>${l.piece?esc(l.piece):'<span class="warn">pièce ?</span>'} <button class="etat-p ${et}" onclick="event.stopPropagation();cyclerLigne('${l.id}')">${ETATS[et]}</button></small></span></div></div>`;}
+function cyclerLigne(id){const l=lignesD().find(x=>x.id===id);if(!l)return;l.etat={prevu:'tire',tire:'fait',fait:'prevu'}[l.etat||'prevu'];save();rendre();}
+function creerLignesManquantes(){const ds=tousDisj().filter(d=>DIRECT.includes(usageDe(d))&&!usagesDisj(d.id).length&&!lignesDuDisj(d.id).length);
+  ds.forEach(d=>{const u=usageDe(d);lignesD().push({id:uid(),usage:u,nom:d.label||UL(u).lab,piece:'',disjId:d.id,cable:cableDe(u),longueur:'',etat:'prevu',ajout:Date.now()});});
+  save();rendre();toast('🔌 '+ds.length+' ligne'+(ds.length>1?'s':'')+' directe'+(ds.length>1?'s':'')+' créée'+(ds.length>1?'s':'')+' : ajoute la pièce et la longueur');}
+function vLignes(){const L=lignesD();
+  const manquent=['lavelinge','lavevaisselle','four','cuisson','sechelinge','frigo','chauffeeau'].filter(k=>!L.some(l=>l.usage===k));
+  const orph=tousDisj().filter(d=>DIRECT.includes(usageDe(d))&&!usagesDisj(d.id).length&&!lignesDuDisj(d.id).length);
+  const n={prevu:0,tire:0,fait:0};L.forEach(l=>n[l.etat||'prevu']++);
+  return `<div class="card" id="lignes"><div class="row sb"><h2 style="margin:0">🔌 Lignes directes <span class="mut" style="font-size:12px;font-weight:400">${L.length?`${n.fait}/${L.length} faites`:''}</span></h2><button class="btn sm pri" onclick="editLigne()">＋ Ligne</button></div>
+    <div class="mut" style="font-size:12px;margin:4px 0 6px">Câble qui part du tableau et va droit à l'appareil, sans boîte : lave-linge, four, plaque…</div>
+    ${orph.length?`<button class="btn" style="width:100%;margin:4px 0 8px;border-color:var(--warn)" onclick="creerLignesManquantes()">⚡ Créer ${orph.length>1?'les '+orph.length+' lignes':'la ligne'} des disjoncteurs déjà posés : ${orph.map(d=>esc(d.label||d.ref)).join(', ')}</button>`:''}
+    ${L.map(carteLigne).join('')||'<div class="vide" style="padding:10px 0">Aucune ligne directe pour l\'instant.</div>'}
+    ${manquent.length?`<div class="pkh" style="margin-top:10px">Ajout rapide <span class="mut">(disjoncteur créé tout seul)</span></div><div class="row" style="gap:5px;flex-wrap:wrap">${manquent.map(k=>`<button class="pchip" onclick="editLigne('',{usage:'${k}'})">＋ ${USAGES[k].n}</button>`).join('')}</div>`:''}
+    ${L.length?`<div class="row" style="gap:6px;margin-top:10px"><button class="btn sm" onclick="listeTirage('_lignes')">📋 Liste de tirage</button></div>`:''}</div>`;}
+function editLigne(id,pre={}){const l=id?lignesD().find(x=>x.id===id):null;
+  const o={usage:'',nom:'',piece:'',disjId:'',cable:'',longueur:'',etat:'prevu',auto:!l,...(l||{}),...pre};
+  if(!o.usage&&o.disjId){const dd=disj(o.disjId);if(dd&&usageDe(dd))o.usage=usageDe(dd);}
+  if(!o.cable)o.cable=o.usage?cableDe(o.usage):'3G2,5';
+  const d=o.disjId?disj(o.disjId):null;
+  const f=feuille(l?'🔌 Ligne directe':'🔌 Nouvelle ligne directe',`
+    <div class="lprev" id="lprev"></div>
+    <label>Appareil</label><div class="row" style="gap:5px;flex-wrap:wrap">${[...DIRECT,'autre'].map(k=>`<button type="button" class="pchip${k===(o.usage||'')?' on':''}" data-u="${k}" style="font-size:12px;padding:6px 9px">${UL(k).n}</button>`).join('')}</div>
+    <div class="row" style="gap:8px"><div class="f1"><label>Nom</label><input name="nom" value="${esc(o.nom)}" placeholder="${esc(UL(o.usage).lab)}"></div>
+      <div class="f1"><label>Pièce</label><input name="piece" list="dlpieces" value="${esc(o.piece)}" placeholder="Cuisine, cellier…"><datalist id="dlpieces">${piecesNoms().map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div></div>
+    <label>Raccordé au tableau</label>
+    <button type="button" class="racc${d||o.auto?'':' manque'}" data-ch style="width:100%">${puceDisj(d||(o.auto&&o.usage?{ref:'auto',calibre:UL(o.usage).cal,type:'disj'}:null))}<span class="rl"></span><span class="rt">${d?`<b>${esc(d.label||'Disjoncteur')}</b><small>${d.ref} · changer ▸</small>`:o.auto?'<b>✨ Disjoncteur créé tout seul</b><small id="autotxt"></small><small>ou touche pour choisir un module existant ▸</small>':'<b>⚠ Choisir le disjoncteur</b><small>ou en créer un</small>'}</span></button>
+    <div class="row" style="gap:8px"><div class="f1"><label>Câble</label><select name="cable">${[...new Set([o.cable,...CABLES_L])].map(c=>`<option${c===o.cable?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
+      <div style="width:110px"><label>Longueur</label><input name="lg" inputmode="decimal" value="${esc(o.longueur)}" placeholder="m"></div></div>
+    <label>Sur le chantier</label><div class="seg" id="zet">${['prevu','tire','fait'].map(k=>`<button type="button" data-e="${k}" class="${k===o.etat?'on':''}" style="flex:1">${ETATS[k]}</button>`).join('')}</div>
+    <div id="lalerte" class="cfl err" style="display:none;border:1px solid #f87171;border-radius:8px;padding:8px;margin-top:8px"></div>`,
+  {ok:f=>{lire(f);const al=f.querySelector('#lalerte');
+     if(!o.disjId&&o.auto){const r=creerDisjPour(o.usage,o.nom||UL(o.usage).lab);if(r.err){al.style.display='block';al.textContent='⛔ '+r.err;return false;}o.disjId=r.d.id;if(r.warn)setTimeout(()=>toast(r.warn),300);}
+     else if(o.disjId){const p=posDisj(o.disjId),msg=p?controleDiff(p.rg,p.i,o.usage):'';
+       if(msg&&UL(o.usage).oblig){al.style.display='block';al.textContent='⛔ '+msg;return false;}
+       const dd=p?.rg.disj[p.i];if(dd){if(!dd.usage&&USAGES[o.usage])dd.usage=o.usage;if(!dd.label)dd.label=o.nom||UL(o.usage).lab;}}
+     const x={usage:o.usage||'autre',nom:o.nom,piece:o.piece,disjId:o.disjId,cable:o.cable,longueur:o.longueur,etat:o.etat};
+     if(l)Object.assign(l,x);else lignesD().push({id:uid(),ajout:Date.now(),...x});
+     toast('🔌 '+(x.nom||UL(x.usage).lab)+(x.piece?' · '+x.piece:'')+' → '+(disj(x.disjId)?.ref||'?'));},
+   suppr:l?()=>{S.lignes=lignesD().filter(x=>x!==l);}:null});
+  function lire(f){o.nom=val(f,'nom');o.piece=val(f,'piece');o.cable=val(f,'cable');o.longueur=val(f,'lg').replace(',','.');}
+  const apercu=()=>{const U=UL(o.usage),dd=o.disjId?disj(o.disjId):null,rg=!dd&&o.auto?rangeePour(o.usage):null;
+    const at=f.querySelector('#autotxt');if(at)at.textContent=o.usage?(rg?`${U.cal} A sur la rangée ${S.tableau.rangees.indexOf(rg)+1}${U.diff?' (diff. type '+U.diff+')':''}`:U.diff?`⚠ il faut un différentiel type ${U.diff}`:`${U.cal} A`):'choisis l\'appareil';
+    f.querySelector('#lprev').innerHTML=`<div class="ldir" style="border:none;cursor:default">${puceDisj(dd||(o.auto&&o.usage?{ref:'auto',calibre:U.cal,type:'disj'}:null))}<div class="lcab ${o.etat}"><span>${esc(val(f,'cable')||o.cable)}${val(f,'lg')?' · '+esc(val(f,'lg'))+' m':''}</span></div><div class="lapp"><span class="ic">${icoU(o.usage)}</span><span class="tx"><b>${esc(val(f,'nom')||U.lab)}</b><small>${esc(val(f,'piece')||'pièce ?')}</small></span></div></div>
+      <div class="mut" style="font-size:12px;text-align:center">${o.usage&&o.usage!=='autre'?`${U.cal} A · ${U.sec} mm²${U.diff?` · différentiel type ${U.diff} ${U.oblig?'obligatoire':'conseillé'}`:''}`:''}</div>`;
+    const p=dd?posDisj(dd.id):null,msg=p&&o.usage?controleDiff(p.rg,p.i,o.usage):'',al=f.querySelector('#lalerte');al.style.display=msg?'block':'none';al.textContent=msg?(UL(o.usage).oblig?'⛔ ':'⚠️ ')+msg:'';};
+  f.querySelectorAll('[data-u]').forEach(bt=>bt.onclick=()=>{const ancien=cableDe(o.usage);o.usage=bt.dataset.u;f.querySelectorAll('[data-u]').forEach(x=>x.classList.toggle('on',x===bt));
+    const sc=f.querySelector('[name=cable]');if(!o.usage||sc.value===ancien||!sc.value){const c=cableDe(o.usage);if(![...sc.options].some(x=>x.value===c))sc.add(new Option(c,c));sc.value=c;}
+    const nm=f.querySelector('[name=nom]');nm.placeholder=UL(o.usage).lab;apercu();});
+  f.querySelectorAll('#zet [data-e]').forEach(bt=>bt.onclick=()=>{o.etat=bt.dataset.e;f.querySelectorAll('#zet [data-e]').forEach(x=>x.classList.toggle('on',x===bt));apercu();});
+  f.querySelector('[data-ch]').onclick=()=>{lire(f);const brouillon={...o};
+    choisirDisj({cur:o.disjId,usage:o.usage,label:o.nom||UL(o.usage).lab,types:['disj','gen'],titre:'🔌 '+esc(o.nom||UL(o.usage).lab)+' : sur quel disjoncteur ?'},did=>{brouillon.disjId=did;brouillon.auto=false;
+      if(did){const dd=disj(did);if(dd&&!brouillon.usage&&usageDe(dd))brouillon.usage=usageDe(dd);}editLigne(id,brouillon);});};
+  ['nom','piece','lg','cable'].forEach(n=>{const el=f.querySelector(`[name=${n}]`);el.oninput=el.onchange=apercu;});
+  apercu();
+}
+// tableau : ce que chaque module alimente (boîtes + lignes directes)
+function departsDe(d){const r=[];
+  usagesDisj(d.id).forEach(({b,e})=>r.push(`<button class="dch" onclick="ui.tab='boites';ui.boite='${b.id}';rendre()">📦 ${esc(b.nom)} <small>n°${numEntree(b,e)}${e.label?' '+esc(tronq(e.label,18)):''}</small></button>`));
+  lignesDuDisj(d.id).forEach(l=>r.push(`<button class="dch ld" onclick="editLigne('${l.id}')">${icoU(l.usage)} ${esc(l.nom||UL(l.usage).lab)}${l.piece?' <small>'+esc(l.piece)+'</small>':''}</button>`));
+  tousDisj().filter(t=>t.type==='tele'&&t.protId===d.id).forEach(t=>r.push(`<span class="dch tl">🔘 ${t.ref} ${esc(t.label||'Télérupteur')}</span>`));
+  return r;}
+function vDeparts(){
+  return `<div class="card"><h2 style="margin:0 0 6px">🔀 Départs du tableau</h2><div class="mut" style="font-size:12px;margin-bottom:6px">Ce que chaque module alimente. Touche « Raccorder » sur un module seul.</div>`+
+   S.tableau.rangees.map((rg,ri)=>`<div class="pkh">Rangée ${ri+1}</div>`+rg.disj.map((d0,di)=>{const d={...d0,ref:'R'+(ri+1)+'-D'+(di+1)};
+     if(d.type==='diff')return `<div class="ddiff">⏚ Différentiel ${esc(d.calibre||'')} type ${d.typeDiff||'AC'}</div>`;
+     if(d.type==='gen')return '';
+     const r=departsDe(d);
+     return `<div class="dep">${puceDisj(d)}<div class="f1" style="min-width:0"><b style="font-size:13px">${esc(d.label||(d.type==='tele'?'Télérupteur':'Disjoncteur'))}</b><div class="dlst">${r.length?r.join(''):`<span class="warn" style="font-size:12px">rien de raccordé</span>`}</div></div>${d.type==='tele'?'':`<button class="btn sm${r.length?'':' pri'}" onclick="raccorderDisj('${d.id}')">${r.length?'＋':'Raccorder'}</button>`}</div>`;}).join('')).join('')+`</div>`;
+}
 
 /* ══ PLANS ═════════════════════════════════════════════════════════════════ */
 function usagesPoint(id){const r=[];S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.type==='point'&&e.dest.pointId===id)r.push({b,e});}));return r;}
@@ -1617,8 +1771,13 @@ function barrePrev(b){
     ${b.prev?'<div class="mut" style="font-size:12px;margin-top:4px">Tout ce que tu ajoutes est noté « prévu » (pointillés bleus). Sur le chantier, touche la pastille d\'un élément pour le passer à « tiré » puis « fait ».</div>':''}</div>`;
 }
 function listeTirage(bid){
-  const bx=bid?[boite(bid)]:S.boites;
+  const bx=bid==='_lignes'?[]:bid?[boite(bid)]:S.boites,avecL=(!bid||bid==='_lignes')&&lignesD().length;
   let ov=document.getElementById('export');if(ov)ov.remove();ov=document.createElement('div');ov.id='export';
+  const blocL=()=>{const L=lignesD(),nf=L.filter(l=>l.etat==='fait').length;
+    return `<section class="pg"><h2 style="margin:0 0 6px">🔌 Lignes directes (tableau → appareil) <small style="font-weight:400;color:#666">· ${nf}/${L.length} faites</small></h2>
+      <table><thead><tr><th>✓</th><th>Tableau</th><th>Appareil</th><th>Pièce</th><th>Câble</th><th>Long.</th><th class="noprint">État</th></tr></thead><tbody>
+      ${L.map(l=>{const et=l.etat||'prevu',d=disj(l.disjId);return `<tr class="t-${et}"><td style="font-size:14pt">${et==='fait'?'☑':'☐'}</td><td><b>${d?d.ref:'?'}</b> ${d?esc(d.calibre||'')+' A':''}</td><td>${icoU(l.usage)} ${esc(l.nom||UL(l.usage).lab)}</td><td>${esc(l.piece||'')}</td><td>${esc(l.cable||'')}</td><td>${l.longueur?esc(l.longueur)+' m':''}</td>
+        <td class="noprint">${['prevu','tire','fait'].map(k=>`<button class="pchip${k===et?' on':''}" style="font-size:11px;padding:3px 7px" onclick="lignesD().find(x=>x.id==='${l.id}').etat='${k}';save();listeTirage(${bid?`'${bid}'`:''})">${ETATS[k]}</button>`).join(' ')}</td></tr>`;}).join('')}</tbody></table></section>`;};
   const bloc=b=>{const els=elementsTries(b).filter(x=>devinerFonction(x.e)!=='arrivee'||true);
     const nb={prevu:0,tire:0,fait:0};els.forEach(x=>nb[x.e.etat||'fait']++);
     return `<section class="pg"><h2 style="margin:0 0 6px">📦 ${esc(b.nom)} <small style="font-weight:400;color:#666">· ${nb.fait}/${els.length} faits</small></h2>
@@ -1627,12 +1786,12 @@ function listeTirage(bid){
         return `<tr class="t-${et}"><td style="font-size:14pt">${et==='fait'?'☑':'☐'}</td><td><b>${n}</b></td><td>${FONCTIONS[f]?.[0]||''} ${esc(e.label||'')}</td><td>${esc([pc?.nom,g?.nom].filter(Boolean).join(' › '))}</td><td>${esc((e.cable||'').split(' (')[0])}</td><td>${e.longueur?esc(e.longueur)+' m':''}</td><td>${texteLien(b,e).replace(/<[^>]+>/g,'')}</td>
           <td class="noprint">${['prevu','tire','fait'].map(k=>`<button class="pchip${k===et?' on':''}" style="font-size:11px;padding:3px 7px" onclick="entree(boite('${b.id}'),'${e.id}').etat='${k}';save();listeTirage(${bid?`'${bid}'`:''})">${ETATS[k]}</button>`).join(' ')}</td></tr>`;}).join('')}</tbody></table></section>`;};
   ov.innerHTML=`<div class="exbar"><button class="btn" onclick="document.getElementById('export').remove();rendre()">✕ Fermer</button><button class="btn" onclick="validerTout(${bid?`'${bid}'`:''})">✅ Tout valider</button><span class="f1"></span><button class="btn pri" onclick="window.print()">🖨 Imprimer</button></div>
-    <div class="exdoc">${cartouche('Liste de tirage des câbles')}${bx.map(bloc).join('')}</div>`;
+    <div class="exdoc">${cartouche('Liste de tirage des câbles')}${bx.map(bloc).join('')}${avecL?blocL():''}</div>`;
   document.body.appendChild(ov);
 }
-function validerTout(bid){const bx=bid?[boite(bid)]:S.boites;const n=bx.reduce((a,b)=>a+b.entrees.filter(e=>estUtilisee(e)&&(e.etat||'fait')!=='fait').length,0);
+function validerTout(bid){const bx=bid==='_lignes'?[]:bid?[boite(bid)]:S.boites,LL=!bid||bid==='_lignes'?lignesD():[];const n=bx.reduce((a,b)=>a+b.entrees.filter(e=>estUtilisee(e)&&(e.etat||'fait')!=='fait').length,0)+LL.filter(l=>l.etat!=='fait').length;
   if(!n){toast('Tout est déjà validé');return;}if(!confirm('Passer les '+n+' éléments prévus / tirés en « fait » ?'))return;
-  bx.forEach(b=>{b.entrees.forEach(e=>{if(estUtilisee(e))e.etat='fait';});b.prev=false;});save();listeTirage(bid);toast('✅ Câblage validé');}
+  bx.forEach(b=>{b.entrees.forEach(e=>{if(estUtilisee(e))e.etat='fait';});b.prev=false;});LL.forEach(l=>l.etat='fait');save();listeTirage(bid);toast('✅ Câblage validé');}
 
 /* ══ MAISONS : choisir, dupliquer une installation complète, renommer ══════════════ */
 function barreMaisons(){
@@ -1753,6 +1912,8 @@ function chargeDisj(did){
     b.entrees.filter(e=>estUtilisee(e)&&fn(e)==='rettl'&&e.dest?.type==='tableau'&&(tlsProteges.includes(e.dest.disjId)||e.dest.disjId===did&&false)).forEach(rt=>{
       b.entrees.filter(l=>estUtilisee(l)&&l.cmd===rt.id&&fn(l)==='lampe').forEach(l=>{if(!r.lampes.some(x=>x.e===l))ajout(l);});});
   });
+  // lignes directes (tableau → appareil)
+  lignesDuDisj(did).forEach(l=>{r.autres.push({ligne:l});const m=(l.cable||'').match(/G\s*([\d,]+)/);if(m)r.sections.add(m[1]);if(l.piece)r.pieces.add(l.piece);});
   return r;
 }
 const calNum=d=>parseFloat(String(d.calibre||'').replace(',','.'))||0;
@@ -1768,7 +1929,7 @@ function conformite(){
       if(!diffCourant)ajoute(d,'err','Aucun différentiel 30 mA avant ce disjoncteur dans la rangée');
       const ch=chargeDisj(d.id),cal=calNum(d),lab=(d.label||'').toLowerCase();
       const nL=ch.lampes.length,nP=ch.prises.length,secs=[...ch.sections].map(x=>parseFloat(x.replace(',','.')));
-      if(!nL&&!nP&&!ch.volets.length&&!ch.autres.length&&!usagesDisj(d.id).length)ajoute(d,'info','Rien de relié à ce disjoncteur pour l\'instant');
+      if(!nL&&!nP&&!ch.volets.length&&!ch.autres.length&&!usagesDisj(d.id).length&&!lignesDuDisj(d.id).length)ajoute(d,'info','Rien de relié à ce disjoncteur pour l\'instant');
       if(nL&&nP)ajoute(d,'err','Éclairage et prises sur le même circuit (interdit)');
       if(nL>8)ajoute(d,'err',`${nL} points lumineux (8 maximum par circuit)`);
       if(nP){const max=cal<=16?5:cal<=20?8:8;if(nP>max)ajoute(d,'err',`${nP} prises sur ${cal||'?'} A (${max} maximum${cal<=16?' en 16 A / 1,5 mm²':' en 20 A / 2,5 mm²'})`);}
@@ -1783,7 +1944,7 @@ function conformite(){
     if(diffCourant&&nbSousDiff>8)ajoute(diffCourant,'err',`${nbSousDiff} circuits derrière ce différentiel (8 maximum)`);
   });
   // circuits spécialisés d'un logement
-  const labs=tousDisj().map(d=>(d.label||'').toLowerCase()).join(' | ');
+  const labs=[...tousDisj().map(d=>(d.label||'').toLowerCase()),...lignesD().map(l=>(l.nom+' '+UL(l.usage).lab).toLowerCase())].join(' | ');
   [['cuisson|plaque','Cuisson (32 A, 6 mm²)'],['lave-linge|lave linge|ll\\b','Lave-linge (20 A)'],['lave-vaisselle|lave vaisselle|lv\\b','Lave-vaisselle (20 A)'],['four','Four (20 A)'],['chauffe|ballon|cumulus|thermo','Chauffe-eau (20 A)']].forEach(([re,n])=>{
     if(!new RegExp(re).test(labs))ajoute(null,'todo',`Circuit spécialisé à prévoir : ${n}`);});
   return {pb,parDisj};
@@ -1830,7 +1991,7 @@ function suivreCourant(did){
       const bos=(b.bornes||[]).filter(bo=>bo.fils.some(x=>ids.has(x.e)));
       return `<div class="card cour"><h3 style="margin:0 0 6px">📦 ${esc(b.nom)}</h3>
         <div class="svgwrap anim">${svgFils(boiteFiltree(b,e=>ids.has(e.id),bos),true)}</div>
-        <div class="chainec">🗄️ <b>${d.ref||''}</b>${els.map(x=>{const f=devinerFonction(x.e),pc=(b.pieces||[]).find(p=>p.id===x.e.piece);return ` <span class="fl">→</span> <span class="ch">${FONCTIONS[f]?.[0]||''} n°${x.n} ${esc(x.e.label||'')}${pc?' <i>'+esc(pc.nom)+'</i>':''}</span>`;}).join('')}</div></div>`;}).join(''):'<div class="card vide">Rien n\'est encore relié à ce module : choisis-le comme « d\'où vient le courant » sur l\'arrivée d\'une boîte.</div>'}</div>`;
+        <div class="chainec">🗄️ <b>${d.ref||''}</b>${els.map(x=>{const f=devinerFonction(x.e),pc=(b.pieces||[]).find(p=>p.id===x.e.piece);return ` <span class="fl">→</span> <span class="ch">${FONCTIONS[f]?.[0]||''} n°${x.n} ${esc(x.e.label||'')}${pc?' <i>'+esc(pc.nom)+'</i>':''}</span>`;}).join('')}</div></div>`;}).join('')+lignesDuDisj(did).map(l=>`<div class="card cour"><h3 style="margin:0 0 6px">🔌 Ligne directe</h3>${carteLigne(l)}</div>`).join(''):lignesDuDisj(did).length?lignesDuDisj(did).map(l=>`<div class="card cour"><h3 style="margin:0 0 6px">🔌 Ligne directe</h3>${carteLigne(l)}</div>`).join(''):'<div class="card vide">Rien n\'est encore relié à ce module : choisis-le comme « d\'où vient le courant » sur l\'arrivée d\'une boîte.</div>'}</div>`;
   document.body.appendChild(ov);
 }
 
@@ -1840,6 +2001,7 @@ function listeAchat(){
   S.boites.forEach(b=>{b.entrees.filter(estUtilisee).forEach(e=>{if(!e.cable)return;const k=e.cable.split(' (')[0].replace(/ vers .*| retour.*| inter.*| va-et-vient.*/,'');
       const L=+String(e.longueur||'').replace(',','.')||0;(cab[k]=cab[k]||{m:0,n:0,sans:0});cab[k].m+=L;cab[k].n++;if(!L){cab[k].sans++;sansL++;}});
     (b.bornes||[]).forEach(bo=>{let n=bo.fils.length;if(n<2)return;while(n>0){if(n<=2){wago[2]++;n=0;}else if(n<=3){wago[3]++;n=0;}else if(n<=5){wago[5]++;n=0;}else{wago[5]++;n-=4;}}});});
+  lignesD().forEach(l=>{const k=(l.cable||cableDe(l.usage)).split(' (')[0],L=+String(l.longueur||'').replace(',','.')||0;(cab[k]=cab[k]||{m:0,n:0,sans:0});cab[k].m+=L;cab[k].n++;if(!L){cab[k].sans++;sansL++;}});
   const marge=1.1;
   feuille('🧾 Liste d\'achat',`<div class="mut" style="font-size:12px">Longueurs notées sur chaque câble (case « longueur » dans Édition), + 10 % de marge.</div>
     <table class="tab"><tr><th>Câble</th><th>Nb</th><th>Mètres</th></tr>${Object.entries(cab).sort().map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td><b>${v.m?Math.ceil(v.m*marge)+' m':'—'}</b>${v.sans?` <span class="mut">(${v.sans} sans longueur)</span>`:''}</td></tr>`).join('')}</table>
@@ -1931,9 +2093,12 @@ function etiqContenu(o){
     if(o.fils){const cpt={};filsDe(e).forEach(fl=>{if(fl.role==='terre'||fl.role==='libre')return;cpt[fl.role]=(cpt[fl.role]||0)+1;
       const R=ROLES[fl.role]||ROLES.libre,num=e.cable===MULTI_TL?cpt[fl.role]:'';L.push({g:`n°${n} ${R[2]}${num}`,t:`${R[0]} · ${e.label||''}`,p:`${b.nom} · fil ${fl.couleur}`,coul:fl.couleur});});}
   }));
+  if(o.cables&&!o.boite)lignesD().forEach(l=>{const d=disj(l.disjId),nom=`${icoU(l.usage)} ${l.nom||UL(l.usage).lab}`;
+    L.push({g:`Tableau ${d?d.ref:''}`,t:nom,p:[l.piece,l.cable].filter(Boolean).join(' · ')});
+    L.push({g:`← ${d?d.ref:'tableau'}${d?.calibre?' · '+d.calibre+' A':''}`,t:nom,p:'côté appareil'+(l.piece?' · '+l.piece:'')});});
   if(o.disj&&!o.boite)tousDisj().forEach(d=>{const u=usagesDisj(d.id);
     const pcs=[...new Set(u.flatMap(({b,e})=>b.entrees.filter(x=>estUtilisee(x)&&(x.alim===e.id||(b.bornes||[]).some(bo=>bo.fils.some(f=>f.e===e.id)&&bo.fils.some(f=>f.e===x.id)))).map(x=>(b.pieces||[]).find(p=>p.id===x.piece)?.nom).filter(Boolean)))];
-    L.push({g:d.ref+(d.calibre?' · '+d.calibre+(d.type==='diff'?'':' A'):''),t:d.label||(d.type==='tele'?'Télérupteur':'Disjoncteur'),p:pcs.join(', ')||u.map(x=>x.b.nom).join(', ')});});
+    L.push({g:d.ref+(d.calibre?' · '+d.calibre+(d.type==='diff'?'':' A'):''),t:d.label||(d.type==='tele'?'Télérupteur':'Disjoncteur'),p:[...pcs,...lignesDuDisj(d.id).map(l=>l.piece)].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(', ')||u.map(x=>x.b.nom).join(', ')});});
   return L;
 }
 function etiquettes(){
@@ -2219,7 +2384,7 @@ function ligneEdition(b,e,n){
       ${['lampe','volet'].includes(fn)?(()=>{const types=fn==='volet'?['intervolet']:['inter','vv2','vvp','rettl'],its=elementsTries(b).filter(x=>types.includes(devinerFonction(x.e))).sort((x,y)=>((x.e.piece||'')===(e.piece||'')?0:1)-((y.e.piece||'')===(e.piece||'')?0:1));
         const nomPc=x=>{const pc=(b.pieces||[]).find(p=>p.id===x.piece);return pc&&(x.piece||'')!==(e.piece||'')?' · ⚠ '+esc(pc.nom):'';};
         const cmdAutre=e.cmd&&(()=>{const c=entree(b,e.cmd);return c&&devinerFonction(c)!=='rettl'&&(b.pieces||[]).length&&(c.piece||'')!==(e.piece||'');})();
-        return `${cmdAutre?'<div style="color:var(--warn);font-size:11px;margin-top:4px">⚠ Allumé par un interrupteur d\'une autre pièce : vérifie</div>':''}<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">allumé par</span><select style="flex:1;padding:5px" onchange="choisirCmdLigne('${b.id}','${e.id}',this.value)"><option value="">— ${its.length||(fn==='lampe'&&aPoussoirs(b))?'choisir':'aucun interrupteur'} —</option>${its.map(x=>{const rt=devinerFonction(x.e)==='rettl';return `<option value="${x.e.id}"${x.e.id===e.cmd?' selected':''}>${rt?'🔘 Les poussoirs (télérupteur)'+nomPc(x.e):FONCTIONS[devinerFonction(x.e)][0]+' '+esc(x.e.label||'')+' (n°'+x.n+')'+nomPc(x.e)}</option>`;}).join('')}${fn==='lampe'&&aPoussoirs(b)&&!its.some(x=>devinerFonction(x.e)==='rettl'&&(x.e.piece||'')===(e.piece||''))?'<option value="__tl">🔘 Les poussoirs (télérupteur)</option>':''}</select></div>`;})():`<div class="chain" style="font-size:12px;margin-top:3px">${texteLien(b,e)}</div>`}
+        return `${cmdAutre?'<div style="color:var(--warn);font-size:11px;margin-top:4px">⚠ Allumé par un interrupteur d\'une autre pièce : vérifie</div>':''}<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">allumé par</span><select style="flex:1;padding:5px" onchange="choisirCmdLigne('${b.id}','${e.id}',this.value)"><option value="">— ${its.length||(fn==='lampe'&&aPoussoirs(b))?'choisir':'aucun interrupteur'} —</option>${its.map(x=>{const rt=devinerFonction(x.e)==='rettl';return `<option value="${x.e.id}"${x.e.id===e.cmd?' selected':''}>${rt?'🔘 Les poussoirs (télérupteur)'+nomPc(x.e):FONCTIONS[devinerFonction(x.e)][0]+' '+esc(x.e.label||'')+' (n°'+x.n+')'+nomPc(x.e)}</option>`;}).join('')}${fn==='lampe'&&aPoussoirs(b)&&!its.some(x=>devinerFonction(x.e)==='rettl'&&(x.e.piece||'')===(e.piece||''))?'<option value="__tl">🔘 Les poussoirs (télérupteur)</option>':''}</select></div>`;})():fn==='arrivee'&&e.dest?.type!=='boite'?boutonRacc(b,e):`<div class="chain" style="font-size:12px;margin-top:3px">${texteLien(b,e)}</div>`}
       ${fn==='bp'?`<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">câble</span><select style="flex:1;padding:5px" onchange="choisirCableTl('${b.id}','${e.id}',this.value)">${['5G1,5 vers poussoir','3G1,5 vers poussoir'].map(c=>`<option value="${c}"${c===e.cable?' selected':''}>${c.startsWith('5G')?'5G1,5 : marron phase, noir commande, noir + bleu en réserve':'3G1,5 : marron phase, noir commande'}</option>`).join('')}</select></div>`:''}
       ${fn==='bp'?(()=>{const rts=elementsTries(b).filter(x=>devinerFonction(x.e)==='rettl');const cur=rts.find(x=>x.e.id===e.cmd)||rts.find(x=>(x.e.piece||'')===(e.piece||''))||(rts.length===1?rts[0]:null);
         return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">télérupteur</span><select style="flex:1;padding:5px" onchange="choisirTlPoussoir('${b.id}','${e.id}',this.value)"><option value="">— choisir —</option>${rts.map(x=>`<option value="${x.e.id}"${cur&&cur.e.id===x.e.id?' selected':''}>🗄️ ${esc(x.e.label||'')} (n°${x.n})</option>`).join('')}<option value="__new">＋ Nouveau retour télérupteur pour cette pièce</option></select></div>`;})():''}
@@ -2493,7 +2658,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-13.32';
+const APP_VERSION='2026-12-14.1';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
