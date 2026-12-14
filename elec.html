@@ -1783,7 +1783,7 @@ function listeTirage(bid){
     return `<section class="pg"><h2 style="margin:0 0 6px">📦 ${esc(b.nom)} <small style="font-weight:400;color:#666">· ${nb.fait}/${els.length} faits</small></h2>
       <table><thead><tr><th>✓</th><th>N°</th><th>Élément</th><th>Pièce › circuit</th><th>Câble</th><th>Long.</th><th>Vers</th><th class="noprint">État</th></tr></thead><tbody>
       ${els.map(({e,n})=>{const f=devinerFonction(e),pc=(b.pieces||[]).find(p=>p.id===e.piece),g=(b.groupes||[]).find(x=>x.id===e.groupe),et=e.etat||'fait';
-        return `<tr class="t-${et}"><td style="font-size:14pt">${et==='fait'?'☑':'☐'}</td><td><b>${n}</b></td><td>${FONCTIONS[f]?.[0]||''} ${esc(e.label||'')}</td><td>${esc([pc?.nom,g?.nom].filter(Boolean).join(' › '))}</td><td>${esc((e.cable||'').split(' (')[0])}</td><td>${e.longueur?esc(e.longueur)+' m':''}</td><td>${texteLien(b,e).replace(/<[^>]+>/g,'')}</td>
+        return `<tr class="t-${et}"><td style="font-size:14pt">${et==='fait'?'☑':'☐'}</td><td><b>${n}</b></td><td>${FONCTIONS[f]?.[0]||''} ${esc(e.label||'')}${f==='prise'&&+e.nb>1?' <b>('+NB_PRISE[e.nb]+')</b>':''}</td><td>${esc([pc?.nom,g?.nom].filter(Boolean).join(' › '))}</td><td>${esc((e.cable||'').split(' (')[0])}</td><td>${e.longueur?esc(e.longueur)+' m':''}</td><td>${texteLien(b,e).replace(/<[^>]+>/g,'')}</td>
           <td class="noprint">${['prevu','tire','fait'].map(k=>`<button class="pchip${k===et?' on':''}" style="font-size:11px;padding:3px 7px" onclick="entree(boite('${b.id}'),'${e.id}').etat='${k}';save();listeTirage(${bid?`'${bid}'`:''})">${ETATS[k]}</button>`).join(' ')}</td></tr>`;}).join('')}</tbody></table></section>`;};
   ov.innerHTML=`<div class="exbar"><button class="btn" onclick="document.getElementById('export').remove();rendre()">✕ Fermer</button><button class="btn" onclick="validerTout(${bid?`'${bid}'`:''})">✅ Tout valider</button><span class="f1"></span><button class="btn pri" onclick="window.print()">🖨 Imprimer</button></div>
     <div class="exdoc">${cartouche('Liste de tirage des câbles')}${bx.map(bloc).join('')}${avecL?blocL():''}</div>`;
@@ -1928,11 +1928,11 @@ function conformite(){
       nbSousDiff++;
       if(!diffCourant)ajoute(d,'err','Aucun différentiel 30 mA avant ce disjoncteur dans la rangée');
       const ch=chargeDisj(d.id),cal=calNum(d),lab=(d.label||'').toLowerCase();
-      const nL=ch.lampes.length,nP=ch.prises.length,secs=[...ch.sections].map(x=>parseFloat(x.replace(',','.')));
+      const nL=ch.lampes.length,nP=socles(ch.prises),secs=[...ch.sections].map(x=>parseFloat(x.replace(',','.')));
       if(!nL&&!nP&&!ch.volets.length&&!ch.autres.length&&!usagesDisj(d.id).length&&!lignesDuDisj(d.id).length)ajoute(d,'info','Rien de relié à ce disjoncteur pour l\'instant');
       if(nL&&nP)ajoute(d,'err','Éclairage et prises sur le même circuit (interdit)');
       if(nL>8)ajoute(d,'err',`${nL} points lumineux (8 maximum par circuit)`);
-      if(nP){const max=cal<=16?5:cal<=20?8:8;if(nP>max)ajoute(d,'err',`${nP} prises sur ${cal||'?'} A (${max} maximum${cal<=16?' en 16 A / 1,5 mm²':' en 20 A / 2,5 mm²'})`);}
+      if(nP){const s15=Math.min(...(secs.length?secs:[cal<=16?1.5:2.5]))<=1.5,max=s15?8:12;if(nP>max)ajoute(d,'err',`${nP} socles de prise (${max} maximum en ${s15?'1,5':'2,5'} mm²${ch.prises.some(x=>+x.e.nb>1)?' · une prise double compte pour 2':''})`);}
       const smin=Math.min(...(secs.length?secs:[99]));
       if(secs.length&&cal){const maxCal=smin<=1.5?16:smin<=2.5?20:smin<=4?25:smin<=6?32:63;if(cal>maxCal)ajoute(d,'err',`Disjoncteur ${cal} A trop fort pour du ${String(smin).replace('.',',')} mm² (${maxCal} A max)`);}
       if(nP&&secs.length&&smin<1.5)ajoute(d,'err','Section trop faible pour des prises');
@@ -2030,7 +2030,7 @@ function svgUnifilaire(){
       if(sec)g+=`<text x="${x}" y="${y+102}" font-size="9" text-anchor="middle">${esc(sec)} mm²</text>`;
       const lab=(d.label||'').slice(0,26),mots=lab.match(/.{1,13}(\s|$)/g)||[lab];
       mots.slice(0,2).forEach((m,k)=>g+=`<text x="${x}" y="${y+114+k*11}" font-size="9" text-anchor="middle" fill="#333">${esc(m.trim())}</text>`);
-      if(ch){const n=ch.lampes.length?ch.lampes.length+' pt lum.':ch.prises.length?ch.prises.length+' prises':ch.volets.length?ch.volets.length+' volets':'';if(n)g+=`<text x="${x}" y="${y+138}" font-size="9" text-anchor="middle" fill="#555">${n}</text>`;}
+      if(ch){const n=ch.lampes.length?ch.lampes.length+' pt lum.':ch.prises.length?socles(ch.prises)+' socles':ch.volets.length?ch.volets.length+' volets':'';if(n)g+=`<text x="${x}" y="${y+138}" font-size="9" text-anchor="middle" fill="#555">${n}</text>`;}
     });y+=160;});
   return `<svg viewBox="0 0 ${W} ${y}" width="100%" style="max-width:${W}px;background:#fff" xmlns="http://www.w3.org/2000/svg" font-family="Arial">${g}</svg>`;
 }
@@ -2375,16 +2375,20 @@ function deplacerGroupe(bid,eid,gid){const b=boite(bid),e=entree(b,eid);e.groupe
   // les éléments qu'il commande / qui le commandent suivent s'ils étaient dans la même pièce sans circuit
   save();rendre();}
 function pieceActive(b){const ps=b.pieces||[];let id=(ui.pieceAct||{})[b.id];if(!ps.some(x=>x.id===id))id=ps.length?ps[ps.length-1].id:'_';return id;}
+const NB_PRISE={2:'double',3:'triple',4:'quadruple'};
+const socles=arr=>arr.reduce((a,x)=>a+(+x.e.nb||1),0);
+function regleSocles(bid,eid,k){const e=entree(boite(bid),eid);e.nb=k>1?k:'';save();rendre();toast(k>1?'🔌 Prise '+NB_PRISE[k]+' : compte pour '+k+' socles':'🔌 Prise simple');}
 function ligneEdition(b,e,n){
   const fn=devinerFonction(e),ps=b.pieces||[];
   return `<div class="lig">
     <button class="ico" onclick="changerType('${b.id}','${e.id}')" title="Changer le type">${FONCTIONS[fn]?.[0]||'•'}<small>changer</small></button>
-    <div style="flex:1;min-width:0"><div class="typ"><b>${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'Élément').toUpperCase()}</b> <button class="etat-p ${e.etat||'fait'}" onclick="cyclerEtat('${b.id}','${e.id}')">${ETATS[e.etat||'fait']}</button><button class="trou" onclick="choisirTrou('${b.id}','${e.id}')">📍 n°${n} · ${COTES[e.cote]} ${e.niv?'bas':'haut'} ▸</button></div>
+    <div style="flex:1;min-width:0"><div class="typ"><b>${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'Élément').toUpperCase()}${fn==='prise'&&+e.nb>1?' '+NB_PRISE[e.nb].toUpperCase():''}</b> <button class="etat-p ${e.etat||'fait'}" onclick="cyclerEtat('${b.id}','${e.id}')">${ETATS[e.etat||'fait']}</button><button class="trou" onclick="choisirTrou('${b.id}','${e.id}')">📍 n°${n} · ${COTES[e.cote]} ${e.niv?'bas':'haut'} ▸</button></div>
       <input value="${esc(e.label)}" placeholder="Nom (ex : Porche)" onchange="renommer('${b.id}','${e.id}',this.value)">
       ${['lampe','volet'].includes(fn)?(()=>{const types=fn==='volet'?['intervolet']:['inter','vv2','vvp','rettl'],its=elementsTries(b).filter(x=>types.includes(devinerFonction(x.e))).sort((x,y)=>((x.e.piece||'')===(e.piece||'')?0:1)-((y.e.piece||'')===(e.piece||'')?0:1));
         const nomPc=x=>{const pc=(b.pieces||[]).find(p=>p.id===x.piece);return pc&&(x.piece||'')!==(e.piece||'')?' · ⚠ '+esc(pc.nom):'';};
         const cmdAutre=e.cmd&&(()=>{const c=entree(b,e.cmd);return c&&devinerFonction(c)!=='rettl'&&(b.pieces||[]).length&&(c.piece||'')!==(e.piece||'');})();
         return `${cmdAutre?'<div style="color:var(--warn);font-size:11px;margin-top:4px">⚠ Allumé par un interrupteur d\'une autre pièce : vérifie</div>':''}<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">allumé par</span><select style="flex:1;padding:5px" onchange="choisirCmdLigne('${b.id}','${e.id}',this.value)"><option value="">— ${its.length||(fn==='lampe'&&aPoussoirs(b))?'choisir':'aucun interrupteur'} —</option>${its.map(x=>{const rt=devinerFonction(x.e)==='rettl';return `<option value="${x.e.id}"${x.e.id===e.cmd?' selected':''}>${rt?'🔘 Les poussoirs (télérupteur)'+nomPc(x.e):FONCTIONS[devinerFonction(x.e)][0]+' '+esc(x.e.label||'')+' (n°'+x.n+')'+nomPc(x.e)}</option>`;}).join('')}${fn==='lampe'&&aPoussoirs(b)&&!its.some(x=>devinerFonction(x.e)==='rettl'&&(x.e.piece||'')===(e.piece||''))?'<option value="__tl">🔘 Les poussoirs (télérupteur)</option>':''}</select></div>`;})():fn==='arrivee'&&e.dest?.type!=='boite'?boutonRacc(b,e):`<div class="chain" style="font-size:12px;margin-top:3px">${texteLien(b,e)}</div>`}
+      ${fn==='prise'?`<div class="row" style="gap:4px;margin-top:5px;font-size:12px"><span class="mut">socles</span>${[1,2,3,4].map(k=>`<button class="pchip${(+e.nb||1)===k?' on':''}" style="font-size:11px;padding:3px 8px" onclick="regleSocles('${b.id}','${e.id}',${k})">${k===1?'simple':'×'+k}</button>`).join('')}</div>`:''}
       ${fn==='bp'?`<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">câble</span><select style="flex:1;padding:5px" onchange="choisirCableTl('${b.id}','${e.id}',this.value)">${['5G1,5 vers poussoir','3G1,5 vers poussoir'].map(c=>`<option value="${c}"${c===e.cable?' selected':''}>${c.startsWith('5G')?'5G1,5 : marron phase, noir commande, noir + bleu en réserve':'3G1,5 : marron phase, noir commande'}</option>`).join('')}</select></div>`:''}
       ${fn==='bp'?(()=>{const rts=elementsTries(b).filter(x=>devinerFonction(x.e)==='rettl');const cur=rts.find(x=>x.e.id===e.cmd)||rts.find(x=>(x.e.piece||'')===(e.piece||''))||(rts.length===1?rts[0]:null);
         return `<div class="row" style="gap:6px;margin-top:5px;font-size:12px"><span class="mut">télérupteur</span><select style="flex:1;padding:5px" onchange="choisirTlPoussoir('${b.id}','${e.id}',this.value)"><option value="">— choisir —</option>${rts.map(x=>`<option value="${x.e.id}"${cur&&cur.e.id===x.e.id?' selected':''}>🗄️ ${esc(x.e.label||'')} (n°${x.n})</option>`).join('')}<option value="__new">＋ Nouveau retour télérupteur pour cette pièce</option></select></div>`;})():''}
@@ -2658,7 +2662,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-14.1';
+const APP_VERSION='2026-12-14.2';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
