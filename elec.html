@@ -220,7 +220,7 @@ details.conf summary{display:flex;align-items:center;gap:6px;cursor:pointer;list
 .outil{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border:none;border-top:1px solid var(--line);background:transparent;color:var(--txt);font-size:15px;text-align:left}.outil:first-child{border-top:none}.outil small{color:var(--mut);font-size:12px}
 .chl{display:flex;align-items:stretch;border-top:1px solid var(--line)}.chl:first-child{border-top:none}.chk{display:flex;align-items:center;padding:0 6px 0 14px}.chk input{width:24px;height:24px;accent-color:#4ade80}
 .cht{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:11px 12px 11px 6px;border:none;background:transparent;color:var(--txt);text-align:left}.cht b{font-size:14px}.cht small{font-size:12px;color:var(--mut)}
-.barbas{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));display:flex;gap:8px;margin-top:12px;padding:8px;border-radius:14px;background:rgba(11,18,34,.92);border:1px solid var(--line)}.barbas .btn{padding:12px}.barbas .f1{flex:1}.bhaut{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}.btn.ok{background:#4ade80;border-color:#4ade80;color:#052e16}.btn:disabled{opacity:.5}
+.barbas{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));display:flex;gap:8px;margin-top:12px;padding:8px;border-radius:14px;background:rgba(11,18,34,.92);border:1px solid var(--line)}.barbas .btn{padding:12px}.barbas .f1{flex:1}.ldir.sub{padding-left:30px;border-top:1px dashed var(--line)}.pdj.ue b{background:#0891b2}.bhaut{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}.btn.ok{background:#4ade80;border-color:#4ade80;color:#052e16}.btn:disabled{opacity:.5}
 .lc{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;min-height:44px}.circ .lc:first-of-type{border-top:none}
 .lcn{flex:none;width:30px;height:30px;border-radius:9px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#93c5fd}.lci{font-size:20px;flex:none}
 .lct{flex:1;min-width:0;display:flex;flex-direction:column}.lct b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lct i{font-style:normal;color:var(--acc)}.lct small{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1154,6 +1154,7 @@ const USAGES={
   chauffeeau:{n:'♨️ Chauffe-eau',cal:'20',sec:'2,5',lab:'Chauffe-eau'},
   volets:{n:'🪟 Volets roulants',cal:'16',sec:'1,5',lab:'Volets roulants'},
   vmc:{n:'🌬️ VMC',cal:'2',sec:'1,5',lab:'VMC'},
+  pac:{n:'❄️ PAC / clim',cal:'20',sec:'2,5',diff:'A',lab:'PAC air-air',note:'Calibre et section : ceux de la notice de l\'unité extérieure. Interrupteur de proximité (sectionneur) près de l\'unité extérieure.'},
   ve:{n:'🚗 Recharge véhicule',cal:'20',sec:'2,5',diff:'F',oblig:1,lab:'Recharge véhicule électrique'}
 };
 const DIFF_OK={A:['A','F','B'],F:['F','B'],B:['B']};
@@ -1221,12 +1222,14 @@ function supprRangee(id){const rg=S.tableau.rangees.find(r=>r.id===id);if(!confi
   const ids=rg.disj.map(d=>d.id);lignesD().forEach(l=>{if(ids.includes(l.disjId))l.disjId='';});S.boites.forEach(b=>b.entrees.forEach(e=>{if(ids.includes(e.dest?.disjId))e.dest={};}));S.tableau.rangees=S.tableau.rangees.filter(r=>r!==rg);save();rendre();}
 
 /* ══ LIGNES DIRECTES (tableau → appareil, sans boîte) + RACCORDEMENT VISUEL AU TABLEAU ══ */
-const DIRECT=['lavelinge','lavevaisselle','sechelinge','four','cuisson','frigo','chauffeeau','vmc','ve','volets'];
+const DIRECT=['lavelinge','lavevaisselle','sechelinge','four','cuisson','frigo','chauffeeau','pac','vmc','ve','volets'];
 const lignesD=()=>S.lignes||(S.lignes=[]);
-const UL=k=>USAGES[k]||{n:'🔌 Autre appareil',cal:'20',sec:'2,5',lab:'Appareil'};
+const SPLIT={n:'❄️ Split (unité intérieure)',cal:'',sec:'1,5',lab:'Split'};
+const UL=k=>k==='split'?SPLIT:USAGES[k]||{n:'🔌 Autre appareil',cal:'20',sec:'2,5',lab:'Appareil'};
 const icoU=k=>UL(k).n.split(' ')[0];
-const cableDe=k=>'3G'+UL(k).sec;
-const CABLES_L=['3G1,5','3G2,5','3G4','3G6','3G10','5G1,5','5G2,5','5G6','5G10'];
+const cableDe=k=>k==='split'?'4G1,5':'3G'+UL(k).sec;
+const splitsDe=id=>lignesD().filter(l=>l.usage==='split'&&l.parent===id);
+const CABLES_L=['3G1,5','3G2,5','3G4','3G6','3G10','4G1,5','4G2,5','5G1,5','5G2,5','5G6','5G10'];
 const lignesDuDisj=id=>lignesD().filter(l=>l.disjId===id);
 function piecesNoms(){const s=new Set();S.boites.forEach(b=>(b.pieces||[]).forEach(p=>s.add(p.nom)));lignesD().forEach(l=>{if(l.piece)s.add(l.piece);});return [...s].sort();}
 function posDisj(id){for(const rg of S.tableau.rangees){const i=rg.disj.findIndex(d=>d.id===id);if(i>=0)return{rg,i};}return null;}
@@ -1272,28 +1275,29 @@ function raccorderDisj(did){const d=disj(did);if(!d)return;
   f.querySelectorAll('[data-b]').forEach(bt=>bt.onclick=()=>{const b=boite(bt.dataset.b);ajouterElement._silence=true;let e;try{e=ajouterElement(b.id,'arrivee','','');}finally{ajouterElement._silence=false;}
     if(!e)return;e.dest={type:'tableau',disjId:did};if(d.label)e.label=d.label;recalculerCablage(b);fermerFeuille();save();rendre();toast('⚡ Arrivée « '+e.label+' » créée dans '+b.nom);});
 }
-function carteLigne(l){const d=disj(l.disjId),U=UL(l.usage),et=l.etat||'prevu';
-  return `<div class="ldir" onclick="editLigne('${l.id}')">${puceDisj(d)}<div class="lcab ${et}"><span>${esc(l.cable||cableDe(l.usage))}${l.longueur?' · '+esc(l.longueur)+' m':''}</span></div>
-    <div class="lapp"><span class="ic">${icoU(l.usage)}</span><span class="tx"><b>${esc(l.nom||U.lab)}</b><small>${l.piece?esc(l.piece):'<span class="warn">pièce ?</span>'} <button class="etat-p ${et}" onclick="event.stopPropagation();cyclerLigne('${l.id}')">${ETATS[et]}</button></small></span></div></div>`;}
+function carteLigne(l){const d=disj(l.disjId),U=UL(l.usage),et=l.etat||'prevu',sp=l.usage==='split',par=sp?lignesD().find(x=>x.id===l.parent):null;
+  return `<div class="ldir${sp?' sub':''}" onclick="editLigne('${l.id}')">${sp?`<span class="pdj ue"><b>UE</b><i>❄️</i></span>`:puceDisj(d)}<div class="lcab ${et}"><span>${esc(l.cable||cableDe(l.usage))}${l.longueur?' · '+esc(l.longueur)+' m':''}</span></div>
+    <div class="lapp"><span class="ic">${icoU(l.usage)}</span><span class="tx"><b>${esc(l.nom||U.lab)}</b><small>${l.piece?esc(l.piece):'<span class="warn">pièce ?</span>'} <button class="etat-p ${et}" onclick="event.stopPropagation();cyclerLigne('${l.id}')">${ETATS[et]}</button></small>${l.usage==='pac'?`<small>${splitsDe(l.id).length} split${splitsDe(l.id).length>1?'s':''}${l.sect!==false?' · sectionneur':''}</small>`:''}</span></div></div>`;}
 function cyclerLigne(id){const l=lignesD().find(x=>x.id===id);if(!l)return;l.etat={prevu:'tire',tire:'fait',fait:'prevu'}[l.etat||'prevu'];save();rendre();}
 function creerLignesManquantes(){const ds=tousDisj().filter(d=>DIRECT.includes(usageDe(d))&&!usagesDisj(d.id).length&&!lignesDuDisj(d.id).length);
   ds.forEach(d=>{const u=usageDe(d);lignesD().push({id:uid(),usage:u,nom:d.label||UL(u).lab,piece:'',disjId:d.id,cable:cableDe(u),longueur:'',etat:'prevu',ajout:Date.now()});});
   save();rendre();toast('🔌 '+ds.length+' ligne'+(ds.length>1?'s':'')+' directe'+(ds.length>1?'s':'')+' créée'+(ds.length>1?'s':'')+' : ajoute la pièce et la longueur');}
 function vLignes(){const L=lignesD();
-  const manquent=['lavelinge','lavevaisselle','four','cuisson','sechelinge','frigo','chauffeeau'].filter(k=>!L.some(l=>l.usage===k));
+  const manquent=['lavelinge','lavevaisselle','four','cuisson','sechelinge','frigo','chauffeeau','pac'].filter(k=>!L.some(l=>l.usage===k));
   const orph=tousDisj().filter(d=>DIRECT.includes(usageDe(d))&&!usagesDisj(d.id).length&&!lignesDuDisj(d.id).length);
   const n={prevu:0,tire:0,fait:0};L.forEach(l=>n[l.etat||'prevu']++);
   return `<div class="card" id="lignes"><div class="row sb"><h2 style="margin:0">🔌 Lignes directes <span class="mut" style="font-size:12px;font-weight:400">${L.length?`${n.fait}/${L.length} faites`:''}</span></h2><button class="btn sm pri" onclick="editLigne()">＋ Ligne</button></div>
     <div class="mut" style="font-size:12px;margin:4px 0 6px">Câble qui part du tableau et va droit à l'appareil, sans boîte : lave-linge, four, plaque…</div>
     ${orph.length?`<button class="btn" style="width:100%;margin:4px 0 8px;border-color:var(--warn)" onclick="creerLignesManquantes()">⚡ Créer ${orph.length>1?'les '+orph.length+' lignes':'la ligne'} des disjoncteurs déjà posés : ${orph.map(d=>esc(d.label||d.ref)).join(', ')}</button>`:''}
-    ${L.map(carteLigne).join('')||'<div class="vide" style="padding:10px 0">Aucune ligne directe pour l\'instant.</div>'}
+    ${L.filter(l=>l.usage!=='split'||!L.some(x=>x.id===l.parent)).map(l=>carteLigne(l)+splitsDe(l.id).map(carteLigne).join('')+(l.usage==='pac'?`<button class="cplus" style="border:none;padding:6px 0 10px 40px;text-align:left" onclick="nouveauSplit('${l.id}')">＋ Split (unité intérieure)</button>`:'')).join('')||'<div class="vide" style="padding:10px 0">Aucune ligne directe pour l\'instant.</div>'}
     ${manquent.length?`<div class="pkh" style="margin-top:10px">Ajout rapide <span class="mut">(disjoncteur créé tout seul)</span></div><div class="row" style="gap:5px;flex-wrap:wrap">${manquent.map(k=>`<button class="pchip" onclick="editLigne('',{usage:'${k}'})">＋ ${USAGES[k].n}</button>`).join('')}</div>`:''}
     ${L.length?`<div class="row" style="gap:6px;margin-top:10px"><button class="btn sm" onclick="listeTirage('_lignes')">📋 Liste de tirage</button></div>`:''}</div>`;}
 function editLigne(id,pre={}){const l=id?lignesD().find(x=>x.id===id):null;
   const o={usage:'',nom:'',piece:'',disjId:'',cable:'',longueur:'',etat:'prevu',auto:!l,...(l||{}),...pre};
   if(!o.usage&&o.disjId){const dd=disj(o.disjId);if(dd&&usageDe(dd))o.usage=usageDe(dd);}
   if(!o.cable)o.cable=o.usage?cableDe(o.usage):'3G2,5';
-  const d=o.disjId?disj(o.disjId):null;
+  const d=o.disjId?disj(o.disjId):null,sp=o.usage==='split',par=sp?lignesD().find(x=>x.id===o.parent):null;
+  if(sp)return editSplit(l,o,par);
   const f=feuille(l?'🔌 Ligne directe':'🔌 Nouvelle ligne directe',`
     <div class="lprev" id="lprev"></div>
     <label>Appareil</label><div class="row" style="gap:5px;flex-wrap:wrap">${[...DIRECT,'autre'].map(k=>`<button type="button" class="pchip${k===(o.usage||'')?' on':''}" data-u="${k}" style="font-size:12px;padding:6px 9px">${UL(k).n}</button>`).join('')}</div>
@@ -1303,6 +1307,9 @@ function editLigne(id,pre={}){const l=id?lignesD().find(x=>x.id===id):null;
     <button type="button" class="racc${d||o.auto?'':' manque'}" data-ch style="width:100%">${puceDisj(d||(o.auto&&o.usage?{ref:'auto',calibre:UL(o.usage).cal,type:'disj'}:null))}<span class="rl"></span><span class="rt">${d?`<b>${esc(d.label||'Disjoncteur')}</b><small>${d.ref} · changer ▸</small>`:o.auto?'<b>✨ Disjoncteur créé tout seul</b><small id="autotxt"></small><small>ou touche pour choisir un module existant ▸</small>':'<b>⚠ Choisir le disjoncteur</b><small>ou en créer un</small>'}</span></button>
     <div class="row" style="gap:8px"><div class="f1"><label>Câble</label><select name="cable">${[...new Set([o.cable,...CABLES_L])].map(c=>`<option${c===o.cable?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
       <div style="width:110px"><label>Longueur</label><input name="lg" inputmode="decimal" value="${esc(o.longueur)}" placeholder="m"></div></div>
+    <div id="zpac" style="display:${o.usage==='pac'?'block':'none'}"><label>Unités intérieures (splits)</label><div class="row" style="gap:5px">${[1,2,3,4,5].map(k=>`<button type="button" class="pchip${(o.nbs??(l?splitsDe(l.id).length:3))===k?' on':''}" data-ns="${k}" style="min-width:44px">${k}</button>`).join('')}</div>
+      <div class="mut" style="font-size:12px;margin-top:4px">Une liaison électrique (câble 4G1,5 par défaut, voir la notice) part de l'unité extérieure vers chaque split.</div>
+      <label class="coche" style="margin-top:8px"><input type="checkbox" name="sect"${o.sect!==false?' checked':''} style="width:auto"> Interrupteur de proximité (sectionneur) près de l'unité extérieure</label></div>
     <label>Sur le chantier</label><div class="seg" id="zet">${['prevu','tire','fait'].map(k=>`<button type="button" data-e="${k}" class="${k===o.etat?'on':''}" style="flex:1">${ETATS[k]}</button>`).join('')}</div>
     <div id="lalerte" class="cfl err" style="display:none;border:1px solid #f87171;border-radius:8px;padding:8px;margin-top:8px"></div>`,
   {ok:f=>{lire(f);const al=f.querySelector('#lalerte');
@@ -1311,9 +1318,13 @@ function editLigne(id,pre={}){const l=id?lignesD().find(x=>x.id===id):null;
        if(msg&&UL(o.usage).oblig){al.style.display='block';al.textContent='⛔ '+msg;return false;}
        const dd=p?.rg.disj[p.i];if(dd){if(!dd.usage&&USAGES[o.usage])dd.usage=o.usage;if(!dd.label)dd.label=o.nom||UL(o.usage).lab;}}
      const x={usage:o.usage||'autre',nom:o.nom,piece:o.piece,disjId:o.disjId,cable:o.cable,longueur:o.longueur,etat:o.etat};
-     if(l)Object.assign(l,x);else lignesD().push({id:uid(),ajout:Date.now(),...x});
+     if(x.usage==='pac')x.sect=f.querySelector('[name=sect]').checked;
+     let L0=l;if(l)Object.assign(l,x);else{L0={id:uid(),ajout:Date.now(),...x};lignesD().push(L0);}
+     if(x.usage==='pac'){const ns=o.nbs??(l?splitsDe(L0.id).length:3),ex=splitsDe(L0.id);
+       for(let k=ex.length;k<ns;k++)lignesD().push({id:uid(),ajout:Date.now()+k,usage:'split',parent:L0.id,nom:'Split '+(k+1),piece:'',cable:'4G1,5',longueur:'',etat:o.etat});
+       if(ex.length>ns&&confirm('Retirer les '+(ex.length-ns)+' derniers splits ?')){const out=new Set(ex.slice(ns).map(z=>z.id));S.lignes=lignesD().filter(z=>!out.has(z.id));}}
      toast('🔌 '+(x.nom||UL(x.usage).lab)+(x.piece?' · '+x.piece:'')+' → '+(disj(x.disjId)?.ref||'?'));},
-   suppr:l?()=>{S.lignes=lignesD().filter(x=>x!==l);}:null});
+   suppr:l?()=>{S.lignes=lignesD().filter(x=>x!==l&&!(x.usage==='split'&&x.parent===l.id));}:null});
   function lire(f){o.nom=val(f,'nom');o.piece=val(f,'piece');o.cable=val(f,'cable');o.longueur=val(f,'lg').replace(',','.');}
   const apercu=()=>{const U=UL(o.usage),dd=o.disjId?disj(o.disjId):null,rg=!dd&&o.auto?rangeePour(o.usage):null;
     const at=f.querySelector('#autotxt');if(at)at.textContent=o.usage?(rg?`${U.cal} A sur la rangée ${S.tableau.rangees.indexOf(rg)+1}${U.diff?' (diff. type '+U.diff+')':''}`:U.diff?`⚠ il faut un différentiel type ${U.diff}`:`${U.cal} A`):'choisis l\'appareil';
@@ -1322,13 +1333,25 @@ function editLigne(id,pre={}){const l=id?lignesD().find(x=>x.id===id):null;
     const p=dd?posDisj(dd.id):null,msg=p&&o.usage?controleDiff(p.rg,p.i,o.usage):'',al=f.querySelector('#lalerte');al.style.display=msg?'block':'none';al.textContent=msg?(UL(o.usage).oblig?'⛔ ':'⚠️ ')+msg:'';};
   f.querySelectorAll('[data-u]').forEach(bt=>bt.onclick=()=>{const ancien=cableDe(o.usage);o.usage=bt.dataset.u;f.querySelectorAll('[data-u]').forEach(x=>x.classList.toggle('on',x===bt));
     const sc=f.querySelector('[name=cable]');if(!o.usage||sc.value===ancien||!sc.value){const c=cableDe(o.usage);if(![...sc.options].some(x=>x.value===c))sc.add(new Option(c,c));sc.value=c;}
-    const nm=f.querySelector('[name=nom]');nm.placeholder=UL(o.usage).lab;apercu();});
+    const nm=f.querySelector('[name=nom]');nm.placeholder=UL(o.usage).lab;f.querySelector('#zpac').style.display=o.usage==='pac'?'block':'none';apercu();});
+  f.querySelectorAll('[data-ns]').forEach(bt=>bt.onclick=()=>{o.nbs=+bt.dataset.ns;f.querySelectorAll('[data-ns]').forEach(x=>x.classList.toggle('on',x===bt));});
   f.querySelectorAll('#zet [data-e]').forEach(bt=>bt.onclick=()=>{o.etat=bt.dataset.e;f.querySelectorAll('#zet [data-e]').forEach(x=>x.classList.toggle('on',x===bt));apercu();});
   f.querySelector('[data-ch]').onclick=()=>{lire(f);const brouillon={...o};
     choisirDisj({cur:o.disjId,usage:o.usage,label:o.nom||UL(o.usage).lab,types:['disj','gen'],titre:'🔌 '+esc(o.nom||UL(o.usage).lab)+' : sur quel disjoncteur ?'},did=>{brouillon.disjId=did;brouillon.auto=false;
       if(did){const dd=disj(did);if(dd&&!brouillon.usage&&usageDe(dd))brouillon.usage=usageDe(dd);}editLigne(id,brouillon);});};
   ['nom','piece','lg','cable'].forEach(n=>{const el=f.querySelector(`[name=${n}]`);el.oninput=el.onchange=apercu;});
   apercu();
+}
+function nouveauSplit(pid){const n=splitsDe(pid).length;const x={id:uid(),ajout:Date.now(),usage:'split',parent:pid,nom:'Split '+(n+1),piece:'',cable:'4G1,5',longueur:'',etat:'prevu'};lignesD().push(x);save();rendre();editLigne(x.id);}
+function editSplit(l,o,par){
+  const f=feuille('❄️ Split (unité intérieure)',`<div class="mut" style="font-size:12px">Liaison électrique depuis l'unité extérieure <b>${esc(par?.nom||'PAC')}</b>${par?.piece?' ('+esc(par.piece)+')':''}. Les liaisons frigorifiques ne sont pas gérées ici.</div>
+    <div class="row" style="gap:8px"><div class="f1"><label>Nom</label><input name="nom" value="${esc(o.nom)}" placeholder="Split chambre 1"></div>
+      <div class="f1"><label>Pièce</label><input name="piece" list="dlpieces2" value="${esc(o.piece)}" placeholder="Chambre 1"><datalist id="dlpieces2">${piecesNoms().map(p=>`<option value="${esc(p)}">`).join('')}</datalist></div></div>
+    <div class="row" style="gap:8px"><div class="f1"><label>Câble de liaison</label><select name="cable">${[...new Set([o.cable||'4G1,5','4G1,5','5G1,5','4G2,5','3G1,5'])].map(c=>`<option${c===(o.cable||'4G1,5')?' selected':''}>${esc(c)}</option>`).join('')}</select></div>
+      <div style="width:110px"><label>Longueur</label><input name="lg" inputmode="decimal" value="${esc(o.longueur)}" placeholder="m"></div></div>
+    <label>Sur le chantier</label><div class="seg" id="zet">${['prevu','tire','fait'].map(k=>`<button type="button" data-e="${k}" class="${k===(o.etat||'prevu')?'on':''}" style="flex:1">${ETATS[k]}</button>`).join('')}</div>`,
+  {ok:f=>{Object.assign(l,{nom:val(f,'nom'),piece:val(f,'piece'),cable:val(f,'cable'),longueur:val(f,'lg').replace(',','.'),etat:o.etat||'prevu'});},suppr:()=>{S.lignes=lignesD().filter(x=>x!==l);}});
+  f.querySelectorAll('#zet [data-e]').forEach(bt=>bt.onclick=()=>{o.etat=bt.dataset.e;f.querySelectorAll('#zet [data-e]').forEach(x=>x.classList.toggle('on',x===bt));});
 }
 // tableau : ce que chaque module alimente (boîtes + lignes directes)
 function departsDe(d){const r=[];
@@ -1352,7 +1375,7 @@ function vDeparts(){
    par différentiel, éclairages et prises répartis, réserve ≥ 20 %, aucune rangée vide,
    socle de prises 16 A dans la GTL. Les disjoncteurs gardent leur identité : les boîtes
    restent raccordées. */
-const OBLIG_AUTO=[['cuisson',1],['lavelinge',1],['lavevaisselle',1],['four',1],['chauffeeau',0],['vmc',0],['gtl',1],['sechelinge',0],['frigo',0],['ve',0]];
+const OBLIG_AUTO=[['cuisson',1],['lavelinge',1],['lavevaisselle',1],['four',1],['chauffeeau',0],['vmc',0],['gtl',1],['sechelinge',0],['frigo',0],['pac',0],['ve',0]];
 function besoinArrivee(b,e){const us=b.entrees.filter(x=>estUtilisee(x)&&x!==e&&(x.alim===e.id||(b.connexions||[]).some(c=>c.entrees.includes(e.id)&&c.entrees.includes(x.id))));
   const lb=e.label||'';if(/prise|\bpc\b/i.test(lb))return /ext|jardin|terrasse/i.test(lb)?'prises16':'prises20';if(/volet/i.test(lb))return 'volets';if(/[ée]clair|lumi/i.test(lb))return 'eclairage';
   const f=us.map(devinerFonction);return f.includes('prise')?(/ext|jardin|terrasse/i.test(e.label||'')?'prises16':'prises20'):f.some(x=>['volet','alimvolet','intervolet'].includes(x))&&!f.includes('lampe')?'volets':'eclairage';}
@@ -1364,7 +1387,7 @@ function besoinsTableau(o){
   // arrivées de boîtes sans disjoncteur
   S.boites.forEach(b=>elementsTries(b).forEach(({e,n})=>{if(devinerFonction(e)==='arrivee'&&!e.dest?.type){const u=besoinArrivee(b,e);neuf(u,e.label&&e.label!=='Arrivée'?e.label:UL(u).lab+' '+b.nom,{boite:b.id,e:e.id},`arrivée ${b.nom} n°${n}`);}}));
   // lignes directes sans disjoncteur
-  lignesD().forEach(l=>{if(!l.disjId||!disj(l.disjId))neuf(l.usage,l.nom||UL(l.usage).lab,{ligne:l.id},'ligne directe');});
+  lignesD().forEach(l=>{if(l.usage!=='split'&&(!l.disjId||!disj(l.disjId)))neuf(l.usage,l.nom||UL(l.usage).lab,{ligne:l.id},'ligne directe');});
   // obligatoires / cochés
   const a=u=>C.some(c=>c.u===u)||lignesD().some(l=>l.usage===u);
   OBLIG_AUTO.forEach(([u])=>{if(o[u]&&!a(u))neuf(u,'','',u==='gtl'?'socle 2 prises 16 A dans la GTL (obligatoire)':USAGES[u]?.oblig||['cuisson','lavelinge','lavevaisselle','four'].includes(u)?'circuit spécialisé obligatoire':'demandé');});
@@ -1473,10 +1496,10 @@ function vChantier(){
   const pcs=[...new Set(T.filter(x=>x.et===et&&x.pc).map(x=>x.pc))].sort();
   const L=T.filter(x=>x.et===et&&(!pf||x.pc===pf)),sel=ui.chSel||(ui.chSel=new Set());[...sel].forEach(k=>{if(!L.some(x=>(x.e?x.e.id:x.l.id)===k))sel.delete(k);});
   const ligne=x=>{const k=x.e?x.e.id:x.l.id,fn=x.e?devinerFonction(x.e):'',ou=x.e?(fn==='arrivee'?texteLien(x.b,x.e).replace(/<[^>]+>/g,''):x.pc):(x.pc||'pièce ?');
-    const det=x.e?`trou n°${x.n} · ${esc((x.e.cable||'').split(' (')[0])}${x.e.longueur?' · '+esc(x.e.longueur)+' m':''}`:`${disj(x.l.disjId)?.ref||'tableau ?'} · ${esc(x.l.cable||'')}${x.l.longueur?' · '+esc(x.l.longueur)+' m':''}`;
+    const det=x.e?`trou n°${x.n} · ${esc((x.e.cable||'').split(' (')[0])}${x.e.longueur?' · '+esc(x.e.longueur)+' m':''}`:`${x.l.usage==='split'?'depuis l\'unité ext.':disj(x.l.disjId)?.ref||'tableau ?'} · ${esc(x.l.cable||'')}${x.l.longueur?' · '+esc(x.l.longueur)+' m':''}`;
     return `<div class="chl"><label class="chk"><input type="checkbox" ${sel.has(k)?'checked':''} onchange="(ui.chSel||(ui.chSel=new Set()))[this.checked?'add':'delete']('${k}');rendre()"></label>
       <button class="cht" onclick="${x.e?`ficheElement('${x.b.id}','${x.e.id}')`:`editLigne('${x.l.id}')`}"><b>${x.e?(FONCTIONS[fn]?.[0]||'')+' '+esc(x.e.label||''):icoU(x.l.usage)+' '+esc(x.l.nom||UL(x.l.usage).lab)}${ou?' <span class="mut">· '+esc(tronq(ou,28))+'</span>':''}</b><small>${det}</small></button></div>`;};
-  const grp={};L.forEach(x=>{const g=x.e?'📦 '+x.b.nom:'🔌 Lignes directes du tableau';(grp[g]=grp[g]||[]).push(x);});
+  const grp={};L.forEach(x=>{const g=x.e?'📦 '+x.b.nom:x.l.usage==='split'?'❄️ Liaisons PAC (unité ext. → splits)':'🔌 Lignes directes du tableau';(grp[g]=grp[g]||[]).push(x);});
   const C=CH_ET[et];
   return `<h2 style="margin:0 0 10px">✅ Chantier</h2>
     <div class="seg" style="margin-bottom:10px">${Object.entries(CH_ET).map(([k,v])=>`<button class="${k===et?'on':''}" onclick="ui.chEt='${k}';ui.chPc='';ui.chSel=new Set();rendre()">${v[1]} · ${cpt[k]}</button>`).join('')}</div>
@@ -1996,7 +2019,7 @@ function listeTirage(bid){
   const blocL=()=>{const L=lignesD(),nf=L.filter(l=>l.etat==='fait').length;
     return `<section class="pg"><h2 style="margin:0 0 6px">🔌 Lignes directes (tableau → appareil) <small style="font-weight:400;color:#666">· ${nf}/${L.length} faites</small></h2>
       <table><thead><tr><th>✓</th><th>Tableau</th><th>Appareil</th><th>Pièce</th><th>Câble</th><th>Long.</th><th class="noprint">État</th></tr></thead><tbody>
-      ${L.map(l=>{const et=l.etat||'prevu',d=disj(l.disjId);return `<tr class="t-${et}"><td style="font-size:14pt">${et==='fait'?'☑':'☐'}</td><td><b>${d?d.ref:'?'}</b> ${d?esc(d.calibre||'')+' A':''}</td><td>${icoU(l.usage)} ${esc(l.nom||UL(l.usage).lab)}</td><td>${esc(l.piece||'')}</td><td>${esc(l.cable||'')}</td><td>${l.longueur?esc(l.longueur)+' m':''}</td>
+      ${L.map(l=>{const et=l.etat||'prevu',d=disj(l.disjId);return `<tr class="t-${et}"><td style="font-size:14pt">${et==='fait'?'☑':'☐'}</td><td>${l.usage==='split'?'❄️ UE '+esc(lignesD().find(x=>x.id===l.parent)?.nom||''):`<b>${d?d.ref:'?'}</b> ${d?esc(d.calibre||'')+' A':''}`}</td><td>${icoU(l.usage)} ${esc(l.nom||UL(l.usage).lab)}</td><td>${esc(l.piece||'')}</td><td>${esc(l.cable||'')}</td><td>${l.longueur?esc(l.longueur)+' m':''}</td>
         <td class="noprint">${['prevu','tire','fait'].map(k=>`<button class="pchip${k===et?' on':''}" style="font-size:11px;padding:3px 7px" onclick="lignesD().find(x=>x.id==='${l.id}').etat='${k}';save();listeTirage(${bid?`'${bid}'`:''})">${ETATS[k]}</button>`).join(' ')}</td></tr>`;}).join('')}</tbody></table></section>`;};
   const bloc=b=>{const els=elementsTries(b).filter(x=>devinerFonction(x.e)!=='arrivee'||true);
     const nb={prevu:0,tire:0,fait:0};els.forEach(x=>nb[x.e.etat||'fait']++);
@@ -2231,10 +2254,11 @@ function listeAchat(){
       const L=+String(e.longueur||'').replace(',','.')||0;(cab[k]=cab[k]||{m:0,n:0,sans:0});cab[k].m+=L;cab[k].n++;if(!L){cab[k].sans++;sansL++;}});
     (b.bornes||[]).forEach(bo=>{let n=bo.fils.length;if(n<2)return;while(n>0){if(n<=2){wago[2]++;n=0;}else if(n<=3){wago[3]++;n=0;}else if(n<=5){wago[5]++;n=0;}else{wago[5]++;n-=4;}}});});
   lignesD().forEach(l=>{const k=(l.cable||cableDe(l.usage)).split(' (')[0],L=+String(l.longueur||'').replace(',','.')||0;(cab[k]=cab[k]||{m:0,n:0,sans:0});cab[k].m+=L;cab[k].n++;if(!L){cab[k].sans++;sansL++;}});
+  const nSect=lignesD().filter(l=>l.usage==='pac'&&l.sect!==false).length;
   const marge=1.1;
   feuille('🧾 Liste d\'achat',`<div class="mut" style="font-size:12px">Longueurs notées sur chaque câble (case « longueur » dans Édition), + 10 % de marge.</div>
     <table class="tab"><tr><th>Câble</th><th>Nb</th><th>Mètres</th></tr>${Object.entries(cab).sort().map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.n}</td><td><b>${v.m?Math.ceil(v.m*marge)+' m':'—'}</b>${v.sans?` <span class="mut">(${v.sans} sans longueur)</span>`:''}</td></tr>`).join('')}</table>
-    <table class="tab" style="margin-top:10px"><tr><th>Bornes Wago (221)</th><th>Qté</th></tr><tr><td>2 entrées (221-412)</td><td><b>${wago[2]}</b></td></tr><tr><td>3 entrées (221-413)</td><td><b>${wago[3]}</b></td></tr><tr><td>5 entrées (221-415)</td><td><b>${wago[5]}</b></td></tr></table>
+    <table class="tab" style="margin-top:10px"><tr><th>Bornes Wago (221)</th><th>Qté</th></tr><tr><td>2 entrées (221-412)</td><td><b>${wago[2]}</b></td></tr><tr><td>3 entrées (221-413)</td><td><b>${wago[3]}</b></td></tr><tr><td>5 entrées (221-415)</td><td><b>${wago[5]}</b></td></tr>${nSect?`<tr><th>Divers</th><th></th></tr><tr><td>Interrupteur de proximité PAC (sectionneur)</td><td><b>${nSect}</b></td></tr>`:''}</table>
     ${sansL?`<div class="mut" style="margin-top:8px">💡 ${sansL} câble${sansL>1?'s':''} sans longueur : ajoute-la dans la fiche de l'élément pour un total exact.</div>`:''}`,{});
 }
 
@@ -2322,7 +2346,7 @@ function etiqContenu(o){
     if(o.fils){const cpt={};filsDe(e).forEach(fl=>{if(fl.role==='terre'||fl.role==='libre')return;cpt[fl.role]=(cpt[fl.role]||0)+1;
       const R=ROLES[fl.role]||ROLES.libre,num=e.cable===MULTI_TL?cpt[fl.role]:'';L.push({g:`n°${n} ${R[2]}${num}`,t:`${R[0]} · ${e.label||''}`,p:`${b.nom} · fil ${fl.couleur}`,coul:fl.couleur});});}
   }));
-  if(o.cables&&!o.boite)lignesD().forEach(l=>{const d=disj(l.disjId),nom=`${icoU(l.usage)} ${l.nom||UL(l.usage).lab}`;
+  if(o.cables&&!o.boite)lignesD().forEach(l=>{const d=l.usage==='split'?{ref:'UE '+(lignesD().find(x=>x.id===l.parent)?.nom||'PAC')}:disj(l.disjId),nom=`${icoU(l.usage)} ${l.nom||UL(l.usage).lab}`;
     L.push({g:`Tableau ${d?d.ref:''}`,t:nom,p:[l.piece,l.cable].filter(Boolean).join(' · ')});
     L.push({g:`← ${d?d.ref:'tableau'}${d?.calibre?' · '+d.calibre+' A':''}`,t:nom,p:'côté appareil'+(l.piece?' · '+l.piece:'')});});
   if(o.disj&&!o.boite)tousDisj().forEach(d=>{const u=usagesDisj(d.id);
@@ -2918,7 +2942,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-14.5';
+const APP_VERSION='2026-12-14.6';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
