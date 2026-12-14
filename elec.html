@@ -676,12 +676,12 @@ const NAV=['tab','boite','bmode','plan','mode','vue','cxPiece','cxCirc','cxGrp',
 const CLE_NAV=()=>'elec_nav_'+(window.ELEC_FB?.sid||'');
 const navSnap=()=>{const o={};NAV.forEach(k=>o[k]=ui[k]===undefined?null:JSON.parse(JSON.stringify(ui[k])));return o;};
 const navCle=o=>[o.tab,o.boite,o.bmode,o.plan,o.mode].join('|');
-let _navDernier=null,_navPop=false;
+let _navDernier=null,_navPop=false,_navRemplacer=false;
 function navSuivre(){
   const o=navSnap(),k=navCle(o);
-  if(!_navPop&&_navDernier!==null&&k!==_navDernier){history.pushState({elec:1,ui:o},'');window.scrollTo(0,0);}
+  if(!_navPop&&!_navRemplacer&&_navDernier!==null&&k!==_navDernier){history.pushState({elec:1,ui:o},'');window.scrollTo(0,0);}
   else history.replaceState({elec:1,ui:o,sy:history.state?.sy},'');
-  _navDernier=k;_navPop=false;
+  _navDernier=k;_navPop=false;_navRemplacer=false;
   try{localStorage.setItem(CLE_NAV(),JSON.stringify({t:Date.now(),ui:o}));}catch(e){}
 }
 function navRestaurer(){ // au (re)démarrage : on revient sur la dernière page vue (moins de 12 h)
@@ -695,7 +695,7 @@ window.addEventListener('popstate',ev=>{
 });
 let _tY=null;window.addEventListener('scroll',()=>{clearTimeout(_tY);_tY=setTimeout(()=>{try{history.replaceState({...(history.state||{}),sy:window.scrollY},'');sessionStorage.setItem(CLE_NAV()+'_y',window.scrollY);}catch(e){}},200);},{passive:true});
 function rendre(){
-  document.getElementById('tabs').innerHTML=Object.entries(TABS).map(([k,[i,l]])=>`<button class="${ui.tab===k||(k==='docs'&&['plans','schema'].includes(ui.tab))?'on':''}" onclick="ui.tab='${k}';ui.boite=null;ui.plan=null;ui.ajout=false;ui.select=null;rendre()"><b>${i}</b>${l}</button>`).join('');
+  document.getElementById('tabs').innerHTML=Object.entries(TABS).map(([k,[i,l]])=>`<button class="${ui.tab===k||(k==='docs'&&['plans','schema'].includes(ui.tab))?'on':''}" onclick="_navRemplacer=true;ui.tab='${k}';ui.boite=null;ui.plan=null;ui.ajout=false;ui.select=null;rendre()"><b>${i}</b>${l}</button>`).join('');
   const v={maison:vMaison,tableau:vTableau,boites:vBoites,plans:vPlans,schema:vSchema,chantier:vChantier,docs:vDocs}[ui.tab]||vMaison;
   document.getElementById('main').innerHTML=(['plans','schema'].includes(ui.tab)?`<button class="btn sm" style="margin-bottom:10px" onclick="ui.tab='docs';rendre()">← Documents et outils</button>`:'')+v();
   apres.forEach(f=>f());apres=[];
@@ -2971,7 +2971,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-14.8';
+const APP_VERSION='2026-12-14.9';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
@@ -2986,7 +2986,8 @@ window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb
         b.querySelector('button').onclick=async ev=>{const bt=ev.currentTarget;bt.disabled=true;bt.textContent='⏳ …';
           // On vérifie que la nouvelle page est bien servie avant de recharger (sinon on retombait sur l'ancienne)
           let pret=false;try{const t=await (await fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'})).text();pret=t.includes("const APP_VERSION='"+j.v+"'");}catch(e){}
-          if(!pret){bt.disabled=false;bt.textContent='Mettre à jour';b.querySelector('div div').textContent='La mise à jour est encore en cours de diffusion sur le serveur (1 à 2 min). Réessaie dans un instant.';return;}
+          if(!pret&&!b._force){b._force=1;bt.disabled=false;bt.textContent='Forcer';b.querySelector('div div').textContent='Le serveur diffuse encore la mise à jour (jusqu\'à 10 min). Réessaie dans un instant, ou touche « Forcer ».';return;}
+          try{const rs=await navigator.serviceWorker?.getRegistrations?.();(rs||[]).forEach(r=>r.update().catch(()=>{}));const ks=await caches.keys();await Promise.all(ks.filter(k=>/elec/.test(k)).map(k=>caches.delete(k)));}catch(e){}
           const u=new URL(location.href);u.searchParams.set('v',j.v+'-'+Date.now());location.replace(u.toString());};
         document.body.appendChild(b);
       }}catch(e){}
