@@ -1590,9 +1590,16 @@ function palette(){
   q.oninput=maj;maj();setTimeout(()=>q.focus(),100);
 }
 // Boîte : une ligne compacte par élément → on touche pour tout régler dans la fiche
+function choisirArrivee(bid,eid){const b=boite(bid),e=entree(b,eid),arrs=elementsTries(b).filter(x=>devinerFonction(x.e)==='arrivee');
+  const f=feuille('⚡ '+esc(e.label||'Élément')+' : alimenté par quelle arrivée ?',arrs.map(x=>{const d=x.e.dest?.type==='tableau'?disj(x.e.dest.disjId):null;
+    return `<button type="button" class="racc${x.e.id===e.alim?'':d?'':' manque'}" data-a="${x.e.id}" style="width:100%;margin-bottom:6px${x.e.id===e.alim?';box-shadow:0 0 0 2px var(--acc)':''}">${puceDisj(d)}<span class="rl"></span><span class="rt"><b>n°${x.n} · ${esc(x.e.label||'Arrivée')}</b><small>${d?esc(d.label||'')+' · '+d.ref:'⚠ pas raccordée au tableau'}${x.e.id===e.alim?' · ✓ actuelle':''}</small></span></button>`;}).join(''),{});
+  f.querySelectorAll('[data-a]').forEach(bt=>bt.onclick=()=>{fermerFeuille();choisirAlimLigne(bid,eid,bt.dataset.a);toast('⚡ '+(e.label||'')+' alimenté par n°'+numEntree(b,entree(b,bt.dataset.a)));});}
 function ligneCompacte(b,e,n){const fn=devinerFonction(e),et=e.etat||'fait',cab=(e.cable||'').split(' ')[0];
   const sous=fn==='arrivee'&&e.dest?.type!=='boite'?`<button class="miniracc${e.dest?.type==='tableau'&&disj(e.dest.disjId)?'':' manque'}" onclick="event.stopPropagation();raccorderArrivee('${b.id}','${e.id}')">${e.dest?.type==='tableau'&&disj(e.dest.disjId)?'🗄️ '+disj(e.dest.disjId).ref+' · '+esc(tronq(disj(e.dest.disjId).label||'',20))+' 🔀':'⚠ raccorder au tableau ›'}</button>`:texteLien(b,e);
-  return `<div class="lc" onclick="ficheElement('${b.id}','${e.id}')"><span class="lcn">${n}</span><span class="lci">${FONCTIONS[fn]?.[0]||'•'}</span><span class="lct"><b>${esc(e.label||NOM_TYPE[fn]||'Élément')}${fn==='prise'&&+e.nb>1?' <i>×'+e.nb+'</i>':''}${e.bloc?' <i>🧱</i>':''}</b><small>${sous}${cab?' · '+esc(cab):''}</small></span><button class="etat-p ${et}" onclick="event.stopPropagation();cyclerEtat('${b.id}','${e.id}')">${ETATS[et]}</button></div>`;}
+  const arrs=elementsTries(b).filter(x=>devinerFonction(x.e)==='arrivee');let al='';
+  if((alimentes(fn)||['vv2','perm'].includes(fn))&&arrs.length>1){const a=arrs.find(x=>x.e.id===e.alim);
+    al=`<button class="miniracc${a?'':' manque'}" style="margin-left:4px" onclick="event.stopPropagation();choisirArrivee('${b.id}','${e.id}')">${a?'⚡ par n°'+a.n+' '+esc(tronq(a.e.label||'',16))+' 🔀':'⚡ quelle arrivée ? ›'}</button>`;}
+  return `<div class="lc" onclick="ficheElement('${b.id}','${e.id}')"><span class="lcn">${n}</span><span class="lci">${FONCTIONS[fn]?.[0]||'•'}</span><span class="lct"><b>${esc(e.label||NOM_TYPE[fn]||'Élément')}${fn==='prise'&&+e.nb>1?' <i>×'+e.nb+'</i>':''}${e.bloc?' <i>🧱</i>':''}</b><small>${sous}${cab?' · '+esc(cab):''}</small>${al?`<span style="display:block">${al}</span>`:''}</span><button class="etat-p ${et}" onclick="event.stopPropagation();cyclerEtat('${b.id}','${e.id}')">${ETATS[et]}</button></div>`;}
 // Grand menu « Ajouter » : la pièce et le circuit en haut, puis ce qu'on ajoute en gros boutons
 function choixAjoutGrand(bid,pid,gid){const b=boite(bid),ps=b.pieces||[];
   if(pid==null||pid==='')pid=ps.length?((ui.edPiece||{})[bid]||ps[ps.length-1].id):'';
@@ -3012,7 +3019,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-14.15';
+const APP_VERSION='2026-12-15.1';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
