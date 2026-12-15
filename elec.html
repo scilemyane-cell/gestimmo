@@ -220,7 +220,7 @@ details.conf summary{display:flex;align-items:center;gap:6px;cursor:pointer;list
 .outil{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border:none;border-top:1px solid var(--line);background:transparent;color:var(--txt);font-size:15px;text-align:left}.outil:first-child{border-top:none}.outil small{color:var(--mut);font-size:12px}
 .chl{display:flex;align-items:stretch;border-top:1px solid var(--line)}.chl:first-child{border-top:none}.chk{display:flex;align-items:center;padding:0 6px 0 14px}.chk input{width:24px;height:24px;accent-color:#4ade80}
 .cht{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:11px 12px 11px 6px;border:none;background:transparent;color:var(--txt);text-align:left}.cht b{font-size:14px}.cht small{font-size:12px;color:var(--mut)}
-.barbas{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));display:flex;gap:8px;margin-top:12px;padding:8px;border-radius:14px;background:rgba(11,18,34,.92);border:1px solid var(--line)}.barbas .btn{padding:12px}.barbas .f1{flex:1}.ldir.sub{padding-left:30px;border-top:1px dashed var(--line)}.pdj.ue b{background:#0891b2}.miniracc{border:1px solid rgba(90,200,216,.5);background:rgba(90,200,216,.1);color:var(--txt);border-radius:8px;font-size:12px;font-weight:700;padding:3px 8px;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.miniracc.manque{border-color:var(--warn);color:var(--warn);background:rgba(245,169,91,.1)}.bhaut{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}.btn.ok{background:#4ade80;border-color:#4ade80;color:#052e16}.btn:disabled{opacity:.5}
+.barbas{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));display:flex;gap:8px;margin-top:12px;padding:8px;border-radius:14px;background:rgba(11,18,34,.92);border:1px solid var(--line)}.barbas .btn{padding:12px}.barbas .f1{flex:1}.ldir.sub{padding-left:30px;border-top:1px dashed var(--line)}.pdj.ue b{background:#0891b2}.miniracc{border:1px solid rgba(90,200,216,.5);background:rgba(90,200,216,.1);color:var(--txt);border-radius:8px;font-size:12px;font-weight:700;padding:3px 8px;margin-top:2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.miniracc.manque{border-color:var(--warn);color:var(--warn);background:rgba(245,169,91,.1)}.dbl{padding:8px 0;border-top:1px solid var(--line);font-size:13px}.bhaut{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}.btn.ok{background:#4ade80;border-color:#4ade80;color:#052e16}.btn:disabled{opacity:.5}
 .lc{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;min-height:44px}.circ .lc:first-of-type{border-top:none}
 .lcn{flex:none;width:30px;height:30px;border-radius:9px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#93c5fd}.lci{font-size:20px;flex:none}
 .lct{flex:1;min-width:0;display:flex;flex-direction:column}.lct b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lct i{font-style:normal;color:var(--acc)}.lct small{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1117,6 +1117,7 @@ function vTableau(){
   let h=`<div class="row sb" style="margin-bottom:12px"><h2 style="margin:0">🗄️ Tableau électrique</h2><button class="btn" onclick="S.tableau.rangees.push({id:uid(),disj:[]});save();rendre()">+ Rangée</button></div>`;
   const conf=conformite(),cap=+t.modulesParRangee||13;
   h+=`<div class="row" style="gap:6px;margin-bottom:10px;flex-wrap:wrap"><button class="btn pri" onclick="assistantTableau()">✨ Monter le tableau</button><button class="btn" onclick="dossierConsuel()">📋 Dossier Consuel (PDF)</button><button class="btn" onclick="const n=prompt('Nombre de modules par rangée de ton coffret :',S.tableau.modulesParRangee||13);if(n){S.tableau.modulesParRangee=+n||13;save();rendre();}">⚙︎ Coffret ${cap} modules</button></div>`+panneauConformite(conf);
+  h+=vDoublons();
   {const M=tlManquants();if(M.length)h+=`<div class="card" style="border-color:var(--warn)"><b>🔘 ${M.length} circuit${M.length>1?'s':''} à poussoirs sans télérupteur à lui</b><div class="mut" style="font-size:12px;margin:4px 0 8px">${M.map(c=>esc(c.nom)).join(' · ')} — un télérupteur par circuit.</div><button class="btn pri" style="width:100%" onclick="assurerTelerupteurs()">＋ Ajouter ${M.length>1?'les '+M.length+' télérupteurs':'le télérupteur'} au tableau</button></div>`;}
   h+=`<div class="leg"><span><i style="background:#2563eb"></i>Disjoncteur</span><span><i style="background:#ca8a04"></i>Différentiel</span><span><i style="background:#7c3aed"></i>Télérupteur</span><span><i style="background:#dc2626"></i>Général / autre</span></div>`;
   t.rangees.forEach((rg,ri)=>{
@@ -1246,16 +1247,20 @@ function puceDisj(d){if(!d)return '<span class="pdj vide"><b>?</b><i>tableau</i>
   return `<span class="pdj ${ty}"><b>${d.ref}</b><i>${esc(d.calibre||(ty==='tele'?'TL':'?'))}${d.calibre&&ty!=='diff'&&ty!=='tele'&&!/a$/i.test(d.calibre)?' A':''}</i></span>`;}
 // Feuille « choisir au tableau » : le tableau dessiné, on touche le module. Ou on en crée un en 1 toucher.
 function choisirDisj({titre='⚡ D\'où vient le courant ?',types=['disj','gen','tele'],cur='',usage='',label=''},cb){
-  const corps=`<div class="mut" style="font-size:12px;margin-bottom:8px">Touche le module du tableau qui alimente cette ligne.</div>`
+  const sug=label?libresRessemblants(label,cur).slice(0,3):[];
+  const corps=(sug.length?`<div class="pkh" style="margin-top:0">💡 C'est sûrement lui <span class="mut">(posé, n'alimente encore rien)</span></div>${sug.map(x=>`<button type="button" class="racc" data-d="${x.d.id}" style="width:100%;margin-bottom:6px;border-color:#4ade80">${puceDisj(x.d)}<span class="rl"></span><span class="rt"><b>${esc(x.d.label||'')}</b><small>${x.d.ref} · ${esc(x.d.calibre||'')} A · touche pour raccorder</small></span></button>`).join('')}`:'')
+   +`<div class="mut" style="font-size:12px;margin-bottom:8px">${sug.length?'Sinon, t':'T'}ouche le module du tableau qui alimente cette ligne. Un même disjoncteur peut alimenter plusieurs boîtes.</div>`
    +S.tableau.rangees.map((rg,ri)=>{const df=diffAvant(rg,rg.disj.length);
      return `<div class="pkh">Rangée ${ri+1}${df?` <span class="mut">· diff. ${esc(df.calibre||'')} type ${df.typeDiff||'AC'}</span>`:''}</div><div class="pkrail">${rg.disj.map((d0,di)=>{const d={...d0,ref:'R'+(ri+1)+'-D'+(di+1)},ty=DTYPES[d.type]?d.type:'disj',ok=types.includes(ty),n=usagesDisj(d.id).length+lignesDuDisj(d.id).length;
        return `<button type="button" class="pkm ${ty}${d.id===cur?' on':''}" ${ok?`data-d="${d.id}"`:'disabled'}><span class="bd">${{disj:'DISJ',diff:'DIFF',tele:'TL',gen:'GÉN',para:'PF',prise:'PRISE',cont:'J/N'}[ty]}</span><b>${d.ref}</b><span class="c">${esc(d.calibre||'')}${d.calibre&&ty!=='diff'&&ty!=='tele'&&!/a$/i.test(d.calibre)?' A':''}</span><span class="l">${esc(d.label||'—')}</span>${ok?`<span class="n${n?'':' z'}">${d.id===cur?'✓ choisi':n?n+' départ'+(n>1?'s':''):'libre'}</span>`:''}</button>`;}).join('')||'<span class="mut" style="padding:8px">vide</span>'}</div>`;}).join('')
-   +`<div class="pkh" style="margin-top:14px">＋ Ou un nouveau disjoncteur <span class="mut">(posé tout seul sur la bonne rangée)</span></div><div class="row" style="gap:5px;flex-wrap:wrap">${Object.entries(USAGES).map(([k,U])=>`<button type="button" class="pchip${k===usage?' on':''}" data-nu="${k}" style="font-size:12px;padding:6px 9px">${U.n} <small class="mut">${U.cal} A</small></button>`).join('')}</div>
+   +`<details style="margin-top:14px"><summary class="pkh" style="cursor:pointer">＋ Aucun ne correspond : créer un nouveau disjoncteur</summary><div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">${Object.entries(USAGES).map(([k,U])=>`<button type="button" class="pchip${k===usage?' on':''}" data-nu="${k}" style="font-size:12px;padding:6px 9px">${U.n} <small class="mut">${U.cal} A</small></button>`).join('')}</div></details>
    <div id="pkerr" class="cfl err" style="display:none;border:1px solid #f87171;border-radius:8px;padding:8px;margin-top:8px"></div>`
    +(cur?`<button type="button" class="btn dan" data-off style="width:100%;margin-top:12px">Débrancher du tableau</button>`:'');
   const f=feuille(titre,corps,{});
   f.querySelectorAll('[data-d]').forEach(bt=>bt.onclick=()=>{fermerFeuille();cb(bt.dataset.d);});
-  f.querySelectorAll('[data-nu]').forEach(bt=>bt.onclick=()=>{const r=creerDisjPour(bt.dataset.nu,label);
+  f.querySelectorAll('[data-nu]').forEach(bt=>bt.onclick=()=>{const lib=tousDisj().filter(d=>estLibre(d)&&(usageDe(d)===bt.dataset.nu||catTxt(d.label)&&catTxt(d.label)===catTxt(USAGES[bt.dataset.nu]?.lab||'')));
+    if(lib.length&&!bt.dataset.ok){const z=f.querySelector('#pkerr');z.style.display='block';z.style.borderColor='var(--warn)';z.innerHTML=`⚠️ Déjà au tableau et libre : ${lib.map(d=>`<b>${d.ref}</b> « ${esc(d.label||'')} »`).join(', ')}. Si c'est le même disjoncteur, touche-le plus haut. Sinon, retouche « ${esc(USAGES[bt.dataset.nu].n)} » pour en créer un nouveau.`;bt.dataset.ok=1;return;}
+    const r=creerDisjPour(bt.dataset.nu,label);
     if(r.err){const z=f.querySelector('#pkerr');z.style.display='block';z.textContent='⛔ '+r.err;return;}
     fermerFeuille();toast(r.warn||('🗄️ '+disj(r.d.id).ref+' '+(r.d.label||'')+' ajouté au tableau'));cb(r.d.id);});
   const off=f.querySelector('[data-off]');if(off)off.onclick=()=>{fermerFeuille();cb('');};
@@ -1263,7 +1268,7 @@ function choisirDisj({titre='⚡ D\'où vient le courant ?',types=['disj','gen',
 function boutonRacc(b,e){const d=e.dest?.type==='tableau'?disj(e.dest.disjId):null;
   return `<button class="racc${d?'':' manque'}" onclick="raccorderArrivee('${b.id}','${e.id}')">${puceDisj(d)}<span class="rl"></span><span class="rt">${d?`<b>${esc(d.label||'Disjoncteur')}</b><small>tableau ${d.ref} · changer ▸</small>`:'<b>⚠ Pas raccordé au tableau</b><small>Touche pour choisir le disjoncteur</small>'}</span></button>`;}
 function raccorderArrivee(bid,eid){const b=boite(bid),e=entree(b,eid),cur=e.dest?.type==='tableau'?e.dest.disjId:'';
-  choisirDisj({cur,titre:'⚡ '+esc(e.label||'Arrivée')+' : d\'où vient le courant ?'},id=>{delierBoite(b,e);e.dest=id?{type:'tableau',disjId:id}:{};recalculerCablage(b);save();rendre();});}
+  choisirDisj({cur,label:e.label||'',titre:'⚡ '+esc(e.label||'Arrivée')+' : d\'où vient le courant ?'},id=>{delierBoite(b,e);e.dest=id?{type:'tableau',disjId:id}:{};recalculerCablage(b);save();rendre();});}
 // Un disjoncteur sans rien derrière : on choisit ce qu'il alimente
 function raccorderDisj(did){const d=disj(did);if(!d)return;
   const libres=[];S.boites.forEach(b=>elementsTries(b).forEach(x=>{if(devinerFonction(x.e)==='arrivee'&&!x.e.dest?.type)libres.push({b,e:x.e,n:x.n});}));
@@ -1422,7 +1427,11 @@ function besoinsTableau(o){
   ex.forEach(d0=>{const d=S.tableau.rangees.flatMap(r=>r.disj).find(x=>x.id===d0.id);C.push({d,u:usageDe(d)||(/[ée]clair|lumi/i.test(d.label||'')?'eclairage':/prise|pc\b/i.test(d.label||'')?'prises20':/volet/i.test(d.label||'')?'volets':'')});});
   const neuf=(u,label,lien,pourquoi)=>{const U=UL(u);const d={id:uid(),type:'disj',calibre:U.cal,label:label||U.lab,usage:USAGES[u]?u:'',modules:'',typeDiff:'AC',protId:'',bp:[],bpLibres:0};C.push({d,u,neuf:1,lien,pourquoi});return d;};
   // arrivées de boîtes sans disjoncteur
-  S.boites.forEach(b=>elementsTries(b).forEach(({e,n})=>{if(devinerFonction(e)==='arrivee'&&!e.dest?.type){const u=besoinArrivee(b,e);neuf(u,e.label&&e.label!=='Arrivée'?e.label:UL(u).lab+' '+b.nom,{boite:b.id,e:e.id},`arrivée ${b.nom} n°${n}`);}}));
+  const prisL=new Set();
+  S.boites.forEach(b=>elementsTries(b).forEach(({e,n})=>{if(devinerFonction(e)==='arrivee'&&!e.dest?.type){const u=besoinArrivee(b,e);
+    if(!b.entrees.some(y=>y.alim===e.id)&&elementsTries(b).some(y=>y.e!==e&&devinerFonction(y.e)==='arrivee'&&y.e.dest?.type&&ressemble(e.label,y.e.label)>=.5))return;// arrivée en double : ignorée
+    const lib=libresRessemblants(e.label).find(x=>!prisL.has(x.d.id));if(lib){prisL.add(lib.d.id);const c=C.find(z=>z.d.id===lib.d.id);if(c){c.lien={boite:b.id,e:e.id};c.pourquoi=`raccordé à l'arrivée ${b.nom} n°${n}`;}return;}
+    neuf(u,e.label&&e.label!=='Arrivée'?e.label:UL(u).lab+' '+b.nom,{boite:b.id,e:e.id},`arrivée ${b.nom} n°${n}`);}}));
   // lignes directes sans disjoncteur
   lignesD().forEach(l=>{if(l.usage!=='split'&&(!l.disjId||!disj(l.disjId)))neuf(l.usage,l.nom||UL(l.usage).lab,{ligne:l.id},'ligne directe');});
   // obligatoires / cochés
@@ -1459,12 +1468,12 @@ function montageTableau(o,cap,nbACmin){
   // modules rattachés à rien (télérupteur sans protection…) : à la fin de la 1re rangée éclairage
   rat.filter(x=>!circ.some(c=>c.d.id===x.d.protId)).forEach(x=>(rangees.find(r=>r.disj.some(d=>usageDe(d)==='eclairage'))||rangees[0]).disj.push(x.d));
   const nbID=groupes.length,nbA=groupes.filter(g=>g.t!=='AC').length;
-  return {cap,rangees,res,nbID,nbA,neufs:[...circ,...rat].filter(c=>c.neuf),groupes};
+  return {cap,rangees,res,nbID,nbA,neufs:[...circ,...rat].filter(c=>c.neuf),liens:circ.filter(c=>!c.neuf&&c.lien),groupes};
 }
 function appliquerMontage(M){
   if(!confirm('Remplacer le tableau actuel par ce montage ?\n\nLes boîtes restent raccordées aux mêmes disjoncteurs. Tu peux revenir en arrière avec ↶ Annuler.'))return;
   S.tableau={modulesParRangee:M.cap,rangees:M.rangees};
-  M.neufs.forEach(c=>{if(!c.lien)return;if(c.lien.ligne){const l=lignesD().find(x=>x.id===c.lien.ligne);if(l)l.disjId=c.d.id;}
+  [...M.neufs,...(M.liens||[])].forEach(c=>{if(!c.lien)return;if(c.lien.ligne){const l=lignesD().find(x=>x.id===c.lien.ligne);if(l)l.disjId=c.d.id;}
     if(c.lien.boite){const b=boite(c.lien.boite),e=b&&entree(b,c.lien.e);if(e){e.dest={type:'tableau',disjId:c.d.id};recalculerCablage(b);}}});
   fermerFeuille();save();rendre();toast('✨ Tableau monté : '+M.rangees.length+' rangées, '+M.nbID+' différentiels');}
 function apercuMontage(M){
@@ -1472,6 +1481,7 @@ function apercuMontage(M){
   return `<div class="pkrailv">${M.rangees.map((r,ri)=>`<div class="pkh" style="margin:6px 0 3px">Rangée ${ri+1}</div><div class="pkrail mini">${r.disj.map(d=>{const ty=d.type||'disj',nv=M.neufs.some(c=>c.d.id===d.id);
       return `<div class="pkm ${ty}${nv?' nv':''}" style="width:${Math.round(largeurMod(d)*30)}px"><span class="bd">${{disj:'',diff:'ID '+(d.typeDiff||''),tele:'TL',gen:'AGCP',para:'PF',prise:'⏚',cont:'J/N'}[ty]??''}</span><span class="c">${esc(String(d.calibre||'').replace('A/30mA',''))}</span><span class="l">${esc(d.label||'')}</span></div>`;}).join('')}</div>`).join('')}</div>
     <div class="row" style="gap:5px;flex-wrap:wrap;margin-top:8px"><span class="cf ${M.nbID>=2?'ok':'err'}">${M.nbID} différentiels 30 mA</span><span class="cf ${M.nbA?'ok':'err'}">${M.nbA} type A/F</span><span class="cf ${M.res>=20?'ok':'warn'}">réserve ${M.res} %</span>${M.groupes.every(g=>g.c.length<=8)?'<span class="cf ok">≤ 8 circuits / diff.</span>':''}</div>
+    ${(M.liens||[]).length?`<div class="mut" style="font-size:12px;margin-top:6px"><b style="color:var(--txt)">Raccordé (déjà au tableau) :</b> ${M.liens.map(c=>`${esc(c.d.label)} <i>(${esc(c.pourquoi||'')})</i>`).join(' · ')}</div>`:''}
     ${M.neufs.length?`<div class="mut" style="font-size:12px;margin-top:6px"><b style="color:var(--txt)">Ajouté :</b> ${M.neufs.map(c=>`${esc(c.d.label)} ${esc(c.d.calibre||'')}${c.d.type==='disj'?' A':''} <i>(${esc(c.pourquoi||'')})</i>`).join(' · ')}</div>`:''}
     ${M.res<20?'<div class="cfl warn" style="margin-top:4px">⚠️ Moins de 20 % de place libre : prends le coffret plus grand.</div>':''}`;
 }
@@ -1645,6 +1655,37 @@ function assurerTelerupteurs(){const M=tlManquants();if(!M.length){toast('Chaque
     rg.disj.splice(i,0,d);c.set(d.id);});
   S.boites.forEach(b=>{if(!b.manuel)recalculerCablage(b);});
   save();rendre();toast('🗄️ '+M.length+' télérupteur'+(M.length>1?'s':'')+' ajouté'+(M.length>1?'s':'')+' au tableau');}
+
+/* ══ ÉVITER LES DOUBLONS : un disjoncteur libre qui ressemble = c'est sûrement lui ═════ */
+const MOTS_VIDES=new Set(['arrive','arrivee','electrique','elec','alimentation','alim','de','du','la','le','les','et','des','circuit','disjoncteur','depart','vers']);
+const normTxt=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const motsDe=s=>normTxt(s).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!MOTS_VIDES.has(w)).map(w=>w==='pc'?'prise':w.replace(/s$/,'').replace(/^exterieur$/,'ext').replace(/^ext$/,'ext'));
+const catTxt=s=>{const l=normTxt(s);return /clair|lumi|lampe/.test(l)?'ecl':/prise|\bpc\b/.test(l)?'pc':/volet/.test(l)?'vol':'';};
+function ressemble(a,b){const A=[...new Set(motsDe(a))],B=new Set(motsDe(b));if(!A.length||!B.size)return 0;const ca=catTxt(a),cb=catTxt(b);if(ca&&cb&&ca!==cb)return 0;
+  return A.filter(w=>B.has(w)).length/Math.min(A.length,B.size);}
+// disjoncteurs posés mais qui n'alimentent rien
+const estLibre=d=>d&&d.type==='disj'&&!usagesDisj(d.id).length&&!lignesDuDisj(d.id).length;
+function libresRessemblants(label,exclu){return tousDisj().filter(d=>estLibre(d)&&d.id!==exclu).map(d=>({d,r:ressemble(label,d.label)})).filter(x=>x.r>=.5).sort((x,y)=>y.r-x.r);}
+// doublons probables : un disjoncteur libre qui ressemble à un disjoncteur qui alimente déjà quelque chose
+function doublonsProbables(){const R=[];
+  tousDisj().filter(estLibre).forEach(u=>{if(u.pasDoublon)return;const t=tousDisj().filter(x=>x.type==='disj'&&x.id!==u.id&&!estLibre(x)).map(x=>({x,r:ressemble(u.label,x.label)})).filter(z=>z.r>=.5).sort((a,b)=>b.r-a.r)[0];if(t)R.push({type:'disj',u,t:t.x});});
+  S.boites.forEach(b=>{const arr=elementsTries(b).filter(x=>devinerFonction(x.e)==='arrivee');
+    arr.forEach(x=>{if(x.e.dest?.type||x.e.pasDoublon||b.entrees.some(y=>y.alim===x.e.id))return;
+      const t=arr.find(y=>y!==x&&y.e.dest?.type==='tableau'&&ressemble(x.e.label,y.e.label)>=.5);if(t)R.push({type:'arr',b,x,t});});});
+  return R;}
+function vDoublons(){const D=doublonsProbables();if(!D.length)return '';
+  return `<div class="card" style="border-color:var(--warn)"><b>🧹 ${D.length} doublon${D.length>1?'s':''} probable${D.length>1?'s':''}</b><div class="mut" style="font-size:12px;margin:3px 0 6px">Un module qui n'alimente rien et qui ressemble à un autre : c'est souvent le même disjoncteur noté deux fois.</div>
+    ${D.map((z,i)=>z.type==='disj'?`<div class="dbl"><div><b>${z.u.ref}</b> « ${esc(z.u.label||'')} » <span class="mut">${esc(z.u.calibre||'')} A · n'alimente rien</span></div><div>↔ <b>${z.t.ref}</b> « ${esc(z.t.label||'')} » <span class="mut">${esc(z.t.calibre||'')} A · ${usagesDisj(z.t.id).map(u=>esc(u.b.nom)+' n°'+numEntree(u.b,u.e)).concat(lignesDuDisj(z.t.id).map(l=>esc(l.nom||''))).join(', ')}</span></div>
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm pri" onclick="fusionnerDisj('${z.u.id}','${z.t.id}')">Fusionner : garder ${z.t.ref} nommé « ${esc(tronq(z.u.label||'',22))} »</button><button class="btn sm" onclick="pasDoublon('${z.u.id}')">Ce n'est pas un doublon</button></div></div>`
+      :`<div class="dbl"><div>📦 ${esc(z.b.nom)} <b>n°${z.x.n}</b> « ${esc(z.x.e.label||'')} » <span class="mut">pas raccordé, n'alimente rien</span></div><div>↔ <b>n°${z.t.n}</b> « ${esc(z.t.e.label||'')} » <span class="mut">${disj(z.t.e.dest.disjId)?.ref||''}</span></div>
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn sm pri" onclick="supprArriveeDbl('${z.b.id}','${z.x.e.id}')">Supprimer le n°${z.x.n}</button><button class="btn sm" onclick="pasDoublonArr('${z.b.id}','${z.x.e.id}')">Ce n'est pas un doublon</button></div></div>`).join('')}</div>`;}
+function retirerModule(id){S.tableau.rangees.forEach(rg=>rg.disj=rg.disj.filter(x=>x.id!==id));lignesD().forEach(l=>{if(l.disjId===id)l.disjId='';});}
+function fusionnerDisj(uid_,tid){const u=disj(uid_),t=posDisj(tid);if(!u||!t)return;const tt=t.rg.disj[t.i];if(u.label)tt.label=u.label;
+  tousDisj().filter(x=>x.protId===uid_).forEach(x=>{const p=posDisj(x.id);if(p)p.rg.disj[p.i].protId=tid;});
+  retirerModule(uid_);save();rendre();toast('🧹 Fusionné : '+disj(tid).ref+' « '+(tt.label||'')+' »');}
+function pasDoublon(id){const p=posDisj(id);if(p){p.rg.disj[p.i].pasDoublon=1;save();rendre();}}
+function supprArriveeDbl(bid,eid){const b=boite(bid),e=entree(b,eid);supprimerElement(b,e);save();rendre();toast('🧹 Arrivée en double supprimée');}
+function pasDoublonArr(bid,eid){entree(boite(bid),eid).pasDoublon=1;save();rendre();}
 
 /* ══ PLANS ═════════════════════════════════════════════════════════════════ */
 function usagesPoint(id){const r=[];S.boites.forEach(b=>b.entrees.forEach(e=>{if(e.dest?.type==='point'&&e.dest.pointId===id)r.push({b,e});}));return r;}
@@ -3019,7 +3060,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-15.1';
+const APP_VERSION='2026-12-15.2';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
