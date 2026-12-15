@@ -1657,11 +1657,11 @@ function assurerTelerupteurs(){const M=tlManquants();if(!M.length){toast('Chaque
   save();rendre();toast('🗄️ '+M.length+' télérupteur'+(M.length>1?'s':'')+' ajouté'+(M.length>1?'s':'')+' au tableau');}
 
 /* ══ ÉVITER LES DOUBLONS : un disjoncteur libre qui ressemble = c'est sûrement lui ═════ */
-const MOTS_VIDES=new Set(['arrive','arrivee','electrique','elec','alimentation','alim','de','du','la','le','les','et','des','circuit','disjoncteur','depart','vers']);
+const MOTS_VIDES=new Set(['arrive','arrivee','electrique','elec','alimentation','alim','de','du','la','le','les','et','des','circuit','disjoncteur','depart','vers','eclairage','lumiere','prise','pc','volet','roulant','ligne']);
 const normTxt=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-const motsDe=s=>normTxt(s).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!MOTS_VIDES.has(w)).map(w=>w==='pc'?'prise':w.replace(/s$/,'').replace(/^exterieur$/,'ext').replace(/^ext$/,'ext'));
+const motsDe=s=>normTxt(s).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!MOTS_VIDES.has(w)).map(w=>w.replace(/s$/,'').replace(/^exterieur$/,'ext')).filter(w=>!MOTS_VIDES.has(w));
 const catTxt=s=>{const l=normTxt(s);return /clair|lumi|lampe/.test(l)?'ecl':/prise|\bpc\b/.test(l)?'pc':/volet/.test(l)?'vol':'';};
-function ressemble(a,b){const A=[...new Set(motsDe(a))],B=new Set(motsDe(b));if(!A.length||!B.size)return 0;const ca=catTxt(a),cb=catTxt(b);if(ca&&cb&&ca!==cb)return 0;
+function ressemble(a,b){const A=[...new Set(motsDe(a))],B=new Set(motsDe(b));const ca=catTxt(a),cb=catTxt(b);if(ca&&cb&&ca!==cb)return 0;if(!A.length&&!B.size)return ca&&ca===cb?.6:0;if(!A.length||!B.size)return 0;
   return A.filter(w=>B.has(w)).length/Math.min(A.length,B.size);}
 // disjoncteurs posés mais qui n'alimentent rien
 const estLibre=d=>d&&d.type==='disj'&&!usagesDisj(d.id).length&&!lignesDuDisj(d.id).length;
@@ -3060,7 +3060,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-15.2';
+const APP_VERSION='2026-12-15.3';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
