@@ -1666,6 +1666,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
   <div id="banque-bulk-bar" style="display:none;align-items:center;gap:12px;background:rgba(90,200,216,.1);border:1px solid rgba(90,200,216,.3);border-radius:10px;padding:10px 16px;margin-bottom:14px;flex-wrap:wrap">
     <span id="banque-sel-count" style="font-size:12px;color:var(--accent);font-weight:600"></span>
     <button class="btn btn-sm" onclick="marquerSelectionBanqueTransmise()" style="background:rgba(127,191,158,.15);border-color:rgba(127,191,158,.4);color:var(--green)">✅ Marquer la sélection comme transmise</button>
+    <button class="btn btn-sm" id="banque-cm-btn" onclick="demandeDeblocageCM()" style="display:none;background:rgba(90,200,216,.15);border-color:rgba(90,200,216,.4);color:var(--accent)">📄 Demande de déblocage Crédit Mutuel</button>
     <button class="btn btn-sm" id="banque-export-btn" onclick="exporterSelectionBanque()" style="background:rgba(185,142,212,.15);border-color:rgba(185,142,212,.4);color:var(--purple)">🖨 Exporter la sélection (PDF groupé)</button>
     <span id="banque-export-status" style="display:none;font-size:10px;color:var(--purple)"></span>
   </div>
@@ -5895,6 +5896,7 @@ function marquerSelectionBanqueTransmise(){
   renderFactures();
 }
 function renderBanque(){
+  {const cb=document.getElementById('banque-cm-btn');if(cb)cb.style.display=cmActif()?'':'none';}
   const{factures}=loadData();
   const yearSel=document.getElementById('banque-filter-annee');
   if(yearSel){
@@ -6345,6 +6347,117 @@ function exportCompteCourantPDF(){
 // Export groupé (impression PDF) de la sélection courante de l'onglet Banque.
 // Réutilise les mêmes helpers que l'export ZIP annuel (downloadDriveFileAsBase64,
 // pdfToImages, imageToPortrait), promus en fonctions globales ci-dessous.
+// ══ DEMANDE DE DÉBLOCAGE CRÉDIT MUTUEL ═══════════════════════════════════════════════
+// La banque exige son propre formulaire (assets/cm-demande-deblocage.pdf, document officiel non
+// modifié) joint à chaque demande de déblocage. On remplit SES champs (soussigné, n° de prêt en
+// guichet / racine / numéro, montant, fait à, le) et on y colle les factures sélectionnées :
+// un PDF par prêt, prêt à envoyer par la messagerie sécurisée. Réservé aux comptes listés.
+const CM_COMPTES=['valentin.genial@hotmail.fr'];
+function cmActif(){return CM_COMPTES.includes((window._currentUserEmail||'').toLowerCase());}
+let _pdfLibP=null;
+function chargerPdfLib(){
+  if(window.PDFLib)return Promise.resolve(window.PDFLib);
+  if(!_pdfLibP)_pdfLibP=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+    s.onload=()=>ok(window.PDFLib);s.onerror=()=>{_pdfLibP=null;ko(new Error('Chargement de pdf-lib impossible (réseau ?)'));};document.head.appendChild(s);});
+  return _pdfLibP;
+}
+const cmMontant=v=>(Math.round((+v||0)*100)/100).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/[\u202f\u00a0]/g,' ');
+const cmEsc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function cmVille(adr){const m=(adr||'').match(/\b\d{5}\s+([A-Za-zÀ-ÿ' -]+)/);return m?m[1].trim().toLowerCase().replace(/(^|[\s'-])\S/g,c=>c.toUpperCase()):'';}
+// Montants par prêt (= par crédit / logement) des factures sélectionnées, net des acomptes déjà déduits
+function cmGroupesSelection(){
+  const{factures}=loadData();const cfg=getCTXConfig(),logs=cfg.logements;
+  const labelToKey={};logs.forEach(l=>{labelToKey[l.label]=l.key;labelToKey[l.key]=l.key;});
+  const G={};
+  Array.from(banqueSelection).filter(i=>factures[i]&&!estHorsCompta(factures[i])).forEach(i=>{
+    const f=factures[i],ttc=+f.ttc||0,net=ttc-(+f.acompteMontantDeduit||0),ratio=ttc?net/ttc:1;
+    const ajoute=(k,m)=>{if(!k)return;(G[k]=G[k]||{montant:0,idx:new Set()});G[k].montant+=m;G[k].idx.add(i);};
+    if((!f.repartition||!f.repartition.length)&&f.log==='Commun'){ajoute('Commun',net);return;}
+    let fait=false;getFactureShares(f,logs).forEach(s=>{const k=labelToKey[s.log];if(k){ajoute(k,s.montant*ratio);fait=true;}});
+    if(!fait)ajoute('?',net);
+  });
+  return{G,logs,factures};
+}
+function demandeDeblocageCM(){
+  if(!banqueSelection.size){alert('Coche d\'abord les factures à faire débloquer.');return;}
+  const{G,logs}=cmGroupesSelection();const fc=loadFC(),cm=fc._cm||{};const si=window._structureInfo||{};
+  const auj=new Date().toLocaleDateString('fr-FR');
+  const lab=k=>{const lg=logs.find(l=>l.key===k);return lg?lg.label:(k==='Commun'?'Terrain (Commun)':k==='?'?'Logement non attribué':'Logement '+k);};
+  let ov=document.getElementById('cm-deb-overlay');if(ov)ov.remove();
+  ov=document.createElement('div');ov.id='cm-deb-overlay';ov.className='modal-overlay open';
+  ov.innerHTML=`<div class="modal" style="max-width:620px">
+    <h2>📄 Demande de déblocage — Crédit Mutuel</h2>
+    <p style="font-size:12px;color:var(--text3);margin:4px 0 14px">Le formulaire officiel de la banque est rempli tout seul, puis les factures sélectionnées sont ajoutées derrière : <b>un PDF par prêt</b>, à envoyer par ta messagerie sécurisée. Les n° de prêt sont retenus pour la prochaine fois.</p>
+    <div class="form-group"><label>Je (nous) soussigné(es)</label><input id="cm-souss" value="${cmEsc(cm.soussigne||si.nom||'')}" style="width:100%"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <div class="form-group" style="flex:2;min-width:160px"><label>Fait à</label><input id="cm-ville" value="${cmEsc(cm.ville||cmVille(si.adresse))}" style="width:100%"></div>
+      <div class="form-group" style="flex:1;min-width:120px"><label>Le</label><input id="cm-date" value="${auj}" style="width:100%"></div>
+    </div>
+    ${Object.keys(G).map(k=>{const p=(fc[k]&&fc[k].pretCM)||{};return `<div style="border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-top:10px" data-k="${cmEsc(k)}">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${cmEsc(lab(k))}</b><span style="font-size:11px;color:var(--text3)">${G[k].idx.size} facture${G[k].idx.size>1?'s':''}</span></div>
+      <div style="font-size:11px;color:var(--text3);margin:8px 0 4px">Prêt n° : 39 · guichet · racine · numéro</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-weight:700">39</span>
+        <input class="cm-g" value="${cmEsc(p.guichet||'')}" placeholder="Guichet" style="width:80px"><input class="cm-r" value="${cmEsc(p.racine||'')}" placeholder="Racine" style="width:130px"><input class="cm-n" value="${cmEsc(p.numero||'')}" placeholder="N°" style="width:60px"></div>
+      <div class="form-group" style="margin-top:8px"><label>Pour un montant de (€)</label><input class="cm-m" inputmode="decimal" value="${cmMontant(G[k].montant)}" style="width:160px"></div></div>`;}).join('')}
+    <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin-top:12px;cursor:pointer"><input type="checkbox" id="cm-joindre" checked style="width:15px;height:15px"> Ajouter les factures derrière le formulaire</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin-top:6px;cursor:pointer"><input type="checkbox" id="cm-transmis" style="width:15px;height:15px"> Marquer ces factures comme transmises à la banque</label>
+    <div id="cm-statut" style="font-size:12px;color:var(--accent);margin-top:10px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+      <button class="btn btn-sm" style="background:var(--bg3);border-color:var(--border)" onclick="document.getElementById('cm-deb-overlay').remove()">Annuler</button>
+      <button class="btn btn-sm" id="cm-go" onclick="genererDeblocageCM()">📄 Générer le PDF</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+}
+async function cmFacturePdf(PDFLib,out,f,idx,statut){
+  let b64=loadPdf(idx);
+  if(!b64&&f.driveLink){try{await ensureDriveConnected();}catch(e){}b64=await downloadDriveFileAsBase64(f.driveLink);}
+  if(!b64)return false;
+  const bin=Uint8Array.from(atob(b64.split(',').pop()),c=>c.charCodeAt(0));
+  const A4=[595.28,841.89];
+  const pageImage=async(dataUrl)=>{const png=/^data:image\/png/.test(dataUrl);const b=Uint8Array.from(atob(dataUrl.split(',').pop()),c=>c.charCodeAt(0));
+    const im=png?await out.embedPng(b):await out.embedJpg(b);const s=Math.min((A4[0]-40)/im.width,(A4[1]-40)/im.height);const pg=out.addPage(A4);
+    pg.drawImage(im,{x:(A4[0]-im.width*s)/2,y:(A4[1]-im.height*s)/2,width:im.width*s,height:im.height*s});};
+  if(/^data:image\/(png|jpe?g)/.test(b64)){await pageImage(b64);return true;}
+  if(/^data:image/.test(b64)){const imgs=await pdfToImages(b64).catch(()=>[]);for(const im of imgs)await pageImage(im);return imgs.length>0;}
+  try{const src=await PDFLib.PDFDocument.load(bin,{ignoreEncryption:true});const pages=await out.copyPages(src,src.getPageIndices());pages.forEach(p=>out.addPage(p));return true;}
+  catch(e){const imgs=await pdfToImages(b64).catch(()=>[]);for(const im of imgs)await pageImage(im);return imgs.length>0;}
+}
+async function genererDeblocageCM(){
+  const ov=document.getElementById('cm-deb-overlay');if(!ov)return;
+  const st=ov.querySelector('#cm-statut'),bt=ov.querySelector('#cm-go');
+  const souss=ov.querySelector('#cm-souss').value.trim(),ville=ov.querySelector('#cm-ville').value.trim(),date=ov.querySelector('#cm-date').value.trim();
+  const joindre=ov.querySelector('#cm-joindre').checked,transmis=ov.querySelector('#cm-transmis').checked;
+  const{G,logs,factures}=cmGroupesSelection();
+  const fc=loadFC();fc._cm={soussigne:souss,ville};
+  const prets=[...ov.querySelectorAll('[data-k]')].map(el=>({k:el.dataset.k,g:el.querySelector('.cm-g').value.trim(),r:el.querySelector('.cm-r').value.trim(),n:el.querySelector('.cm-n').value.trim(),m:el.querySelector('.cm-m').value.trim()}));
+  prets.forEach(p=>{if(p.k==='?')return;fc[p.k]=fc[p.k]||{};fc[p.k].pretCM={guichet:p.g,racine:p.r,numero:p.n};});
+  saveFC(fc);
+  bt.disabled=true;
+  try{
+    st.textContent='⏳ Préparation du formulaire…';
+    const PDFLib=await chargerPdfLib();
+    const modele=await (await fetch('assets/cm-demande-deblocage.pdf?v='+encodeURIComponent(typeof APP_VERSION!=='undefined'?APP_VERSION:''))).arrayBuffer();
+    const manquants=[];let n=0;
+    for(const p of prets){
+      const grp=G[p.k];if(!grp)continue;
+      const doc=await PDFLib.PDFDocument.load(modele);const form=doc.getForm();
+      const champ=nom=>form.getFields().find(x=>x.getName().normalize('NFC')===nom.normalize('NFC'));
+      const val={'Soussigné':souss,'Guichet':p.g,'Racine':p.r,'Numéro':p.n,'pour un montant de':p.m,'FAIT À':ville,'le':date};
+      const wa=v=>String(v||'').replace(/[\u202f\u00a0\u2009\u2007]/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/[^\x20-\x7e\u00a0-\u00ff€]/g,'');
+      Object.entries(val).forEach(([k,v])=>{const c=champ(k);if(c&&c.setText)c.setText(wa(v));});
+      form.updateFieldAppearances(await doc.embedFont(PDFLib.StandardFonts.Helvetica));
+      if(joindre){let i=0;for(const idx of grp.idx){i++;st.textContent=`⏳ ${p.k==='?'?'':p.k+' · '}facture ${i}/${grp.idx.size}…`;
+        const f=factures[idx];const ok=await cmFacturePdf(PDFLib,doc,f,idx,st).catch(()=>false);if(!ok)manquants.push((f.num||'?')+' '+(f.four||''));}}
+      const bytes=await doc.save();
+      const lg=logs.find(l=>l.key===p.k);const nomF=`Demande-deblocage_${(lg?lg.label:p.k).replace(/[^\wÀ-ÿ-]+/g,'-')}_${new Date().toISOString().slice(0,10)}.pdf`;
+      const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+      const a=document.createElement('a');a.href=url;a.download=nomF;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);n++;
+    }
+    if(transmis){const d=loadData();banqueSelection.forEach(i=>{if(d.factures[i])d.factures[i].banque=true;});saveFactures(d.factures);banqueSelection.clear();renderBanque();renderFactures();}
+    st.innerHTML=`✅ ${n} PDF prêt${n>1?'s':''} (dossier Téléchargements).`+(manquants.length?`<br><span style="color:var(--orange,#f5a95b)">⚠ PDF introuvable pour : ${cmEsc(manquants.join(', '))}</span>`:'');
+  }catch(e){console.error(e);st.innerHTML='<span style="color:#f87171">⚠ '+cmEsc(e.message||e)+'</span>';}
+  bt.disabled=false;
+}
 async function exporterSelectionBanque(){
   const{factures}=loadData();
   const cfg=getCTXConfig();
@@ -21487,7 +21600,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-15.3';
+const APP_VERSION='2026-12-17.1';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
