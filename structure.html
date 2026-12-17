@@ -6352,8 +6352,8 @@ function exportCompteCourantPDF(){
 // modifié) joint à chaque demande de déblocage. On remplit SES champs (soussigné, n° de prêt en
 // guichet / racine / numéro, montant, fait à, le) et on y colle les factures sélectionnées :
 // un PDF par prêt, prêt à envoyer par la messagerie sécurisée. Réservé aux comptes listés.
-const CM_COMPTES=['valentin.giliane@gmail.com','valentin.genial@hotmail.fr'];
-function cmActif(){return CM_COMPTES.includes((window._currentUserEmail||'').toLowerCase());}
+const CM_COMPTES=['valentin.giliane@gmail.com','valentin.genial@hotmail.fr','sci.lemyane@gmail.com'],CM_UIDS=['dFhEx33SAKfKvcRCUt1ZABTsLfv2'];
+function cmActif(){return CM_COMPTES.includes((window._currentUserEmail||'').trim().toLowerCase())||CM_UIDS.includes(window._authUid)||CM_UIDS.includes(window._currentUid);}
 let _pdfLibP=null;
 function chargerPdfLib(){
   if(window.PDFLib)return Promise.resolve(window.PDFLib);
@@ -21600,7 +21600,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-17.2';
+const APP_VERSION='2026-12-17.3';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
