@@ -1662,6 +1662,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
     </label>
     <div id="banque-count" style="font-size:11px;color:var(--text3);margin-left:auto"></div>
   </div>
+  <button class="btn" id="banque-cm-top" onclick="demandeDeblocageCM()" style="display:none;width:100%;margin-bottom:12px;padding:12px;background:rgba(90,200,216,.15);border-color:rgba(90,200,216,.45);color:var(--accent);font-weight:700">📄 Demande de déblocage Crédit Mutuel <span style="font-weight:400;font-size:11px">— coche les factures puis touche ici</span></button>
 
   <div id="banque-bulk-bar" style="display:none;align-items:center;gap:12px;background:rgba(90,200,216,.1);border:1px solid rgba(90,200,216,.3);border-radius:10px;padding:10px 16px;margin-bottom:14px;flex-wrap:wrap">
     <span id="banque-sel-count" style="font-size:12px;color:var(--accent);font-weight:600"></span>
@@ -5896,7 +5897,7 @@ function marquerSelectionBanqueTransmise(){
   renderFactures();
 }
 function renderBanque(){
-  {const cb=document.getElementById('banque-cm-btn');if(cb)cb.style.display=cmActif()?'':'none';}
+  {const ok=cmActif();['banque-cm-btn','banque-cm-top'].forEach(id=>{const cb=document.getElementById(id);if(cb)cb.style.display=ok?'':'none';});if(!ok)console.log('[CM] bouton masqué pour',window._currentUserEmail,window._authUid);}
   const{factures}=loadData();
   const yearSel=document.getElementById('banque-filter-annee');
   if(yearSel){
@@ -21600,7 +21601,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-17.3';
+const APP_VERSION='2026-12-17.4';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
