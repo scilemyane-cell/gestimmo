@@ -1311,6 +1311,9 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14
       <option value="paiement">Par date de paiement</option>
     </select>
     <div style="flex:1"></div>
+    <button class="btn-export" onclick="exportDossierComptable()" title="Un seul PDF pour le comptable : synthèse, liste avec renvoi de page, toutes les factures d'origine avec bandeau, pièces manquantes" style="background:rgba(91,200,220,.15);border-color:rgba(91,200,220,.55);color:#5bc8dc;font-size:12px;padding:9px 18px;font-weight:700">
+      📦 Dossier comptable (PDF)
+    </button>
     <button class="btn-export" onclick="exportComptablePDF()" style="background:rgba(224,161,94,.1);border-color:rgba(224,161,94,.4);color:var(--orange);font-size:12px;padding:9px 18px">
       📄 Export comptable PDF
     </button>
@@ -9318,6 +9321,181 @@ async function modifierPagesFactureExistant(idx){
   }
 }
 
+// ── DOSSIER DES PIÈCES (PDF pour le comptable) ─────────────────────────────
+// Un seul PDF A4 assemblé avec pdf-lib : synthèse factuelle, liste des factures avec renvoi
+// de page (cliquable), puis chaque justificatif d'origine (vectoriel, texte cherchable) sous
+// un bandeau, tampons d'acompte, page des justificatifs manquants, signets, « Page x / N ».
+// Aucun calcul comptable : uniquement les montants tels que saisis.
+async function exportDossierComptable(){
+  const{factures}=loadData();
+  const year=String(document.getElementById('annuel-year')?.value||new Date().getFullYear());
+  const type=document.getElementById('annuel-type')?.value||'reception';
+  const liste=factures.map((f,i)=>({...f,_idx:i})).filter(f=>{
+    if(estHorsCompta(f))return false;
+    const d=type==='paiement'?(f.datepay||f.date):f.date;
+    return d&&String(d).slice(0,4)===year;
+  }).sort((a,b)=>(a.num||'').localeCompare(b.num||'',undefined,{numeric:true})||(a.date||'').localeCompare(b.date||''));
+  if(!liste.length){alert('Aucune facture pour '+year+'.');return;}
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML='<div style="background:var(--bg2,#14203a);border:1px solid var(--border,#334);border-radius:14px;padding:20px;max-width:420px;width:100%;color:var(--text,#e5ecf6);font-family:inherit">'
+    +'<div style="font-weight:800;font-size:15px;margin-bottom:8px">📦 Dossier des pièces '+year+'</div>'
+    +'<div id="dc-st" style="font-size:13px;color:var(--text2,#9fb0c8)">⏳ Préparation…</div><div id="dc-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"></div></div>';
+  document.body.appendChild(ov);
+  const st=ov.querySelector('#dc-st');
+  const fermer=()=>ov.remove();
+  try{
+    const PDFLib=await chargerPdfLib();
+    const{PDFDocument,StandardFonts,rgb,PDFName,PDFHexString,PDFNull}=PDFLib;
+    const doc=await PDFDocument.create();
+    const F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);
+    const W=595.28,H=841.89,M=36;
+    const wa=v=>String(v??'').replace(/[\u202f\u00a0\u2009\u2007]/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/[^\x20-\x7e\u00a0-\u00ff€]/g,'');
+    const eur=v=>wa(fmt(+v||0));
+    const C={bleu:rgb(.17,.42,.69),fonce:rgb(.1,.13,.17),gris:rgb(.44,.5,.59),trait:rgb(.85,.89,.93),fond:rgb(.92,.97,1),orange:rgb(.85,.42,.05),rouge:rgb(.8,.15,.15),vert:rgb(.15,.45,.3)};
+    const coupe=(t,font,size,max)=>{t=wa(t);if(font.widthOfTextAtSize(t,size)<=max)return t;while(t.length>1&&font.widthOfTextAtSize(t+'...',size)>max)t=t.slice(0,-1);return t+'...';};
+    const txt=(pg,t,x,y,o={})=>{const font=o.b?B:F,size=o.s||9;let s=o.max?coupe(t,font,size,o.max):wa(t);
+      if(o.right)x-=font.widthOfTextAtSize(s,size);pg.drawText(s,{x,y,size,font,color:o.c||C.fonce});};
+    const ligne=(pg,y,c)=>pg.drawLine({start:{x:M,y},end:{x:W-M,y},thickness:.6,color:c||C.trait});
+    const nomS=(getCTXConfig().nom||'Structure');
+    const titreDoc=nomS+' - Dossier des pieces '+year;
+    const inclus=liste.filter(f=>f.inclus!==false||estHorsProjet(f));
+
+    // ── 1. Synthèse (factuelle) ──
+    let pg=doc.addPage([W,H]),y=H-M;
+    txt(pg,nomS+' — Dossier des pièces '+year,M,y-14,{b:1,s:17,c:C.bleu});y-=32;
+    txt(pg,(getCTXConfig().sousTitre||'')+'  ·  '+(type==='paiement'?'par date de paiement':'par date de réception')+'  ·  édité le '+new Date().toLocaleDateString('fr-FR'),M,y,{s:9,c:C.gris,max:W-2*M});y-=10;
+    pg.drawRectangle({x:M,y:y-3,width:W-2*M,height:2.5,color:C.bleu});y-=26;
+    const tot=inclus.reduce((s,f)=>s+(+f.ttc||0),0),pay=inclus.filter(f=>f.statut==='Payée').reduce((s,f)=>s+(+f.ttc||0),0);
+    const kpis=[['Factures',String(liste.length)],['Total TTC',eur(tot)],['Payées TTC',eur(pay)],['En attente TTC',eur(tot-pay)]];
+    const kw=(W-2*M-18)/4;
+    kpis.forEach((k,i)=>{const x=M+i*(kw+6);pg.drawRectangle({x,y:y-40,width:kw,height:44,color:C.fond,borderColor:rgb(.75,.88,.97),borderWidth:.8});
+      txt(pg,k[0].toUpperCase(),x+8,y-10,{s:7,c:C.gris});txt(pg,k[1],x+8,y-30,{b:1,s:12,c:C.bleu,max:kw-12});});
+    y-=64;
+    const tableau=(titre,cols,rows,totRow)=>{
+      if(y<M+90){pg=doc.addPage([W,H]);y=H-M;}
+      txt(pg,titre.toUpperCase(),M,y,{b:1,s:10,c:C.bleu});y-=6;ligne(pg,y,rgb(.75,.88,.97));y-=14;
+      cols.forEach(c=>txt(pg,c.t,c.r?c.x+c.w:c.x,y,{b:1,s:7.5,c:C.gris,right:c.r}));y-=6;ligne(pg,y);y-=12;
+      rows.concat(totRow?[totRow]:[]).forEach((r,ri)=>{
+        if(y<M+30){pg=doc.addPage([W,H]);y=H-M;}
+        const isTot=totRow&&ri===rows.length;
+        cols.forEach((c,ci)=>txt(pg,r[ci],c.r?c.x+c.w:c.x,y,{s:9,b:isTot,c:isTot?C.bleu:C.fonce,right:c.r,max:c.w}));
+        y-=5;ligne(pg,y);y-=12;});
+      y-=14;};
+    // Par catégorie
+    const byCat={};
+    inclus.forEach(f=>{
+      if(f.repartition&&f.repartition.length){const vu=new Set();getFactureShares(f,[]).forEach(s=>{const k=s.cat||'Sans catégorie';byCat[k]=byCat[k]||{nb:0,ttc:0};byCat[k].ttc+=s.montant;if(!vu.has(k)){byCat[k].nb++;vu.add(k);}});}
+      else{const k=f.cat||'Sans catégorie';byCat[k]=byCat[k]||{nb:0,ttc:0};byCat[k].nb++;byCat[k].ttc+=(+f.ttc||0);}});
+    const cC=[{t:'CATÉGORIE',x:M,w:330},{t:'NB',x:M+340,w:40,r:1},{t:'TOTAL TTC',x:M+390,w:133,r:1}];
+    tableau('Récapitulatif par catégorie',cC,Object.entries(byCat).sort((a,b)=>b[1].ttc-a[1].ttc).map(([k,v])=>[k,String(v.nb),eur(v.ttc)]),['Total',String(inclus.length),eur(tot)]);
+    // Par payeur
+    const byP={};inclus.forEach(f=>{const k=(f.regleby||'Non renseigné').trim().toUpperCase();byP[k]=byP[k]||{nb:0,ttc:0};byP[k].nb++;byP[k].ttc+=(+f.ttc||0);});
+    tableau('Qui a réglé (montants TTC saisis, pour information)',cC.map((c,i)=>i===0?{...c,t:'RÉGLÉ PAR'}:c),Object.entries(byP).sort((a,b)=>b[1].ttc-a[1].ttc).map(([k,v])=>[k,String(v.nb),eur(v.ttc)]));
+    const ac=liste.filter(f=>f.type==='acompte'||f.acompteFactureNum);
+    if(ac.length){if(y<M+60){pg=doc.addPage([W,H]);y=H-M;}
+      txt(pg,'Acomptes : '+ac.length+' facture(s) liée(s) à un acompte (tampon orange sur le justificatif).',M,y,{s:8.5,c:C.orange});y-=12;
+      txt(pg,'Une facture « payée par acompte » n\'est comptée qu\'une fois : c\'est l\'acompte qui porte le paiement.',M,y,{s:8.5,c:C.orange});y-=16;}
+    txt(pg,'Les montants sont ceux saisis dans Novimmo, sans retraitement comptable.',M,y,{s:8,c:C.gris});
+    const nbSynth=doc.getPageCount();
+
+    // ── 2. Liste (pages réservées, remplies à la fin quand on connaît les pages) ──
+    const RL=Math.floor((H-2*M-60)/17);
+    const nbListe=Math.ceil(liste.length/RL);
+    const pagesListe=[];for(let i=0;i<nbListe;i++)pagesListe.push(doc.addPage([W,H]));
+
+    // ── 3. Justificatifs ──
+    const A4=[W,H],BAN=64;
+    const debut={},manquants=[];
+    const bandeau=(p,f,suite)=>{
+      p.drawRectangle({x:M-8,y:H-M-BAN+6,width:W-2*M+16,height:BAN,color:C.fond,borderColor:rgb(.75,.88,.97),borderWidth:.8});
+      const yy=H-M-6;
+      txt(p,(f.num||'—')+'  ·  '+(f.four||'')+(suite?'  (suite '+suite+')':''),M,yy-12,{b:1,s:12,c:C.bleu,max:W-2*M-150});
+      txt(p,eur(f.ttc),W-M,yy-12,{b:1,s:13,right:1});
+      const l2=['Date '+(f.date||'—'),f.datepay?'Payée le '+f.datepay:'',f.regleby?'Réglé par '+f.regleby:'',f.statut||''].filter(Boolean).join('   ·   ');
+      txt(p,l2,M,yy-28,{s:8.5,max:W-2*M-150,c:f.statut==='Payée'?C.vert:C.fonce});
+      txt(p,getCatDisplayText(f)+'   ·   '+getLogDisplayText(f),M,yy-42,{s:8,c:C.gris,max:W-2*M-150});
+      let tampon='';if(f.type==='acompte')tampon='ACOMPTE';else if(f.acompteFactureNum)tampon=estCouverteParAcompte(f)?'PAYÉE PAR ACOMPTE '+f.acompteFactureNum:'ACOMPTE DÉDUIT '+f.acompteFactureNum;
+      if(tampon){const s=wa(tampon),sz=8.5,tw=B.widthOfTextAtSize(s,sz)+12;p.drawRectangle({x:W-M-tw,y:yy-46,width:tw,height:16,borderColor:C.orange,borderWidth:1.4,color:rgb(1,.96,.9)});
+        p.drawText(s,{x:W-M-tw+6,y:yy-41.5,size:sz,font:B,color:C.orange});}
+      return H-M-BAN;};
+    const zone=(p,top)=>({x:M,y:M+18,w:W-2*M,h:top-6-(M+18)});
+    const poser=(p,w,h,top)=>{const z=zone(p,top);const s=Math.min(z.w/w,z.h/h);return{x:z.x+(z.w-w*s)/2,y:z.y+z.h-h*s,width:w*s,height:h*s};};
+    for(let i=0;i<liste.length;i++){
+      const f=liste[i];st.textContent=`⏳ Justificatif ${i+1}/${liste.length} — ${f.num||''}`;
+      let b64=loadPdf(f._idx);
+      if(!b64&&f.driveLink){try{await ensureDriveConnected();}catch(e){}if(driveAccessToken)b64=await downloadDriveFileAsBase64(f.driveLink);}
+      if(!b64){manquants.push({f,r:f.driveLink?'Drive non accessible':'Aucun justificatif'});continue;}
+      const startIdx=doc.getPageCount();let ok=false;
+      const viaImages=async imgs=>{let n=0;for(const im of imgs){const png=/^data:image\/png/.test(im);const by=Uint8Array.from(atob(im.split(',').pop()),c=>c.charCodeAt(0));
+        const e=png?await doc.embedPng(by):await doc.embedJpg(by);const p=doc.addPage(A4);const top=bandeau(p,f,n?(n+1)+'/'+imgs.length:'');p.drawImage(e,poser(p,e.width,e.height,top));n++;}return n>0;};
+      try{
+        if(/^data:image\/(png|jpe?g)/.test(b64))ok=await viaImages([b64]);
+        else if(/^data:image/.test(b64))ok=await viaImages(await pdfToImages(b64).catch(()=>[]));
+        else{const bin=Uint8Array.from(atob(b64.split(',').pop()),c=>c.charCodeAt(0));
+          try{const src=await PDFDocument.load(bin,{ignoreEncryption:true});const idxs=src.getPageIndices();const emb=await doc.embedPdf(src,idxs);
+            emb.forEach((e,n)=>{const p=doc.addPage(A4);const top=bandeau(p,f,n?(n+1)+'/'+emb.length:'');p.drawPage(e,poser(p,e.width,e.height,top));});ok=emb.length>0;}
+          catch(e){while(doc.getPageCount()>startIdx)doc.removePage(doc.getPageCount()-1);ok=await viaImages(await pdfToImages(b64).catch(()=>[]));}}
+      }catch(e){console.warn('dossier',f.num,e);while(doc.getPageCount()>startIdx)doc.removePage(doc.getPageCount()-1);ok=false;}
+      if(ok)debut[f._idx]=startIdx;else manquants.push({f,r:'Fichier illisible'});
+    }
+
+    // ── 4. Justificatifs manquants ──
+    if(manquants.length){pg=doc.addPage([W,H]);y=H-M;
+      txt(pg,'Justificatifs manquants ('+manquants.length+')',M,y-12,{b:1,s:14,c:C.rouge});y-=36;
+      const cM=[{t:'N°',x:M,w:80},{t:'DATE',x:M+85,w:60},{t:'FOURNISSEUR',x:M+150,w:150},{t:'RAISON',x:M+305,w:120},{t:'TTC',x:M+430,w:93,r:1}];
+      tableau('À fournir',cM,manquants.map(m=>[m.f.num||'—',m.f.date||'—',m.f.four||'',m.r,eur(m.f.ttc)]));}
+
+    // ── Remplissage de la liste (page connue) + liens cliquables ──
+    const ctx=doc.context,pages=doc.getPages();
+    const dest=i=>ctx.obj([pages[i].ref,PDFName.of('XYZ'),PDFNull,PDFNull,PDFNull]);
+    const lien=(p,x1,y1,x2,y2,i)=>{const a=ctx.register(ctx.obj({Type:'Annot',Subtype:'Link',Rect:[x1,y1,x2,y2],Border:[0,0,0],Dest:dest(i)}));
+      const k=PDFName.of('Annots');let arr=p.node.lookup(k);if(!arr){arr=ctx.obj([]);p.node.set(k,arr);}arr.push(a);};
+    const cL=[{t:'N°',x:M,w:66},{t:'DATE',x:M+68,w:52},{t:'FOURNISSEUR',x:M+122,w:100},{t:'CATÉGORIE',x:M+224,w:112},{t:'LOGEMENT',x:M+338,w:70},{t:'TTC',x:M+410,w:62,r:1},{t:'PAGE',x:M+476,w:47,r:1}];
+    pagesListe.forEach((p,pi)=>{let yy=H-M;
+      txt(p,'Liste des factures'+(nbListe>1?' ('+(pi+1)+'/'+nbListe+')':''),M,yy-12,{b:1,s:13,c:C.bleu});yy-=30;
+      cL.forEach(c=>txt(p,c.t,c.r?c.x+c.w:c.x,yy,{b:1,s:7.5,c:C.gris,right:c.r}));yy-=6;ligne(p,yy,rgb(.75,.88,.97));yy-=12;
+      liste.slice(pi*RL,(pi+1)*RL).forEach(f=>{const d=debut[f._idx];const pn=d!=null?String(d+1):'manquant';
+        const log=f.repartition&&f.repartition.length?f.repartition.map(r=>r.log).join(' + '):(f.log||'');
+        const vals=[f.num||'—',f.date||'—',f.four||'',getCatDisplayText(f),log,eur(f.ttc),pn];
+        cL.forEach((c,ci)=>txt(p,vals[ci],c.r?c.x+c.w:c.x,yy,{s:8,right:c.r,max:c.w,b:ci===6&&d!=null,c:ci===6?(d!=null?C.bleu:C.rouge):(f.type==='acompte'||f.acompteFactureNum)&&ci===0?C.orange:C.fonce}));
+        if(d!=null)lien(p,M,yy-5,W-M,yy+11,d);
+        yy-=5;ligne(p,yy);yy-=12;});
+      txt(p,'Touchez une ligne pour aller au justificatif.',M,M+22,{s:7.5,c:C.gris});});
+
+    // ── Signets ──
+    const outRef=ctx.nextRef();const items=[];
+    const addItem=(t,i)=>items.push({t,i,ref:ctx.nextRef()});
+    addItem('Synthèse',0);addItem('Liste des factures',nbSynth);
+    liste.forEach(f=>{if(debut[f._idx]!=null)addItem((f.num||'')+' - '+(f.four||'')+' - '+wa(fmt(f.ttc)),debut[f._idx]);});
+    if(manquants.length)addItem('Justificatifs manquants',doc.getPageCount()-1);
+    items.forEach((it,k)=>{const o={Title:PDFHexString.fromText(it.t),Parent:outRef,Dest:dest(it.i)};
+      if(k>0)o.Prev=items[k-1].ref;if(k<items.length-1)o.Next=items[k+1].ref;ctx.assign(it.ref,ctx.obj(o));});
+    ctx.assign(outRef,ctx.obj({Type:'Outlines',First:items[0].ref,Last:items[items.length-1].ref,Count:items.length}));
+    doc.catalog.set(PDFName.of('Outlines'),outRef);
+    doc.catalog.set(PDFName.of('PageMode'),PDFName.of('UseOutlines'));
+
+    // ── Pied de page ──
+    const N=doc.getPageCount();
+    doc.getPages().forEach((p,i)=>{const{width}=p.getSize();
+      p.drawLine({start:{x:M,y:M+8},end:{x:width-M,y:M+8},thickness:.5,color:C.trait});
+      txt(p,nomS+' · Dossier des pièces '+year+' · document à usage comptable',M,M-2,{s:7.5,c:C.gris,max:width-2*M-80});
+      txt(p,'Page '+(i+1)+' / '+N,width-M,M-2,{s:7.5,c:C.gris,right:1});});
+    doc.setTitle(wa(titreDoc));doc.setAuthor(wa(nomS));doc.setCreator('Novimmo');
+    st.textContent='⏳ Finalisation…';
+    const bytes=await doc.save();
+    const nomF=(nomS+' - Pieces '+year+'.pdf').replace(/[\\/:*?"<>|]/g,'-');
+    const file=new File([bytes],nomF,{type:'application/pdf'});
+    const url=URL.createObjectURL(file);
+    st.innerHTML='✅ <b>'+N+' pages</b> · '+(liste.length-manquants.length)+' justificatifs'+(manquants.length?' · <span style="color:#f87171">'+manquants.length+' manquant(s)</span>':'')+'<br><span style="font-size:12px">'+cmEsc(nomF)+'</span>';
+    const btns=ov.querySelector('#dc-btns');
+    const mk=(l,fn,prim)=>{const b=document.createElement('button');b.textContent=l;b.style.cssText='flex:1;min-width:110px;padding:11px 12px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;border:1px solid '+(prim?'transparent;background:#5bc8dc;color:#0b1222':'var(--border,#334);background:transparent;color:inherit');b.onclick=fn;btns.appendChild(b);return b;};
+    if(navigator.canShare&&navigator.canShare({files:[file]}))mk('📤 Partager',async()=>{try{await navigator.share({files:[file],title:nomF});}catch(e){}},1);
+    const a=document.createElement('a');a.href=url;a.download=nomF;a.textContent='⬇ Télécharger';a.style.cssText='flex:1;min-width:110px;padding:11px 12px;border-radius:10px;font-weight:700;font-size:13px;text-align:center;text-decoration:none;background:#5bc8dc;color:#0b1222';btns.appendChild(a);
+    mk('👁 Ouvrir',()=>window.open(url,'_blank'));
+    mk('Fermer',()=>{fermer();setTimeout(()=>URL.revokeObjectURL(url),60000);});
+  }catch(e){console.error(e);st.innerHTML='❌ '+cmEsc(e.message||e);const b=document.createElement('button');b.textContent='Fermer';b.onclick=fermer;b.style.cssText='padding:10px 16px;border-radius:10px';ov.querySelector('#dc-btns').appendChild(b);}
+}
 async function exportZipFactures(){
   const{factures}=loadData();
   const yearEl=document.getElementById('annuel-year');
@@ -21603,7 +21781,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-19.9';
+const APP_VERSION='2026-12-19.10';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
