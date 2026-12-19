@@ -9023,13 +9023,13 @@ function exportComptablePDF(){
     .kpi label{display:block;font-size:9px;color:#718096;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
     .kpi span{font-size:16px;font-weight:700;color:#2b6cb0}
     h2{font-size:12px;color:#2b6cb0;margin:20px 0 8px;border-bottom:1px solid #bee3f8;padding-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
-    table{width:100%;border-collapse:collapse;margin-bottom:20px;font-size:10px}
+    table{width:100%;border-collapse:collapse;margin-bottom:20px;font-size:10px}tfoot.pfoot{display:none}tfoot.pfoot td{border:none;padding:10px 0 0}.pfoot div{border-top:1px solid #e2e8f0;padding-top:6px;font-size:9px;color:#718096;display:flex;justify-content:space-between}
     th{text-align:left;padding:6px 8px;background:#ebf8ff;color:#2c5282;font-size:9px;text-transform:uppercase;letter-spacing:.4px;border-bottom:2px solid #bee3f8}
     td{padding:6px 8px;border-bottom:1px solid #e2e8f0}
     tr:last-child td{border-bottom:none}
     .total-row td{font-weight:700;color:#2b6cb0;border-top:2px solid #bee3f8}
     .footer{margin-top:32px;border-top:1px solid #e2e8f0;padding-top:12px;font-size:9px;color:var(--text2);display:flex;justify-content:space-between}
-    @media print{body{padding:16px}.footer{position:fixed;bottom:16px;left:28px;right:28px}}
+    @page{size:A4;margin:12mm 10mm 16mm}@media print{body{padding:0;max-width:none}.footer{display:none}tfoot.pfoot{display:table-footer-group}tr,.kpi{page-break-inside:avoid;break-inside:avoid}thead{display:table-header-group}}
   </style></head><body>
   <div class="header">
     <div>
@@ -9059,7 +9059,7 @@ function exportComptablePDF(){
     <th>N° Facture</th><th>Date réception</th><th>Date paiement</th>
     <th>Fournisseur</th><th>Catégorie</th><th>Logement</th>
     <th style="text-align:right">TTC</th><th>Statut</th>
-  </tr></thead><tbody>${detailRows}</tbody></table>
+  </tr></thead><tfoot class="pfoot"><tr><td colspan="8"><div><span>${getCTXConfig().nom} · Document confidentiel à usage comptable</span><span>Généré le ${new Date().toLocaleDateString('fr-FR')} · Exercice ${year}</span></div></td></tr></tfoot><tbody>${detailRows}</tbody></table>
 
   <div class="footer">
     <span>${getCTXConfig().nom} · Document confidentiel à usage comptable</span>
@@ -21603,7 +21603,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-19.8';
+const APP_VERSION='2026-12-19.9';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
