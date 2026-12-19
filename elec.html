@@ -232,6 +232,16 @@ details.conf summary{display:flex;align-items:center;gap:6px;cursor:pointer;list
 #apb .apbh{font-size:13px;margin-bottom:6px}#apb .apbs svg{width:100%;height:auto;max-height:46vh;display:block}
 #apb g.ko{opacity:.25}#apb g.ko.hl{opacity:1}#apb g.ko.hl circle,#apb g.ko.hl rect{stroke:#facc15!important;stroke-width:5!important;stroke-dasharray:none!important}#apb .apbr{fill:none;stroke:#facc15;stroke-width:4;animation:apbp 1s ease-in-out infinite}@keyframes apbp{50%{stroke-width:9;opacity:.55}}
 @media print{#apb{display:none}.tnum .tbx{color:#444}}
+.dpplan{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;justify-items:center;margin:4px 0}
+.dpfh{display:flex;flex-direction:column;align-items:center;gap:3px}.dprow{display:flex;gap:3px}.dpfv{display:flex;flex-direction:column;align-items:center;gap:3px}.dpcols{display:flex;gap:3px}.dpcol{display:flex;flex-direction:column;gap:3px}
+.dpt{width:29px;height:29px;border-radius:50%;border:2px dashed #475569;background:#0b1222;color:#e5ecf6;font-size:11px;font-weight:800;padding:0;display:flex;align-items:center;justify-content:center}
+.dpt.u{border-style:solid;color:#0b1222}.dpt.cur{box-shadow:0 0 0 3px #fff,0 0 0 6px #facc15;transform:scale(1.12)}
+.dptf{font-size:11px;font-weight:800;color:var(--acc);background:none;border:1px dashed rgba(90,200,216,.5);border-radius:8px;padding:2px 7px;max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dpfv .dptf{writing-mode:vertical-rl;max-width:none;max-height:150px;padding:6px 2px}
+.dpcorps{width:100%;min-height:120px;align-self:stretch;border:2px solid #475569;border-radius:10px;background:#111a2e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px;text-align:center;overflow:hidden}
+.dpcorps img{width:100%;max-height:70px;object-fit:cover;border-radius:6px}.dpcorps small{font-size:10px;color:var(--mut);line-height:1.2}
+.dptoi{font-size:10px;font-weight:800;color:#facc15;margin-top:2px}
+.dpleg{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:11px;margin-top:8px}.dpleg span{display:flex;align-items:center;gap:4px}.dpleg i{width:11px;height:11px;border-radius:50%;display:inline-block}.dpleg i.lib{border:2px dashed #475569}
 .bhaut{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}.btn.ok{background:#4ade80;border-color:#4ade80;color:#052e16}.btn:disabled{opacity:.5}
 .lc{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;min-height:44px}.circ .lc:first-of-type{border-top:none}
 .lcn{flex:none;width:30px;height:30px;border-radius:9px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#93c5fd}.lci{font-size:20px;flex:none}
@@ -2193,7 +2203,7 @@ function apercuTrouSurAppui(root){
   let t=null,fixe=false,tenu=false,sansClic=false;
   const montrer=(td)=>{const b=boite(td.dataset.b),e=b&&entree(b,td.dataset.e);if(!e)return;cacher();
     const n=numEntree(b,e),pc=(b.pieces||[]).find(p=>p.id===e.piece),d=document.createElement('div');d.id='apb';
-    d.innerHTML=`<div class="apbh"><b>📦 ${esc(b.nom)}</b> · trou <b>n°${n}</b> · ${COTES[e.cote]||''} ${e.niv?'bas':'haut'}${b.emplacement?`<div class="mut">📍 ${esc(b.emplacement)}</div>`:''}<div>${FONCTIONS[devinerFonction(e)]?.[0]||''} ${esc(e.label||'')}${pc?' · '+esc(pc.nom):''}</div></div><div class="apbs">${svgBoite(b,{mini:true,interactif:true})}</div>${fixe?'<div class="mut" style="text-align:center;font-size:11px">Touche ailleurs pour fermer</div>':''}`;
+    d.innerHTML=`<div class="apbh"><b>📦 ${esc(b.nom)}</b> · trou <b>n°${n}</b> · ${esc(nomFace(b,e.cote))} ${e.niv?'bas':'haut'}${b.emplacement?`<div class="mut">📍 ${esc(b.emplacement)}</div>`:''}<div>${FONCTIONS[devinerFonction(e)]?.[0]||''} ${esc(e.label||'')}${pc?' · '+esc(pc.nom):''}</div></div><div class="apbs">${svgBoite(b,{mini:true,interactif:true})}</div>${fixe?'<div class="mut" style="text-align:center;font-size:11px">Touche ailleurs pour fermer</div>':''}`;
     document.body.appendChild(d);
     d.querySelectorAll('g.ko').forEach(g=>g.classList.toggle('hl',g.dataset.ent===e.id));
     const g=d.querySelector('g.ko.hl');if(g){try{const bb=g.getBBox(),r=Math.max(bb.width,bb.height)*.95,ns='http://www.w3.org/2000/svg',c=document.createElementNS(ns,'circle');
@@ -2899,7 +2909,7 @@ function ligneEdition(b,e,n){
   const fn=devinerFonction(e),ps=b.pieces||[];
   return `<div class="lig">
     <button class="ico" onclick="changerType('${b.id}','${e.id}')" title="Changer le type">${FONCTIONS[fn]?.[0]||'•'}<small>changer</small></button>
-    <div style="flex:1;min-width:0"><div class="typ"><b>${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'Élément').toUpperCase()}${fn==='prise'&&+e.nb>1?' '+NB_PRISE[e.nb].toUpperCase():''}</b> <button class="etat-p ${e.etat||'fait'}" onclick="cyclerEtat('${b.id}','${e.id}')">${ETATS[e.etat||'fait']}</button><button class="trou" onclick="choisirTrou('${b.id}','${e.id}')">📍 n°${n} · ${COTES[e.cote]} ${e.niv?'bas':'haut'} ▸</button>${chipBloc(b,e)}</div>
+    <div style="flex:1;min-width:0"><div class="typ"><b>${(NOM_TYPE[fn]||FONCTIONS[fn]?.[1]||'Élément').toUpperCase()}${fn==='prise'&&+e.nb>1?' '+NB_PRISE[e.nb].toUpperCase():''}</b> <button class="etat-p ${e.etat||'fait'}" onclick="cyclerEtat('${b.id}','${e.id}')">${ETATS[e.etat||'fait']}</button><button class="trou" onclick="choisirTrou('${b.id}','${e.id}')">📍 n°${n} · ${esc(nomFace(b,e.cote))} ${e.niv?'bas':'haut'} ▸</button>${chipBloc(b,e)}</div>
       <input value="${esc(e.label)}" placeholder="Nom (ex : Porche)" onchange="renommer('${b.id}','${e.id}',this.value)">
       ${['lampe','volet'].includes(fn)?(()=>{const types=fn==='volet'?['intervolet']:['inter','vv2','vvp','rettl'],its=elementsTries(b).filter(x=>types.includes(devinerFonction(x.e))).sort((x,y)=>((x.e.piece||'')===(e.piece||'')?0:1)-((y.e.piece||'')===(e.piece||'')?0:1));
         const nomPc=x=>{const pc=(b.pieces||[]).find(p=>p.id===x.piece);return pc&&(x.piece||'')!==(e.piece||'')?' · ⚠ '+esc(pc.nom):'';};
@@ -2989,15 +2999,50 @@ function vEdition(b){
     ${lst.length?`<button class="btn pri" style="width:100%;padding:13px;margin-top:4px" onclick="ui.bmode='conn';rendre()">Passer aux connexions 🔗</button>`:''}`;
 }
 // Choisir le trou (entrée défonçable) d'un élément : on touche un rond sur les faces
+
+/* ── Boîte « dépliée », vue de dessus : les 4 faces autour de la boîte, comme on la voit posée
+   devant soi. Chaque face peut porter un nom parlant (côté couloir, côté chambre 1…) et chaque
+   trou utilisé prend la couleur de sa pièce. Anneau extérieur = rangée haute, intérieur = basse. */
+const COUL_PIECES=['#38bdf8','#f59e0b','#a78bfa','#4ade80','#f472b6','#fb7185','#2dd4bf','#facc15','#60a5fa','#c084fc','#34d399','#fb923c','#e879f9'];
+const nomFace=(b,c)=>(b.facesNom&&b.facesNom[c])||COTES[c];
+function couleurPiece(b,pid){const i=(b.pieces||[]).findIndex(p=>p.id===pid);return i<0?'#94a3b8':COUL_PIECES[i%COUL_PIECES.length];}
+function planTrous(b,curId){
+  const par={};b.entrees.forEach(e=>{((par[e.cote]=par[e.cote]||[[],[]])[e.niv?1:0]).push(e);});Object.values(par).forEach(r=>r.forEach(l=>l.sort((x,y)=>x.idx-y.idx)));
+  const trou=e=>{const u=estUtilisee(e),c=u?couleurPiece(b,e.piece):'',n=numEntree(b,e),cur=e.id===curId;
+    return `<button type="button" class="dpt${u?' u':''}${cur?' cur':''}" data-ent="${e.id}" style="${u?`background:${c};border-color:${c}`:''}" title="${esc(u?(e.label||''):'libre')}">${n}</button>`;};
+  const rangee=(c,niv,rev)=>{const l=((par[c]||[[],[]])[niv]||[]).slice();if(rev)l.reverse();return l.map(trou).join('');};
+  const titre=c=>`<button type="button" class="dptf" data-face="${c}">${esc(nomFace(b,c))} ✎</button>`;
+  // avant en bas (face à toi), arrière en haut ; gauche/droite vues de dessus
+  return `<div class="dpplan">
+    <div></div><div class="dpfh">${titre('S')}<div class="dprow">${rangee('S',0,true)}</div><div class="dprow">${rangee('S',1,true)}</div></div><div></div>
+    <div class="dpfv">${titre('O')}<div class="dpcols"><div class="dpcol">${rangee('O',0)}</div><div class="dpcol">${rangee('O',1)}</div></div></div>
+    <div class="dpcorps">${b.photoId?`<img id="ptphoto" alt="">`:''}<b>📦 ${esc(b.nom)}</b><small>vue de dessus</small><small>extérieur = haut<br>intérieur = bas</small></div>
+    <div class="dpfv">${titre('E')}<div class="dpcols"><div class="dpcol">${rangee('E',1,true)}</div><div class="dpcol">${rangee('E',0,true)}</div></div></div>
+    <div></div><div class="dpfh">${titre('N')}<div class="dprow">${rangee('N',1)}</div><div class="dprow">${rangee('N',0)}</div><div class="dptoi">▲ toi, face à la boîte</div></div><div></div></div>
+    <div class="dpleg">${(b.pieces||[]).filter(p=>b.entrees.some(e=>estUtilisee(e)&&e.piece===p.id)).map(p=>`<span><i style="background:${couleurPiece(b,p.id)}"></i>${esc(p.nom)}</span>`).join('')}<span><i style="background:#94a3b8"></i>alimentation / sans pièce</span><span><i class="lib"></i>libre</span></div>`;
+}
+function nommerFace(bid,c,apres){const b=boite(bid);
+  const f=feuille('Nom de la face « '+COTES[c]+' »',`<div class="mut" style="font-size:12px">Ce qu'il y a de ce côté sur le chantier, pour t'y retrouver.</div>
+    <input name="n" value="${esc((b.facesNom||{})[c]||'')}" placeholder="${esc(COTES[c])}">
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">${['côté porte','côté fenêtre','côté couloir','côté mur','côté plafond','côté tableau',...(b.pieces||[]).map(p=>'côté '+p.nom.toLowerCase())].map(t=>`<button type="button" class="pchip" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>`,
+    {ok:f=>{b.facesNom=b.facesNom||{};const v=val(f,'n').trim();if(v)b.facesNom[c]=v;else delete b.facesNom[c];if(apres)setTimeout(apres,50);}});
+  f.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{f.querySelector('[name=n]').value=x.dataset.t;});
+}
 function choisirTrou(bid,eid){
   const b=boite(bid),e=entree(b,eid),av=ui.select;ui.select=eid;
-  const f=feuille('Par quel trou entre ce câble ?',`<div class="mut" style="margin-bottom:6px">« ${esc(e.label||'')} » est sur le trou entouré en blanc. Touche le trou que tu veux. S'il est déjà pris, les deux câbles sont échangés.</div><div class="svgwrap">${svgFaces(b)}</div>`,{});
+  const vue=ui.vueTrous||'plan';
+  const f=feuille('Par quel trou entre ce câble ?',`<div class="mut" style="margin-bottom:6px">« ${esc(e.label||'')} » est sur le trou entouré en blanc. Touche le trou que tu veux. S'il est déjà pris, les deux câbles sont échangés.</div>
+    <div class="seg" style="margin-bottom:8px"><button type="button" class="${vue==='plan'?'on':''}" data-v="plan">📦 Boîte dépliée</button><button type="button" class="${vue==='faces'?'on':''}" data-v="faces">▤ Face par face</button></div>
+    ${vue==='plan'?planTrous(b,eid):`<div class="svgwrap">${svgFaces(b)}</div>`}`,{});
   ui.select=av;
+  f.querySelectorAll('[data-v]').forEach(x=>x.onclick=()=>{ui.vueTrous=x.dataset.v;choisirTrou(bid,eid);});
+  f.querySelectorAll('[data-face]').forEach(x=>x.onclick=()=>nommerFace(bid,x.dataset.face,()=>{save();choisirTrou(bid,eid);}));
+  {const im=f.querySelector('#ptphoto');if(im&&b.photoId)imageCharger(b.photoId).then(u=>{if(u)im.src=u;}).catch(()=>{});}
   f.querySelectorAll('[data-ent]').forEach(g=>{g.style.cursor='pointer';g.onclick=()=>{
     const t=entree(b,g.dataset.ent);document.getElementById('voile').classList.remove('on');if(!t||t===e)return;
     const pos=x=>({cote:x.cote,niv:x.niv||0,idx:x.idx}),pe=pos(e),pt=pos(t);Object.assign(e,pt);Object.assign(t,pe);
     trierEntrees(b);save();rendre();
-    toast('📍 '+(e.label||'')+' → n°'+numEntree(b,e)+' ('+COTES[e.cote]+', rangée '+(e.niv?'basse':'haute')+')'+(estUtilisee(t)?' · échangé avec '+(t.label||'n°'+numEntree(b,t)):''));
+    toast('📍 '+(e.label||'')+' → n°'+numEntree(b,e)+' ('+nomFace(b,e.cote)+', rangée '+(e.niv?'basse':'haute')+')'+(estUtilisee(t)?' · échangé avec '+(t.label||'n°'+numEntree(b,t)):''));
   };});
 }
 const SUGG_PIECES=['Entrée','Séjour','Cuisine','Chambre 1','Chambre 2','Chambre 3','Salle de bain','WC','Couloir','Cellier','Garage','Extérieur','Terrasse','Porche'];
@@ -3206,7 +3251,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-19.6';
+const APP_VERSION='2026-12-19.7';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
