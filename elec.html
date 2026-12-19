@@ -173,7 +173,7 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .etp{background:#fff;box-sizing:border-box;margin:0 auto 12px;box-shadow:0 2px 10px rgba(0,0,0,.4);transform-origin:top left}
 .et{box-sizing:border-box;overflow:hidden;padding:2.5mm 3mm;border:0.2mm dashed #bbb;color:#000;line-height:1.15;display:flex;flex-direction:column;justify-content:center}
 .etg{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.etc{position:relative;justify-content:center;gap:.6mm;padding:1.8mm 2.6mm;font-family:Arial,Helvetica,sans-serif;color:#000!important}.etc *{color:#000!important}
+#pdfpret{position:fixed;left:10px;right:10px;bottom:16px;z-index:300;max-width:520px;margin:auto;background:#0b1222;color:#e5ecf6;border:2px solid var(--acc);border-radius:16px;padding:14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}@media print{#pdfpret{display:none}}.etc{position:relative;justify-content:center;gap:.6mm;padding:1.8mm 2.6mm;font-family:Arial,Helvetica,sans-serif;color:#000!important}.etc *{color:#000!important}
 .etc .etn{display:flex;align-items:baseline;gap:1.6mm;min-width:0;line-height:1}.etc .etn b{font-weight:900;letter-spacing:-.02em;flex:none}
 .etc .etn span{flex:1}.etc .etn u{text-decoration:none;font-weight:900;border:0.35mm solid #000;border-radius:1mm;padding:0 .8mm}
 .etc .etn i{font-style:normal;font-weight:700;border:0.25mm solid #000;border-radius:1mm;padding:0 .8mm;flex:none}
@@ -2624,9 +2624,16 @@ async function pdfEtiquettes(o){
         else{page.drawText(t0,{x:mm(x0),y:yy+szP*.2,size:szP,font:fB,color:noir});if(t1)page.drawText(coupe(t1,fR,szP,lw-w0),{x:mm(x0)+w0,y:yy+szP*.2,size:szP,font:fR,color:gris});}}
     }
   }
-  const bytes=await doc.save(),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-  const a=document.createElement('a');a.href=url;a.download='etiquettes_'+new Date().toISOString().slice(0,10)+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  toast('📄 PDF prêt : ouvre-le et imprime en « taille réelle » (100 %)');
+  const bytes=await doc.save(),nom='etiquettes_'+new Date().toISOString().slice(0,10)+'.pdf',blob=new Blob([bytes],{type:'application/pdf'}),url=URL.createObjectURL(blob);
+  // Sur téléphone, un téléchargement lancé tout seul après le calcul est souvent bloqué : on donne de vrais boutons à toucher.
+  const fichier=new File([blob],nom,{type:'application/pdf'}),peutPartager=!!(navigator.canShare&&navigator.canShare({files:[fichier]}));
+  let z=document.getElementById('pdfpret');if(z)z.remove();z=document.createElement('div');z.id='pdfpret';
+  z.innerHTML=`<div style="font-weight:800;font-size:15px;margin-bottom:4px">📄 PDF prêt (${Math.ceil(cases.length/par)} planche${cases.length>par?'s':''})</div>
+    <div style="font-size:12px;opacity:.85;margin-bottom:10px">Ouvre-le, puis imprime en <b>« Taille réelle » / 100 %</b>, marges « Aucune » (jamais « Ajuster à la page »).</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${peutPartager?'<button class="btn pri" data-sh style="flex:1;padding:13px">📤 Ouvrir / imprimer</button>':''}<a class="btn${peutPartager?'':' pri'}" href="${url}" download="${nom}" target="_blank" style="flex:1;padding:13px;text-align:center;text-decoration:none">📥 Télécharger</a><button class="btn" data-x style="padding:13px">✕</button></div>`;
+  document.body.appendChild(z);
+  const sh=z.querySelector('[data-sh]');if(sh)sh.onclick=async()=>{try{await navigator.share({files:[fichier],title:'Étiquettes'});}catch(e){}};
+  z.querySelector('[data-x]').onclick=()=>z.remove();
 }
 async function apercuEtiquettes(o){
   const P=o.fmt==='libre'?o:PLANCHES[o.fmt],par=P.c*P.r,L=etiqContenu(o);
@@ -3199,7 +3206,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-19.5';
+const APP_VERSION='2026-12-19.6';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
