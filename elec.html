@@ -173,6 +173,13 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .etp{background:#fff;box-sizing:border-box;margin:0 auto 12px;box-shadow:0 2px 10px rgba(0,0,0,.4);transform-origin:top left}
 .et{box-sizing:border-box;overflow:hidden;padding:2.5mm 3mm;border:0.2mm dashed #bbb;color:#000;line-height:1.15;display:flex;flex-direction:column;justify-content:center}
 .etg{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.etc{justify-content:center;gap:.6mm;padding:1.8mm 2.6mm;font-family:Arial,Helvetica,sans-serif}
+.etc .etn{display:flex;align-items:baseline;gap:1.6mm;min-width:0;line-height:1}.etc .etn b{font-weight:900;letter-spacing:-.02em;flex:none}
+.etc .etn span{flex:1}.etc .etn u{text-decoration:none;font-weight:900;background:#000;color:#fff;border-radius:1mm;padding:.2mm 1mm}
+.etc .etn i{font-style:normal;font-weight:700;border:0.25mm solid #000;border-radius:1mm;padding:0 .8mm;flex:none}
+.etc .etnm{font-weight:800;line-height:1.12;overflow:hidden;overflow-wrap:anywhere;white-space:normal!important;text-overflow:clip!important}
+.etc .etpc{color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.etc .etpc b{color:#000}
+.etc.bout .etn b{font-weight:800}
 .et>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media screen and (max-width:820px){.etp{zoom:.45}}
 @media print{@page{size:A4;margin:0}.etwrap{padding:0;overflow:visible}.etp{margin:0;box-shadow:none;zoom:1!important;page-break-after:always}.et{border-color:transparent}#export .exti{display:none}}
@@ -1711,7 +1718,7 @@ function versTelerupteur(bid,eid){const b=boite(bid),e=entree(b,eid),fn0=deviner
     let rt=b.entrees.find(x=>estUtilisee(x)&&devinerFonction(x)==='rettl'&&x.cable!==MULTI_TL&&(x.piece||'')===pc&&(x.groupe||'')===grp);
     if(!rt){rt=b.entrees.find(x=>!estUtilisee(x));if(!rt){toast('Plus d\'entrée libre dans la boîte');return false;}
       rt.ajout=Date.now();fixerFonction(rt,'rettl');const P=(b.pieces||[]).find(x=>x.id===pc);rt.label='Retour télérupteur'+(P?' '+P.nom:'');rt.piece=pc;rt.groupe=grp;
-      const a=I.find(x=>x.alim)?.alim;if(a)rt.alim=a;if(b.prev)rt.etat='prevu';}
+      const a=I.find(x=>x.alim)?.alim;if(a)rt.alim=a;rt.etat='prevu';}
     const ids=new Set(I.map(x=>x.id));
     (b.bornes||[]).forEach(x=>x.fils=x.fils.filter(y=>!ids.has(y.e)));b.bornes=(b.bornes||[]).filter(x=>x.fils.length);
     I.forEach(x=>{const tire=(x.etat||'fait')!=='prevu'&&/^3G/.test(x.cable||'');x.fonction='';x.cable=tire?'3G1,5 vers poussoir':'';x.fils=null;fixerFonction(x,'bp');if(tire&&x.cable!=='3G1,5 vers poussoir'){x.cable='3G1,5 vers poussoir';x.fils=filsFonction('bp',x.cable);}x.cmd=rt.id;if(/^interrupteur/i.test(x.label||''))x.label=x.label.replace(/^interrupteur/i,'Poussoir');});
@@ -2515,8 +2522,9 @@ function etiqContenu(o){
   S.boites.filter(b=>!o.boite||b.id===o.boite).forEach(b=>elementsTries(b).forEach(({e,n})=>{
     if(!okEt(e.etat||'fait'))return;
     const fn=devinerFonction(e),dest=texteLien(b,e).replace(/<[^>]+>/g,'').replace(/^[^\wÀ-ÿ]+/,'');
-    if(o.cables){L.push({g:`${b.nom} · n°${n}`,t:`${FONCTIONS[fn]?.[0]||''} ${e.label||''}`,p:[nomP(b,e),e.bloc?'🧱 '+(e.blocNom||''):'',dest].filter(Boolean).join(' · ')});
-      if(o.deux)L.push({g:`→ ${b.nom} n°${n}`,t:`${FONCTIONS[fn]?.[0]||''} ${e.label||''}`,p:'autre bout du câble'+(nomP(b,e)?' · '+nomP(b,e):'')});}
+    if(o.cables){const nm=e.label||NOM_TYPE[fn]||'',cab=(e.cable||'').split(' ')[0];
+      L.push({kind:'cab',n,bx:b.nom,nm,pc:[nomP(b,e),e.bloc?'Bloc '+(e.blocNom||''):'',dest].filter(Boolean).join(' · '),cab,g:`${b.nom} · n°${n}`,t:nm});
+      if(o.deux)L.push({kind:'cab',bout:1,n,bx:b.nom,nm,pc:nomP(b,e),cab,g:`→ ${b.nom} n°${n}`,t:nm});}
     if(o.fils){const cpt={};filsDe(e).forEach(fl=>{if(fl.role==='terre'||fl.role==='libre')return;cpt[fl.role]=(cpt[fl.role]||0)+1;
       const R=ROLES[fl.role]||ROLES.libre,num=e.cable===MULTI_TL?cpt[fl.role]:'';L.push({g:`n°${n} ${R[2]}${num}`,t:`${R[0]} · ${e.label||''}`,p:`${b.nom} · fil ${fl.couleur}`,coul:fl.couleur});});}
   }));
@@ -2549,6 +2557,10 @@ function etiquettes(){
       if(o.fmt==='libre')['c','r','w','h','mx','my','gx','gy'].forEach(k=>o[k]=+val(f,k)||0);setTimeout(()=>apercuEtiquettes(o),50);},okTxt:'Aperçu'});
   f.querySelector('[name=fmt]').onchange=ev=>{f.querySelector('#surm').style.display=ev.target.value==='libre'?'grid':'none';};
 }
+// étiquette de câble : le n° en très gros (c'est lui qu'on cherche dans la boîte), la boîte, puis ce que c'est
+function etiqCable(x,P){const k=Math.max(.5,Math.min(1.6,P.h/29.7)),z=v=>(v*k).toFixed(1)+'pt';
+  return `<div class="et etc${x.bout?' bout':''}"><div class="etn"><b style="font-size:${z(x.bout?18:22)}">${x.bout?'↩ ':''}n°${x.n}</b>${x.bout?`<u style="font-size:${z(7)}">AUTRE BOUT</u>`:''}<span></span>${x.cab&&!x.bout?`<i style="font-size:${z(7.5)}">${esc(x.cab)}</i>`:''}</div>
+    <div class="etnm" style="font-size:${z(10.5)};max-height:${(2.3*10.5*k).toFixed(1)}pt">${esc(x.nm)}</div><div class="etpc" style="font-size:${z(7.5)}"><b>${esc(x.bx)}</b>${x.pc?' · '+esc(x.pc):''}</div></div>`;}
 async function apercuEtiquettes(o){
   const P=o.fmt==='libre'?o:PLANCHES[o.fmt],par=P.c*P.r,L=etiqContenu(o);
   if(o.qr){for(const b of S.boites.filter(b=>!o.boite||b.id===o.boite)){let q='';try{q=await qrDataUrl(lienBoite(b.id));}catch(e){}L.push({g:'📦 '+b.nom,t:'Scanne pour la fiche',p:b.emplacement||'',qr:q});}}
@@ -2557,7 +2569,7 @@ async function apercuEtiquettes(o){
   const cases=[...Array(o.dep-1).fill(null),...L],nbP=Math.ceil(cases.length/par);
   const fs=Math.max(5,Math.min(13,P.h*0.42)),fs2=Math.max(4,fs*0.72),fs3=Math.max(3.5,fs*0.58);
   const page=k=>`<div class="etp" style="width:210mm;height:297mm;padding:${P.my}mm 0 0 ${P.mx}mm;display:grid;grid-template-columns:repeat(${P.c},${P.w}mm);grid-auto-rows:${P.h}mm;column-gap:${P.gx}mm;row-gap:${P.gy}mm">
-    ${cases.slice(k*par,(k+1)*par).map(x=>x?x.qr?`<div class="et" style="flex-direction:row;align-items:center;gap:1.5mm"><img src="${x.qr}" style="height:${Math.min(P.h-2,P.w*0.45)}mm;width:auto"><div style="min-width:0"><div class="etg" style="font-size:${fs2}pt">${esc(x.g)}</div><div style="font-size:${fs3}pt">${esc(x.t)}</div></div></div>`:`<div class="et"><div class="etg" style="font-size:${fs}pt">${esc(x.g)}${x.coul?`<span class="pf" style="${pastille(x.coul)};margin-left:4px"></span>`:''}</div><div style="font-size:${fs2}pt">${esc(x.t)}</div>${P.h>14?`<div style="font-size:${fs3}pt;color:#444">${esc(x.p||'')}</div>`:''}</div>`:'<div></div>').join('')}</div>`;
+    ${cases.slice(k*par,(k+1)*par).map(x=>x?x.qr?`<div class="et" style="flex-direction:row;align-items:center;gap:1.5mm"><img src="${x.qr}" style="height:${Math.min(P.h-2,P.w*0.45)}mm;width:auto"><div style="min-width:0"><div class="etg" style="font-size:${fs2}pt">${esc(x.g)}</div><div style="font-size:${fs3}pt">${esc(x.t)}</div></div></div>`:x.kind==='cab'?etiqCable(x,P):`<div class="et"><div class="etg" style="font-size:${fs}pt">${esc(x.g)}${x.coul?`<span class="pf" style="${pastille(x.coul)};margin-left:4px"></span>`:''}</div><div style="font-size:${fs2}pt">${esc(x.t)}</div>${P.h>14?`<div style="font-size:${fs3}pt;color:#444">${esc(x.p||'')}</div>`:''}</div>`:'<div></div>').join('')}</div>`;
   let ov=document.getElementById('export');if(ov)ov.remove();
   ov=document.createElement('div');ov.id='export';
   ov.innerHTML=`<div class="exbar"><button class="btn" onclick="document.getElementById('export').remove()">✕ Fermer</button><button class="btn" onclick="document.getElementById('export').remove();etiquettes()">⚙︎ Réglages</button><span class="f1"></span><button class="btn pri" onclick="window.print()">🖨 Imprimer</button></div>
@@ -3117,7 +3129,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-19.3';
+const APP_VERSION='2026-12-19.4';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
