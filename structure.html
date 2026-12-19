@@ -5532,6 +5532,8 @@ function getDuplicateIndices(factures){
       if(!b.four||!(+b.ttc>0)||b.doublonConfirme)continue;
       const sameAmount=Math.abs((+a.ttc||0)-(+b.ttc||0))<0.01;
       if(!sameAmount)continue;
+      // Une facture et SON acompte ont normalement le même montant : ce n'est pas un doublon.
+      if((a.num&&b.acompteFactureNum===a.num)||(b.num&&a.acompteFactureNum===b.num))continue;
       const sameFour=normFourName(a.four)===normFourName(b.four);
       const sameDate=a.date&&b.date&&a.date===b.date;
       if(sameFour&&sameDate){dups.add(i);dups.add(j);}
@@ -21601,7 +21603,7 @@ if('serviceWorker' in navigator){
      L'appli compare les deux au chargement, toutes les 5 min et au retour sur l'onglet :
      si version.json est plus récent, un bandeau propose de recharger en contournant le cache. -->
 <script>
-const APP_VERSION='2026-12-19.7';
+const APP_VERSION='2026-12-19.8';
 (function(){
   function libelle(v){const m=/^(\d{4})-(\d{2})-(\d{2})\.(\d+)$/.exec(v||'');return m?('v'+m[3]+'/'+m[2]+'·'+m[4]):('v'+v);}
   function poserBadge(){
