@@ -173,16 +173,16 @@ input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--lin
 .etp{background:#fff;box-sizing:border-box;margin:0 auto 12px;box-shadow:0 2px 10px rgba(0,0,0,.4);transform-origin:top left}
 .et{box-sizing:border-box;overflow:hidden;padding:2.5mm 3mm;border:0.2mm dashed #bbb;color:#000;line-height:1.15;display:flex;flex-direction:column;justify-content:center}
 .etg{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.etc{justify-content:center;gap:.6mm;padding:1.8mm 2.6mm;font-family:Arial,Helvetica,sans-serif}
+.etc{position:relative;justify-content:center;gap:.6mm;padding:1.8mm 2.6mm;font-family:Arial,Helvetica,sans-serif;color:#000!important}.etc *{color:#000!important}
 .etc .etn{display:flex;align-items:baseline;gap:1.6mm;min-width:0;line-height:1}.etc .etn b{font-weight:900;letter-spacing:-.02em;flex:none}
-.etc .etn span{flex:1}.etc .etn u{text-decoration:none;font-weight:900;background:#000;color:#fff;border-radius:1mm;padding:.2mm 1mm}
+.etc .etn span{flex:1}.etc .etn u{text-decoration:none;font-weight:900;border:0.35mm solid #000;border-radius:1mm;padding:0 .8mm}
 .etc .etn i{font-style:normal;font-weight:700;border:0.25mm solid #000;border-radius:1mm;padding:0 .8mm;flex:none}
 .etc .etnm{font-weight:800;line-height:1.12;overflow:hidden;overflow-wrap:anywhere;white-space:normal!important;text-overflow:clip!important}
 .etc .etpc{color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.etc .etpc b{color:#000}
 .etc.bout .etn b{font-weight:800}
 .et>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media screen and (max-width:820px){.etp{zoom:.45}}
-@media print{@page{size:A4;margin:0}.etwrap{padding:0;overflow:visible}.etp{margin:0;box-shadow:none;zoom:1!important;page-break-after:always}.et{border-color:transparent}#export .exti{display:none}}
+@media print{@page{size:A4;margin:0}.etp.cadres .et{border:0.2mm solid #000!important}.etwrap{padding:0;overflow:visible}.etp{margin:0;box-shadow:none;zoom:1!important;page-break-after:always}.et{border-color:transparent}#export .exti{display:none}}
 #vueb .fw{transition:opacity .2s}
 /* tableau : tous les modules visibles (retour à la ligne, plus de défilement caché) et libellés entiers */
 /* une seule ligne par rangée : les modules se resserrent pour tenir dans la largeur */
@@ -2526,18 +2526,19 @@ function etiqContenu(o){
       L.push({kind:'cab',n,bx:b.nom,nm,pc:[nomP(b,e),e.bloc?'Bloc '+(e.blocNom||''):'',dest].filter(Boolean).join(' · '),cab,g:`${b.nom} · n°${n}`,t:nm});
       if(o.deux)L.push({kind:'cab',bout:1,n,bx:b.nom,nm,pc:nomP(b,e),cab,g:`→ ${b.nom} n°${n}`,t:nm});}
     if(o.fils){const cpt={};filsDe(e).forEach(fl=>{if(fl.role==='terre'||fl.role==='libre')return;cpt[fl.role]=(cpt[fl.role]||0)+1;
-      const R=ROLES[fl.role]||ROLES.libre,num=e.cable===MULTI_TL?cpt[fl.role]:'';L.push({g:`n°${n} ${R[2]}${num}`,t:`${R[0]} · ${e.label||''}`,p:`${b.nom} · fil ${fl.couleur}`,coul:fl.couleur});});}
+      const R=ROLES[fl.role]||ROLES.libre,num=e.cable===MULTI_TL?cpt[fl.role]:'';L.push({kind:'cab',big:`n°${n} ${R[2]}${num}`,nm:`${R[0]} · ${e.label||''}`,bx:b.nom,pc:'fil '+fl.couleur,g:`n°${n}`,t:e.label||'',coul:fl.couleur});});}
   }));
   if(o.cables&&!o.boite)lignesD().filter(l=>okEt(l.etat||'prevu')).forEach(l=>{const d=l.usage==='split'?{ref:'UE '+(lignesD().find(x=>x.id===l.parent)?.nom||'PAC')}:disj(l.disjId),nom=`${icoU(l.usage)} ${l.nom||UL(l.usage).lab}`;
-    L.push({g:`Tableau ${d?d.ref:''}`,t:nom,p:[l.piece,l.cable].filter(Boolean).join(' · ')});
-    L.push({g:`← ${d?d.ref:'tableau'}${d?.calibre?' · '+d.calibre+' A':''}`,t:nom,p:'côté appareil'+(l.piece?' · '+l.piece:'')});});
+    const nm=l.nom||UL(l.usage).lab,ref=d?d.ref:'Tableau',cab=(l.cable||'').split(' ')[0];
+    L.push({kind:'cab',big:ref,nm,bx:'Tableau',pc:l.piece||'',cab,g:ref,t:nm});
+    L.push({kind:'cab',bout:1,big:ref,nm,bx:'Côté appareil',pc:l.piece||'',cab,g:ref,t:nm});});
   if(o.disj&&!o.boite)tousDisj().forEach(d=>{const u=usagesDisj(d.id);
     const pcs=[...new Set(u.flatMap(({b,e})=>b.entrees.filter(x=>estUtilisee(x)&&(x.alim===e.id||(b.bornes||[]).some(bo=>bo.fils.some(f=>f.e===e.id)&&bo.fils.some(f=>f.e===x.id)))).map(x=>(b.pieces||[]).find(p=>p.id===x.piece)?.nom).filter(Boolean)))];
-    L.push({g:d.ref+(d.calibre?' · '+d.calibre+(d.type==='diff'?'':' A'):''),t:d.label||(d.type==='tele'?'Télérupteur':'Disjoncteur'),p:[...pcs,...lignesDuDisj(d.id).map(l=>l.piece)].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(', ')||u.map(x=>x.b.nom).join(', ')});});
+    L.push({kind:'cab',big:d.ref,cab:d.calibre?d.calibre+(d.type==='diff'||/[a-z]$/i.test(d.calibre)?'':' A'):'',nm:d.label||(d.type==='tele'?'Télérupteur':'Disjoncteur'),bx:DTYPES[d.type]||'',g:d.ref,t:d.label||'',pc:[...pcs,...lignesDuDisj(d.id).map(l=>l.piece)].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(', ')||u.map(x=>x.b.nom).join(', ')});});
   return L;
 }
 function etiquettes(){
-  const o=ui.etiq||(ui.etiq={fmt:'m40',cables:true,deux:false,fils:false,disj:true,boite:'',dep:1,...PLANCHES.libre});
+  const o=ui.etiq||(ui.etiq={fmt:'m40',cables:true,deux:false,fils:false,disj:true,boite:'',dep:1,securite:5,ox:0,oy:0,...PLANCHES.libre});
   const f=feuille('🏷️ Étiquettes',`
     <label>Format de la planche (A4)</label><select name="fmt">${Object.entries(PLANCHES).map(([k,p])=>`<option value="${k}"${k===o.fmt?' selected':''}>${p.nom}</option>`).join('')}</select>
     <div id="surm" style="display:${o.fmt==='libre'?'grid':'none'};grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;font-size:12px">
@@ -2552,15 +2553,81 @@ function etiquettes(){
     <label class="row" style="gap:8px;font-weight:400"><input type="checkbox" name="bande"${o.bande?' checked':''} style="width:auto"> Bande pour le tableau (17,5 mm par module, à découper)</label>
     <label>Câbles à étiqueter</label><select name="etat"><option value="">Tous (prévus, tirés et faits)</option><option value="prevu"${o.etat==='prevu'?' selected':''}>Seulement les prévus (pas encore tirés)</option><option value="nonfait"${o.etat==='nonfait'?' selected':''}>Prévus + tirés (pas encore raccordés)</option><option value="fait"${o.etat==='fait'?' selected':''}>Seulement les faits</option></select>
     <label>Boîte</label><select name="boite"><option value="">Toutes les boîtes</option>${S.boites.map(b=>`<option value="${b.id}"${b.id===o.boite?' selected':''}>${esc(b.nom)}</option>`).join('')}</select>
-    <label>Commencer à l'étiquette n° <span class="mut">(planche déjà entamée)</span></label><input name="dep" type="number" min="1" value="${o.dep||1}">`,
-    {ok:f=>{['fmt','boite','etat'].forEach(k=>o[k]=val(f,k));['cables','deux','fils','disj','qr','bande'].forEach(k=>o[k]=f.querySelector('[name='+k+']').checked);o.dep=Math.max(1,+val(f,'dep')||1);
+    <label>Commencer à l'étiquette n° <span class="mut">(planche déjà entamée)</span></label><input name="dep" type="number" min="1" value="${o.dep||1}">
+    <details style="margin-top:10px"${o.ox||o.oy||o.contours?' open':''}><summary style="font-weight:700;cursor:pointer">📐 Caler l'impression</summary>
+      <div class="mut" style="font-size:11px;margin:6px 0">Imprime d'abord avec les contours sur une feuille blanche, pose-la sur une planche à contre-jour, puis décale si besoin.</div>
+      <div class="row" style="gap:8px"><label style="margin:0;flex:1">Décaler à droite (mm)<input name="ox" type="number" step="0.5" value="${o.ox||0}"></label><label style="margin:0;flex:1">Décaler vers le bas (mm)<input name="oy" type="number" step="0.5" value="${o.oy||0}"></label></div>
+      <label style="margin-top:6px">Marge de l'imprimante au bord de la feuille (mm)<input name="securite" type="number" step="0.5" min="0" value="${o.securite??5}"></label>
+      <label class="row" style="gap:8px;font-weight:400;margin-top:6px"><input type="checkbox" name="contours"${o.contours?' checked':''} style="width:auto"> Imprimer les contours des étiquettes (essai)</label></details>`,
+    {ok:f=>{['fmt','boite','etat'].forEach(k=>o[k]=val(f,k));['cables','deux','fils','disj','qr','bande','contours'].forEach(k=>o[k]=f.querySelector('[name='+k+']').checked);o.dep=Math.max(1,+val(f,'dep')||1);o.ox=+String(val(f,'ox')).replace(',','.')||0;o.oy=+String(val(f,'oy')).replace(',','.')||0;o.securite=Math.max(0,+String(val(f,'securite')).replace(',','.')||0);
       if(o.fmt==='libre')['c','r','w','h','mx','my','gx','gy'].forEach(k=>o[k]=+val(f,k)||0);setTimeout(()=>apercuEtiquettes(o),50);},okTxt:'Aperçu'});
   f.querySelector('[name=fmt]').onchange=ev=>{f.querySelector('#surm').style.display=ev.target.value==='libre'?'grid':'none';};
 }
 // étiquette de câble : le n° en très gros (c'est lui qu'on cherche dans la boîte), la boîte, puis ce que c'est
-function etiqCable(x,P){const k=Math.max(.5,Math.min(1.6,P.h/29.7)),z=v=>(v*k).toFixed(1)+'pt';
-  return `<div class="et etc${x.bout?' bout':''}"><div class="etn"><b style="font-size:${z(x.bout?18:22)}">${x.bout?'↩ ':''}n°${x.n}</b>${x.bout?`<u style="font-size:${z(7)}">AUTRE BOUT</u>`:''}<span></span>${x.cab&&!x.bout?`<i style="font-size:${z(7.5)}">${esc(x.cab)}</i>`:''}</div>
-    <div class="etnm" style="font-size:${z(10.5)};max-height:${(2.3*10.5*k).toFixed(1)}pt">${esc(x.nm)}</div><div class="etpc" style="font-size:${z(7.5)}"><b>${esc(x.bx)}</b>${x.pc?' · '+esc(x.pc):''}</div></div>`;}
+const sansEmoji=t=>String(t||'').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu,'').replace(/\s{2,}/g,' ').trim();
+function etiqCable(x,P,pad){const k=Math.max(.5,Math.min(1.6,P.h/29.7)),z=v=>(v*k).toFixed(1)+'pt';const big=sansEmoji(x.big||('n°'+x.n)),lg=big.length>6;
+  return `<div class="et etc${x.bout?' bout':''}" style="padding:${pad}">${x.coul?`<span class="pf" style="${pastille(x.coul)};position:absolute;right:2mm;top:2mm"></span>`:''}<div class="etn"><b style="font-size:${z(x.bout?(lg?13:17):(lg?15:21))}">${x.bout?'↩ ':''}${esc(big)}</b>${x.bout?`<u style="font-size:${z(7)}">AUTRE BOUT</u>`:''}<span></span>${x.cab&&!x.bout?`<i style="font-size:${z(7.5)}">${esc(x.cab)}</i>`:''}</div>
+    <div class="etnm" style="font-size:${z(10)};max-height:${(2.3*10*k).toFixed(1)}pt">${esc(sansEmoji(x.nm))}</div>${x.bx||x.pc?`<div class="etpc" style="font-size:${z(7.5)}"><b>${esc(sansEmoji(x.bx))}</b>${x.bx&&x.pc?' · ':''}${esc(sansEmoji(x.pc))}</div>`:''}</div>`;}
+
+/* ── Étiquettes en PDF à la taille exacte : le navigateur du téléphone ajoute souvent des marges
+   ou réduit la page à l'impression, ce qui décale tout. Un PDF A4 au millimètre, imprimé en
+   « taille réelle », tombe pile sur la planche. */
+let _pdfLibE=null;
+function chargerPdfLibE(){if(window.PDFLib)return Promise.resolve(window.PDFLib);
+  if(!_pdfLibE)_pdfLibE=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';s.onload=()=>ok(window.PDFLib);s.onerror=()=>{_pdfLibE=null;ko(new Error('Chargement impossible (réseau ?)'));};document.head.appendChild(s);});
+  return _pdfLibE;}
+async function pdfEtiquettes(o){
+  const P=o.fmt==='libre'?o:PLANCHES[o.fmt],par=P.c*P.r,L=etiqContenu(o);
+  if(o.qr){for(const b of S.boites.filter(b=>!o.boite||b.id===o.boite)){let q='';try{q=await qrDataUrl(lienBoite(b.id));}catch(e){}L.push({kind:'qr',big:b.nom,nm:'Scanne pour la fiche',pc:b.emplacement||'',qr:q});}}
+  if(!L.length){toast('Rien à imprimer avec ces choix');return;}
+  toast('⏳ Préparation du PDF…');
+  const{PDFDocument,StandardFonts,rgb}=await chargerPdfLibE();
+  const doc=await PDFDocument.create(),fR=await doc.embedFont(StandardFonts.Helvetica),fB=await doc.embedFont(StandardFonts.HelveticaBold);
+  const mm=v=>v*72/25.4,W=mm(210),H=mm(297),noir=rgb(0,0,0),gris=rgb(.2,.2,.2);
+  const wa=t=>sansEmoji(t).replace(/[\u202f\u00a0\u2009]/g,' ').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/→/g,'>').replace(/←|↩/g,'<').replace(/›/g,'>').replace(/[^\x20-\x7e\u00a0-\u00ff€]/g,'');
+  const coupe=(t,f,sz,max)=>{t=wa(t);if(f.widthOfTextAtSize(t,sz)<=max)return t;while(t.length>1&&f.widthOfTextAtSize(t+'…',sz)>max)t=t.slice(0,-1);return t.trimEnd()+'…';};
+  const lignes=(t,f,sz,max,n)=>{const mots=wa(t).split(' ');const out=[];let cur='';
+    for(const m of mots){const essai=cur?cur+' '+m:m;if(f.widthOfTextAtSize(essai,sz)<=max)cur=essai;else{if(cur)out.push(cur);cur=m;}}
+    if(cur)out.push(cur);if(out.length>n){out.length=n;out[n-1]=coupe(out[n-1]+' …',f,sz,max);}return out.map(x=>coupe(x,f,sz,max));};
+  const S0=+o.securite||0,ox=+o.ox||0,oy=+o.oy||0,k=Math.max(.5,Math.min(1.6,P.h/29.7));
+  const cases=[...Array(Math.max(0,(o.dep||1)-1)).fill(null),...L];
+  const qrImgs={};
+  for(let pi=0;pi*par<cases.length;pi++){
+    const page=doc.addPage([W,H]);
+    for(let i=0;i<par;i++){const x=cases[pi*par+i];if(x===undefined)break;
+      const c=i%P.c,r=Math.floor(i/P.c);
+      const X=P.mx+ox+c*(P.w+P.gx),Y=P.my+oy+r*(P.h+P.gy);// en mm depuis le haut à gauche
+      if(o.contours)page.drawRectangle({x:mm(X),y:H-mm(Y+P.h),width:mm(P.w),height:mm(P.h),borderColor:noir,borderWidth:.4});
+      if(!x)continue;
+      const gauche=c===0&&X<S0?S0-X:0,droite=c===P.c-1&&X+P.w>210-S0?X+P.w-(210-S0):0,haut=r===0&&Y<S0?S0-Y:0,bas=r===P.r-1&&Y+P.h>297-S0?Y+P.h-(297-S0):0;
+      const x0=X+2.6+gauche,x1=X+P.w-2.6-droite,y0=Y+1.8+haut,y1=Y+P.h-1.8-bas,lw=mm(x1-x0);
+      if(x.kind==='qr'){if(x.qr){if(!qrImgs[x.qr])qrImgs[x.qr]=await doc.embedPng(x.qr);const im=qrImgs[x.qr],s=Math.min(y1-y0,(x1-x0)*.45);
+          page.drawImage(im,{x:mm(x0),y:H-mm(y0+(y1-y0+s)/2),width:mm(s),height:mm(s)});
+          const tx=x0+s+1.5,tw=mm(x1-tx);page.drawText(coupe(x.big,fB,9*k,tw),{x:mm(tx),y:H-mm(y0+(y1-y0)/2)-2,size:9*k,font:fB,color:noir});
+          page.drawText(coupe(x.pc||x.nm,fR,7*k,tw),{x:mm(tx),y:H-mm(y0+(y1-y0)/2)-12*k,size:7*k,font:fR,color:gris});}continue;}
+      const big=wa(x.big||('n°'+x.n)),lg=big.length>6,szB=(x.bout?(lg?13:17):(lg?15:21))*k,szN=10*k,szP=7.5*k,szC=7.5*k;
+      const nm=lignes(x.nm,fB,szN,lw,2),sous=[wa(x.bx),wa(x.pc)].filter(Boolean);
+      const hB=szB*.75,hN=nm.length*szN*1.12,hP=sous.length?szP*1.15:0,gap=mm(.9);
+      const tot=hB+gap+hN+(hP?gap+hP:0);let yy=H-mm(y0)-(mm(y1-y0)-tot)/2;// haut du bloc, en points depuis le bas
+      // ligne 1 : repère en gros, « AUTRE BOUT » encadré, câble encadré à droite
+      yy-=hB;let cx=mm(x0);
+      const tB=(x.bout?'< ':'')+big;page.drawText(tB,{x:cx,y:yy,size:szB,font:fB,color:noir});cx+=fB.widthOfTextAtSize(tB,szB)+mm(1.4);
+      const badge=(t,xx,sz)=>{const w=fB.widthOfTextAtSize(t,sz)+mm(1.6),h=sz*1.05;page.drawRectangle({x:xx,y:yy,width:w,height:h,borderColor:noir,borderWidth:.7});page.drawText(t,{x:xx+mm(.8),y:yy+sz*.22,size:sz,font:fB,color:noir});return w;};
+      if(x.bout)cx+=badge('AUTRE BOUT',cx,6.5*k)+mm(1);
+      if(x.cab&&!x.bout){const t=wa(x.cab),w=fB.widthOfTextAtSize(t,szC)+mm(1.6);if(mm(x1)-w>cx)badge(t,mm(x1)-w,szC);}
+      if(x.coul){page.drawCircle({x:mm(x1)-mm(1.6),y:yy+hB+mm(1.2),size:mm(1.4),color:rgb(...(({marron:[.55,.27,.07],bleu:[.15,.39,.92],noir:[0,0,0],gris:[.5,.5,.5],rouge:[.86,.15,.15],orange:[.98,.45,.09],violet:[.49,.23,.93],blanc:[1,1,1]})[x.coul]||[.5,.5,.5])),borderColor:noir,borderWidth:.5});}
+      // ligne 2 : nom en gras, 2 lignes max
+      yy-=gap;nm.forEach(t=>{yy-=szN*1.12;page.drawText(t,{x:mm(x0),y:yy+szN*.2,size:szN,font:fB,color:noir});});
+      // ligne 3 : boîte · pièce
+      if(sous.length){yy-=gap+szP*1.15;let t0=sous[0],t1=sous[1]?' · '+sous[1]:'';const w0=fB.widthOfTextAtSize(t0,szP);
+        if(w0>=lw){page.drawText(coupe(t0,fB,szP,lw),{x:mm(x0),y:yy+szP*.2,size:szP,font:fB,color:noir});}
+        else{page.drawText(t0,{x:mm(x0),y:yy+szP*.2,size:szP,font:fB,color:noir});if(t1)page.drawText(coupe(t1,fR,szP,lw-w0),{x:mm(x0)+w0,y:yy+szP*.2,size:szP,font:fR,color:gris});}}
+    }
+  }
+  const bytes=await doc.save(),url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  const a=document.createElement('a');a.href=url;a.download='etiquettes_'+new Date().toISOString().slice(0,10)+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  toast('📄 PDF prêt : ouvre-le et imprime en « taille réelle » (100 %)');
+}
 async function apercuEtiquettes(o){
   const P=o.fmt==='libre'?o:PLANCHES[o.fmt],par=P.c*P.r,L=etiqContenu(o);
   if(o.qr){for(const b of S.boites.filter(b=>!o.boite||b.id===o.boite)){let q='';try{q=await qrDataUrl(lienBoite(b.id));}catch(e){}L.push({g:'📦 '+b.nom,t:'Scanne pour la fiche',p:b.emplacement||'',qr:q});}}
@@ -2568,12 +2635,15 @@ async function apercuEtiquettes(o){
   if(!L.length&&!bande){toast('Rien à imprimer avec ces choix');return;}
   const cases=[...Array(o.dep-1).fill(null),...L],nbP=Math.ceil(cases.length/par);
   const fs=Math.max(5,Math.min(13,P.h*0.42)),fs2=Math.max(4,fs*0.72),fs3=Math.max(3.5,fs*0.58);
-  const page=k=>`<div class="etp" style="width:210mm;height:297mm;padding:${P.my}mm 0 0 ${P.mx}mm;display:grid;grid-template-columns:repeat(${P.c},${P.w}mm);grid-auto-rows:${P.h}mm;column-gap:${P.gx}mm;row-gap:${P.gy}mm">
-    ${cases.slice(k*par,(k+1)*par).map(x=>x?x.qr?`<div class="et" style="flex-direction:row;align-items:center;gap:1.5mm"><img src="${x.qr}" style="height:${Math.min(P.h-2,P.w*0.45)}mm;width:auto"><div style="min-width:0"><div class="etg" style="font-size:${fs2}pt">${esc(x.g)}</div><div style="font-size:${fs3}pt">${esc(x.t)}</div></div></div>`:x.kind==='cab'?etiqCable(x,P):`<div class="et"><div class="etg" style="font-size:${fs}pt">${esc(x.g)}${x.coul?`<span class="pf" style="${pastille(x.coul)};margin-left:4px"></span>`:''}</div><div style="font-size:${fs2}pt">${esc(x.t)}</div>${P.h>14?`<div style="font-size:${fs3}pt;color:#444">${esc(x.p||'')}</div>`:''}</div>`:'<div></div>').join('')}</div>`;
+  const S0=+o.securite||0,ox=+o.ox||0,oy=+o.oy||0;
+  const padDe=i=>{const c=i%P.c,r=Math.floor(i/P.c)%P.r,b=v=>(v||0),gauche=P.mx<S0&&c===0,droite=(P.mx+P.c*P.w+(P.c-1)*P.gx)>210-S0&&c===P.c-1,haut=P.my<S0&&r===0,bas=(P.my+P.r*P.h+(P.r-1)*P.gy)>297-S0&&r===P.r-1;
+    return `${haut?S0-P.my+1:1.8}mm ${droite?S0+1:2.6}mm ${bas?S0+1:1.8}mm ${gauche?S0-P.mx+1:2.6}mm`;};
+  const page=k=>`<div class="etp${o.contours?' cadres':''}" style="width:210mm;height:297mm;padding:${P.my+oy}mm 0 0 ${P.mx+ox}mm;display:grid;grid-template-columns:repeat(${P.c},${P.w}mm);grid-auto-rows:${P.h}mm;column-gap:${P.gx}mm;row-gap:${P.gy}mm">
+    ${cases.slice(k*par,(k+1)*par).map((x,i)=>x?x.kind==='cab'?etiqCable(x,P,padDe(i)):x.qr?`<div class="et" style="flex-direction:row;align-items:center;gap:1.5mm"><img src="${x.qr}" style="height:${Math.min(P.h-2,P.w*0.45)}mm;width:auto"><div style="min-width:0"><div class="etg" style="font-size:${fs2}pt">${esc(x.g)}</div><div style="font-size:${fs3}pt">${esc(x.t)}</div></div></div>`:`<div class="et"><div class="etg" style="font-size:${fs}pt">${esc(x.g)}${x.coul?`<span class="pf" style="${pastille(x.coul)};margin-left:4px"></span>`:''}</div><div style="font-size:${fs2}pt">${esc(x.t)}</div>${P.h>14?`<div style="font-size:${fs3}pt;color:#444">${esc(x.p||'')}</div>`:''}</div>`:'<div></div>').join('')}</div>`;
   let ov=document.getElementById('export');if(ov)ov.remove();
   ov=document.createElement('div');ov.id='export';
-  ov.innerHTML=`<div class="exbar"><button class="btn" onclick="document.getElementById('export').remove()">✕ Fermer</button><button class="btn" onclick="document.getElementById('export').remove();etiquettes()">⚙︎ Réglages</button><span class="f1"></span><button class="btn pri" onclick="window.print()">🖨 Imprimer</button></div>
-    <div class="exti" style="padding:6px 10px">${L.length} étiquettes · ${nbP} planche${nbP>1?'s':''} · imprime à 100 % (« taille réelle », pas « ajuster à la page »)</div>
+  ov.innerHTML=`<div class="exbar"><button class="btn" onclick="document.getElementById('export').remove()">✕ Fermer</button><button class="btn" onclick="document.getElementById('export').remove();etiquettes()">⚙︎ Réglages</button><span class="f1"></span><button class="btn pri" onclick="pdfEtiquettes(ui.etiq)">📄 PDF à la bonne taille</button><button class="btn" onclick="window.print()">🖨</button></div>
+    <div class="exti" style="padding:6px 10px">${L.length} étiquettes · ${nbP} planche${nbP>1?'s':''} · <b>touche « 📄 PDF à la bonne taille »</b>, ouvre le PDF et imprime en « taille réelle / 100 % » (jamais « ajuster à la page »)</div>
     <div class="etwrap">${L.length?Array.from({length:nbP},(_,k)=>page(k)).join(''):''}${bande}</div>`;
   document.body.appendChild(ov);
 }
@@ -3129,7 +3199,7 @@ window.addEventListener('elec-auth',async()=>{
 <script>
 // Version de cette page (mise à jour avec structure.html par maj-version.sh) + bandeau si une
 // version plus récente est en ligne : un appui recharge la page en contournant le cache.
-const APP_VERSION='2026-12-19.4';
+const APP_VERSION='2026-12-19.5';
 window.vNav=function(){const pr=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};let v=APP_VERSION;try{const l=localStorage.getItem('nov_vmax');if(l&&pr(l,v))v=l;}catch(e){}return v;};
 (function(){
   const plusRecente=(a,b)=>{const[da,na]=String(a).split('.'),[db,nb]=String(b).split('.');return da!==db?da>db:(+na||0)>(+nb||0);};
